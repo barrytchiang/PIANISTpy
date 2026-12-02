@@ -3,29 +3,36 @@ r"""The distribution function (DF) of a component on a tabulated pair (Method II
 `compute_df` calls `tabulated_df` when a component's profile is a
 `TruncatedProfile`, and `truncate` without a truncation calls
 `child_model` on the DF that `tabulated_df` produced. The tabulated pair
-is the truncated profile of one model, the parent. The component, the
-child, carries its own anisotropy and is inverted on the parent's
-potential and density: Method II of Chiang+(2026d), Appendix B2.2.
+is the truncated profile of one model, the Method I model. The component
+has its own anisotropy, and the Method II model is inverted on the Method I
+model's potential and density: Method II of Chiang+(2026d), Appendix B2.2.
 
-The child's auxiliary density is
-:math:`\varrho_{\rm aux}(P) = g(R)\,\hat\varrho(P)`, with :math:`P` the
-parent's relative potential, :math:`\hat\varrho` the parent's density,
-:math:`R(P)` the radius at which the parent's potential equals :math:`P`,
-and :math:`g` the child's anisotropy factor. The parent's density is the
-integral of the parent's DF :math:`F` over :math:`K`,
+The Method II model's auxiliary density is
+:math:`\varrho_{\rm aux}(P) = g(R)\,\hat\varrho(P)`, with :math:`P` the Method
+I model's relative potential, :math:`\hat\varrho` the Method I model's density,
+:math:`R(P)` the radius at which the Method I model's potential equals
+:math:`P`, and :math:`g` the Method II model's anisotropy factor. The density
+of an isotropic Method I model is the integral of the Method I model's DF
+:math:`F` over :math:`K`,
 
 .. math::
 
     \hat\varrho(P) = 4\pi\sqrt{2}\int_0^P F(K)\,(P - K)^{1/2}\,dK.
 
-The derivatives of :math:`\hat\varrho` with respect to :math:`P` are
-therefore integrals of :math:`F` and of the derivatives of :math:`F`
-against :math:`(P - K)^{-1/2}` (`parent_density`). The derivatives of
-:math:`g` with respect to :math:`P` follow by the chain rule from
-:math:`R(P)`, which is interpolated in the parent's tabulated profile
-(`factor_sources`). The child's DF is checked as a truncated model's DF
-is: a check above :math:`10^{-2}` raises `AccuracyError` unless the
-settings set ``write_anyway=True``.
+The first and second derivatives of :math:`\hat\varrho` with respect to
+:math:`P` are therefore integrals of :math:`F` and of :math:`dF/dK` against
+:math:`(P - K)^{-1/2}`. The third derivative is the integral of
+:math:`d^2F/dK^2` against :math:`(P - K)^{-1/2}` plus a boundary term
+proportional to :math:`F_1 P^{-1/2}`, with :math:`F_1` the value of
+:math:`dF/dK` at :math:`K = 0`. For an Osipkov-Merritt Type I Method I model,
+the same expressions give the derivatives of the augmented density
+:math:`(1 + R^2/r_{\rm a}^2)\,\hat\varrho`, with :math:`r_{\rm a}` the Method I
+model's anisotropy radius (`parent_density`). The derivatives of :math:`g` with
+respect to :math:`P` follow by the chain rule from :math:`R(P)`, which
+`parent_density` interpolates in the Method I model's tabulated profile
+(`factor_sources`). The Method II model's DF is checked as a truncated model's
+DF is: a check above :math:`10^{-2}` raises `AccuracyError` unless the settings
+set ``write_anyway=True``.
 
 References
 ----------
@@ -93,21 +100,21 @@ from .stages import (
 )
 from .top import anchor
 
-# The prefactors of the parent's density integral and of its first P
-# derivative: rho_hat(P) = _A * INT_0^P F(K) (P - K)^(1/2) dK, and
-# rho_hat'(P) = _PREF * INT_0^P F(K) (P - K)^(-1/2) dK, with _PREF = _A / 2.
+# Set the prefactors of the integrals of an isotropic Method I model's density,
+# _A INT_0^P F(K) (P - K)^(1/2) dK, and of the P derivative of that density,
+# _PREF INT_0^P F(K) (P - K)^(-1/2) dK, with _PREF = _A / 2.
 _A = 4.0 * np.pi * np.sqrt(2.0)
 _PREF = 2.0 * np.pi * np.sqrt(2.0)
-# The number of Gauss-Legendre nodes of each DF integral in `parent_density`.
-# The number is fixed by a convergence test in the node count.
+# Evaluate each DF integral of `parent_density` with this many Gauss-Legendre
+# nodes.
 _N_GAUSS = 600
-# The lower bound on a divisor and on the argument of a logarithm, so that a
-# zero divisor or a zero argument gives a finite result.
+# Bound the divisors and the arguments of the logarithm in `xc`, `dxdlnk` and
+# s_a of `parent_density` from below by this value.
+# --> A zero divisor or a zero argument then gives a finite result.
 _TINY = 1e-300
-# The central branches for which `tabulated_df` passes the center's singular
-# exponent to `anchor`; for every other branch, `tabulated_df` passes 0. The
-# tuple equals PATCHED_BRANCHES of `central.py`: the branches whose closed
-# form an untruncated inversion carries above the table's last row.
+# Pass center["kappa_sing"] as the argument kappa of `anchor` where
+# center["branch"] is one of these, and 0 otherwise, with `center` the result
+# of `center_form`.
 _PATCHED = ("regular", "critical_divergent")
 
 
@@ -122,72 +129,78 @@ def parent_sources(
     beta_c: float,
     r_a: float,
 ) -> dict[str, Any]:
-    r"""Return the child's auxiliary density and its P derivatives on the nodes `q`.
+    r"""Return the P derivatives of the Method II model's auxiliary density on `q`.
 
-    The function computes the parent's part with `parent_density` and
-    applies the child's anisotropy factor with `factor_sources`.
+    The function computes the Method I model's part with `parent_density` and
+    applies the Method II model's anisotropy factor with `factor_sources`.
 
     Parameters
     ----------
     q : array, shape (n,)
-        The child's K grid, in internal units.
+        The Method II model's K grid, in internal units.
     p_top : float
-        The parent's potential at the parent's first tabulated radius, in
-        internal units. With a parent's Taylor edge, the sources are
-        computed on the nodes with :math:`K_{\min} \le q < p_{\rm top}`;
-        without a Taylor edge, on the nodes with
-        :math:`K_{\min} < q < p_{\rm top}`. :math:`K_{\min}` is the lowest
-        positive K with a finite DF in the parent's DF table.
+        The Method I model's potential at the Method I model's first tabulated
+        radius, in internal units. When the Method I model has a Taylor edge,
+        the sources are computed on the nodes with
+        :math:`K_{\min} \le q < p_{\rm top}`; without a Taylor edge, on the
+        nodes with :math:`K_{\min} < q < p_{\rm top}`. :math:`K_{\min}` is the
+        lowest positive K with a finite log10 of the DF in the Method I model's
+        DF table.
     order : int
-        The highest P derivative of the auxiliary density computed, from 1
-        to 3.
+        1, 2 or 3. The first and the second P derivative of the auxiliary
+        density are always computed; the third is computed for `order` 3.
     parent_df : dict
-        The parent's DF table: ``K`` (the nodes), ``logF`` (the base-10
-        logarithm of the DF), ``dFdK`` (the derivative of the DF with
-        respect to K) and ``taylor``. ``taylor`` is the parent's Taylor edge
-        ``(F_1, F_2, K_switch)``, below whose ``K_switch`` the parent's DF
-        is ``F_1 K + F_2 K^2 / 2``, or None for a parent without the edge.
+        The Method I model's DF table: ``K`` (the nodes), ``logF`` (the base-10
+        logarithm of the DF), ``dFdK`` (the derivative of the DF with respect
+        to K) and ``taylor``. ``taylor`` is the Method I model's Taylor edge
+        ``(F_1, F_2, K_switch)``, below whose ``K_switch`` the Method I model's
+        DF is ``F_1 K + F_2 K^2 / 2``, or None for a Method I model without the
+        edge.
     parent_rows : dict
-        The parent's tabulated profile: ``R`` (the radii), ``Psi`` (the
-        potential), ``rho`` (the density), ``M`` (4 pi times the enclosed
-        mass), ``u`` (the depth ``p_0 - Psi``) and ``p_0`` (the parent's
-        central potential, ``1 - K_t`` with ``K_t`` the parent's truncation
-        value).
+        The Method I model's tabulated profile: ``R`` (the radii), ``Psi`` (the
+        potential), ``rho`` (the density), ``M`` (4 pi times the integral of
+        rho R^2 over R), ``u`` (the depth ``p_0 - Psi``) and ``p_0`` (the
+        Method I model's central potential, ``1 - K_t`` with ``K_t`` the Method
+        I model's truncation value).
     parent_r_a : float or None
-        The parent's anisotropy radius :math:`R_{\rm a}` for an
-        Osipkov-Merritt Type I parent; None for an isotropic parent.
+        The Method I model's anisotropy radius :math:`R_{\rm a}` for an
+        Osipkov-Merritt Type I Method I model; None for an isotropic Method I
+        model.
     family : str
-        The child's anisotropy family.
+        The Method II model's anisotropy family.
     beta_c : float
-        The child's central anisotropy :math:`\beta_{\rm c}`.
+        The Method II model's central anisotropy :math:`\beta_{\rm c}`.
     r_a : float
-        The child's anisotropy radius :math:`R_{\rm a}`, in internal units.
+        The Method II model's anisotropy radius :math:`R_{\rm a}`, in internal
+        units.
 
     Returns
     -------
     sources : dict
-        ``window``: boolean array, True on the nodes of `q` where the
-        sources are computed. ``rho``: the parent's density on `q`.
-        ``aux``: a dict from each order k, 1 to `order`, to the k-th P
-        derivative of the auxiliary density. ``g``: the child's anisotropy
-        factor. ``g_p``: the P derivative of ``g``. ``r`` and ``r_p``: the
-        radius R(P) and its P derivative. ``h`` and ``h_1``: an
-        Osipkov-Merritt Type I parent's factor ``1 + R^2 / R_a^2`` and the
-        factor's P derivative, None for an isotropic parent. ``p0_hat``: the
-        parent's central potential. ``taylor``: the parent's Taylor edge or
-        None.
+        ``window``: boolean array, True on the nodes of `q` where the sources
+        are computed. ``rho``: the Method I model's density on `q`. ``aux``: a
+        dict from each order k, 1, 2 and, for `order` 3, 3, to the k-th P
+        derivative of the auxiliary density. ``g``: the Method II model's
+        anisotropy factor. ``g_p``: the P derivative of ``g``. ``r`` and
+        ``r_p``: the radius R(P) and its P derivative. ``h`` and ``h_1``: an
+        Osipkov-Merritt Type I Method I model's factor
+        ``1 + R^2 / parent_r_a^2`` and the factor's P derivative, None for an
+        isotropic Method I model. ``p0_hat``: the Method I model's central
+        potential. ``taylor``: the Method I model's Taylor edge or None.
 
     Raises
     ------
     InputError
         If `order` is not 1, 2 or 3.
     InputError
-        If `order` is 3 and the parent's DF table carries no Taylor edge.
+        If `order` is 3 and the Method I model's DF table carries no Taylor
+        edge.
     InputError
-        If the parent's ``u`` column and ``Psi`` column differ in length.
+        If the Method I model's ``u`` column and ``Psi`` column differ in
+        length.
     InputError
-        If the parent's ``u`` differs from ``p_0 - Psi`` by more than four
-        times the double-precision machine epsilon times ``p_0``.
+        If the Method I model's ``u`` differs from ``p_0 - Psi`` by more than
+        four times the double-precision machine epsilon times ``p_0``.
     """
     density = parent_density(q, p_top, order, parent_df, parent_rows, parent_r_a)
     return factor_sources(density, family, beta_c, r_a)
@@ -201,13 +214,13 @@ def parent_density(
     parent_rows: dict[str, Any],
     parent_r_a: float | None,
 ) -> dict[str, Any]:
-    r"""Return the part of `parent_sources` that depends on the parent alone.
+    r"""Return the part of `parent_sources` that the Method I model alone sets.
 
-    The part holds the P derivatives of the parent's density, the radius
-    R(P) with the radius's P derivatives, and the window of nodes where the
-    sources are computed. For an Osipkov-Merritt Type I parent, the density
-    derivatives are those of the parent's density itself, not of the
-    parent's augmented density.
+    The part holds the P derivatives of the Method I model's density, the
+    radius R(P) with the radius's P derivatives, and the window of nodes where
+    the sources are computed. For an Osipkov-Merritt Type I Method I model, the
+    density derivatives are those of the Method I model's density itself, not
+    of the Method I model's augmented density.
 
     The parameters of `parent_density` and the errors that `parent_density`
     raises are the parameters and the errors of `parent_sources`.
@@ -216,7 +229,7 @@ def parent_density(
     -------
     density : dict
         ``order``: `order`. ``window``: as in `parent_sources`. ``rho``: the
-        tuple of the parent's density and its first, second and third P
+        tuple of the Method I model's density and its first, second and third P
         derivatives on `q`; the third derivative is None unless `order` is
         3. ``r``,
         ``r_p`` and ``r_pp``: R(P) and its first and second P derivatives.
@@ -231,14 +244,14 @@ def parent_density(
     taylor = parent_df.get("taylor")
     if order == 3 and taylor is None:
         raise InputError(
-            "Order-3 Method II derivatives need the Taylor edge of the parent "
-            "(F_1, F_2, K_switch): the parent is not a truncated Method I model."
+            "Order-3 Method II derivatives need the Taylor edge (F_1, F_2, "
+            "K_switch) of the Method I model, and this Method I model has none."
         )
     p0h = float(parent_rows["p_0"])
     om_parent = parent_r_a is not None
 
-    # The parent's DF is interpolated in the logit x = ln(K / (p_0 - K)),
-    # which stretches both ends of the range of K, K near 0 and K near p_0.
+    # Interpolate the Method I model's DF in the logit x = ln(K / (p_0 - K)).
+    # --> The logit stretches both ends of the range of K, near 0 and near p_0.
     k_all = np.asarray(parent_df["K"], dtype=np.float64)
     lg_all = np.asarray(parent_df["logF"], dtype=np.float64)
     okt = (k_all > 0) & np.isfinite(lg_all)
@@ -293,11 +306,10 @@ def parent_density(
     tg, wtg = 0.5 * (xg + 1.0), 0.5 * wg
 
     def integral(fun: Any) -> Any:
-        # The integral INT_0^P fun(K) (P - K)^(-1/2) dK, substituted as
-        # p_0 - K = (p_0 - P) exp(v^2) with Gauss-Legendre nodes in v. The
-        # substitution removes the singularity of (P - K)^(-1/2) at K = P, and
-        # the substituted nodes are spaced logarithmically in the depth
-        # p_0 - K, which resolves the growth of the DF toward K = p_0.
+        # Integrate fun(K) (P - K)^(-1/2) over [0, P] by Gauss-Legendre nodes
+        # in v, with p_0 - K = (p_0 - P) exp(v^2).
+        # --> The substitution removes the singularity at K = P and resolves
+        #     the growth of the DF toward K = p_0.
         out = np.zeros_like(p)
         gap = p0h - p[ok]
         big_v = np.sqrt(np.log(p0h / gap))
@@ -342,9 +354,9 @@ def parent_density(
                 ok, _PREF * (f_1 * np.where(ok, p, 1.0) ** -0.5 + integral(d2f_of)), 0.0
             )
     if taylor is not None:
-        # Below K_switch the parent's DF is the Taylor form F_1 K + F_2 K^2 / 2,
-        # so the first, second and third P derivatives of rho_hat have closed
-        # forms on the nodes below K_switch.
+        # Replace rho1, rho2 and rho3 below K_switch by the closed forms that
+        # rho1, rho2 and rho3 have for the Method I model's Taylor form,
+        # F = F_1 K + F_2 K^2 / 2.
         me = ok & (p < k_sw)
         rho1 = np.where(
             me, _A * ((2.0 / 3.0) * f_1 * p**1.5 + (4.0 / 15.0) * f_2 * p**2.5), rho1
@@ -358,23 +370,24 @@ def parent_density(
                     rho3,
                 )
 
-    # R(P), rho_hat(P) and M(P) are interpolated in the parent's tabulated
-    # profile against the logit lambda = ln(Psi / u), with u = p_0 - Psi.
-    # Poisson's equation gives dR/dP = -4 pi R^2 / M, with M the column of
-    # 4 pi times the enclosed mass.
+    # Interpolate R(P), rho_hat(P) and M(P) in the Method I model's tabulated
+    # profile against the logit ln(Psi / u), with u = p_0 - Psi, and form the P
+    # derivatives of R and M from Poisson's equation, dR/dP = -4 pi R^2 / M.
+    # --> M is 4 pi times the integral of rho_hat R^2 over R.
     r_t = np.asarray(parent_rows["R"], dtype=np.float64)
     rho_t = np.asarray(parent_rows["rho"], dtype=np.float64)
     psi_t = np.asarray(parent_rows["Psi"], dtype=np.float64)
     m_t = np.asarray(parent_rows["M"], dtype=np.float64)
     u_t = np.asarray(parent_rows["u"], dtype=np.float64)
     if u_t.size != psi_t.size:
-        raise InputError("The parent's rows carry no central coordinate u.")
+        raise InputError("The Method I model's rows Psi and u differ in length.")
     ok_t = (psi_t > 0) & (rho_t > 0) & (m_t > 0) & (r_t > 0)
     off = float(np.max(np.abs((p0h - psi_t) - u_t)))
     if not off <= 4.0 * np.finfo(np.float64).eps * p0h:
         raise InputError(
-            f"The parent's u is not P_0 - Psi to the rounding of Psi (max difference "
-            f"{off:.3e}, P_0 = {p0h!r}): not the central coordinate of its rows."
+            f"The Method I model's u is not P_0 - Psi to the rounding of Psi (max "
+            f"difference {off:.3e}, P_0 = {p0h!r}), so u is not the depth of the "
+            "rows Psi."
         )
     ok_t = ok_t & (u_t > 0)
     lam = np.log(psi_t[ok_t]) - np.log(u_t[ok_t])
@@ -395,10 +408,10 @@ def parent_density(
     rpp = -4.0 * np.pi * (2.0 * rr * rp * mm - rr**2 * mp) / mm**2
     h = h_1 = None
     if om_parent:
-        # For an Osipkov-Merritt Type I parent, the DF integrals give the P
-        # derivatives of the augmented density h rho_hat, with
-        # h = 1 + R^2 / r_a^2. The P derivatives of rho_hat follow from the
-        # Leibniz rule with the P derivatives of h.
+        # Convert the P derivatives of h rho_hat, with h = 1 + R^2 / ra_p^2,
+        # into those of rho_hat by the Leibniz rule.
+        # --> The DF of an Osipkov-Merritt Type I Method I model integrates to
+        #     h rho_hat.
         ra_p = float(parent_r_a)  # type: ignore[arg-type]
         h, h_r, h_rr, *h_rrr = inverse_factor(rr, "OM_I", 0.0, ra_p, max(order, 2))
         h_1 = h_r * rp
@@ -444,25 +457,26 @@ def factor_sources(
     r_a: float,
     factor: tuple[Any, ...] | None = None,
 ) -> dict[str, Any]:
-    r"""Return `parent_sources` from the parent's part and the child's factor.
+    r"""Return the sources from `parent_density` and the Method II model's factor.
 
-    The child's auxiliary density is ``g(R) rho_hat(P)``, with ``g`` the
-    child's anisotropy factor of `inverse_factor`. The P derivatives of the
-    auxiliary density follow from the Leibniz rule, with the P derivatives
-    of ``g`` from the chain rule on R(P). A given `factor` replaces the
-    factor that `inverse_factor` computes from `family`, `beta_c` and
-    `r_a`.
+    The Method II model's auxiliary density is ``g(R) rho_hat(P)``, with ``g``
+    the Method II model's anisotropy factor of `inverse_factor`. The P
+    derivatives of the auxiliary density follow from the Leibniz rule, with the
+    P derivatives of ``g`` from the chain rule on R(P). A given `factor`
+    replaces the factor that `inverse_factor` computes from `family`, `beta_c`
+    and `r_a`.
 
     Parameters
     ----------
     density : dict
-        The parent's part, as `parent_density` returns it.
+        The Method I model's part, as `parent_density` returns it.
     family : str
-        The child's anisotropy family.
+        The Method II model's anisotropy family.
     beta_c : float
-        The child's central anisotropy :math:`\beta_{\rm c}`.
+        The Method II model's central anisotropy :math:`\beta_{\rm c}`.
     r_a : float
-        The child's anisotropy radius :math:`R_{\rm a}`, in internal units.
+        The Method II model's anisotropy radius :math:`R_{\rm a}`, in internal
+        units.
     factor : tuple of array, optional
         The factor ``g`` and its first, second and, for order 3, third R
         derivatives on the radii ``density["r"]``. Default: ``None``, which
@@ -527,22 +541,22 @@ def floor_record(
 ) -> dict[str, Any]:
     r"""Return the sources at the lowest node of the window, the floor node.
 
-    The inversion's boundary term reads the auxiliary density's derivatives
-    at the floor node. When the parent carries a Taylor edge, the record
-    also holds the child's edge expansion at the floor node
-    (`edge_expansion_at_node`, given the child's factor, the factor's P
-    derivative and, for an Osipkov-Merritt Type I parent, the parent's
-    ``h`` and ``h_1``) and the boundary form of the child's DF that the
-    expansion inverts to (`boundary_form`).
+    The inversion's boundary term reads the auxiliary density's derivatives at
+    the floor node. When the Method I model carries a Taylor edge, the record
+    also holds the Method II model's edge expansion at the floor node
+    (`edge_expansion_at_node`, given the Method II model's factor, the factor's
+    P derivative and, for an Osipkov-Merritt Type I Method I model, the Method
+    I model's ``h`` and ``h_1``) and the boundary form of the Method II model's
+    DF that the expansion inverts to (`boundary_form`).
 
     Parameters
     ----------
     q : array, shape (n,)
-        The child's K grid, in internal units.
+        The Method II model's K grid, in internal units.
     sources : dict
         The sources on `q`, as `parent_sources` returns them.
     anisotropy : Anisotropy
-        The child's anisotropy.
+        The Method II model's anisotropy.
 
     Returns
     -------
@@ -586,18 +600,18 @@ def floor_record(
 
 
 def _pair(anisotropy: Any) -> tuple[Any, float, int, int, bool, bool]:
-    r"""Return the child's order pair and the inversion's quantities from the pair.
+    r"""Return the Method II model's order pair and the quantities of the inversion.
 
-    An Osipkov-Merritt child is inverted with the isotropic order pair,
-    :math:`\beta_{\rm c} = 0`.
+    An Osipkov-Merritt Method II model is inverted with the isotropic order
+    pair, :math:`\beta_{\rm c} = 0`.
 
     Returns
     -------
     pair : OrderPair
         The order pair of `order_pair`.
     beta_c : float
-        The :math:`\beta_{\rm c}` the kernel takes: 0 for an
-        Osipkov-Merritt child, the child's :math:`\beta_{\rm c}` otherwise.
+        The :math:`\beta_{\rm c}` the kernel takes: 0 for an Osipkov-Merritt
+        Method II model, the Method II model's :math:`\beta_{\rm c}` otherwise.
     j : int
         The pair's ``order_j``.
     order : int
@@ -628,50 +642,52 @@ def child_rows(
     unit_profile: DoublePowerLaw | None = None,
     sources: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    r"""Return the child's inversion rows on the nodes `q`.
+    r"""Return the Method II model's inversion rows on the nodes `q`.
 
-    The inversion kernel reads the sources of `parent_sources` on every node
-    of `q`. Without `unit_profile`, the boundary term at the floor node is
-    the sources' value at the floor node (`floor_record`). When the parent
-    carries a Taylor edge, the exact tail of the DF below the floor node
-    follows from the child's edge expansion (`method2_floor_tail`).
+    The inversion kernel reads the sources of `parent_sources` on every node of
+    `q`. Without `unit_profile`, the boundary term at the floor node is the
+    sources' value at the floor node (`floor_record`). When the Method I model
+    carries a Taylor edge and neither the boundary term nor the pair's
+    ``order_n`` is zero, the exact tail of the DF below the floor node follows
+    from the Method II model's edge expansion (`method2_floor_tail`).
 
     Parameters
     ----------
     q : array, shape (n,)
-        The child's K grid, in internal units.
+        The Method II model's K grid, in internal units.
     parent_df : dict
-        The parent's DF table, as in `parent_sources`.
+        The Method I model's DF table, as in `parent_sources`.
     parent_rows : dict
-        The parent's tabulated profile, as in `parent_sources`.
+        The Method I model's tabulated profile, as in `parent_sources`.
     parent_r_a : float or None
-        The parent's anisotropy radius, as in `parent_sources`.
+        The Method I model's anisotropy radius, as in `parent_sources`.
     anisotropy : Anisotropy
-        The child's anisotropy, which sets the kernel and the sources' order.
+        The Method II model's anisotropy, which sets the kernel and the
+        sources' order.
     settings : Settings
         The numerical settings; the kernel's quadrature rules and the
         number of floor nodes are read from the inversion group.
     unit_profile : DoublePowerLaw, optional
-        The parent's untruncated analytic profile. Default: ``None``, which
-        means the child's own rows, with the boundary terms read from the
-        sources at the floor node and no completion below the floor node
-        from `floor_source`. When given, the rows are the
-        pilot rows of `pilot_feature`: the boundary terms at the floor node,
-        the value ``outer_from`` above which the rows take the general
-        form, and the completion below the floor node are taken from the
-        untruncated analytic pair, as for an untruncated component.
+        The Method I model's untruncated analytic profile. Default: ``None``,
+        which means the Method II model's own rows, with the boundary terms
+        read from the sources at the floor node and no completion below the
+        floor node from `floor_source`. When given, the rows are the pilot rows
+        of `pilot_feature`: the boundary terms at the floor node, the value
+        ``outer_from`` above which the rows take the general form, and the
+        completion below the floor node are taken from the untruncated analytic
+        pair, as for an untruncated component.
     sources : dict, optional
         Sources on `q`, as `parent_sources` returns them. Default: ``None``,
-        which means the sources computed from the parent's DF table and
+        which means the sources computed from the Method I model's DF table and
         tabulated profile.
 
     Returns
     -------
     rows : dict
-        ``f``: the completed rows of the child's DF on `q`. ``f_kernel``:
-        the kernel's rows before the completion. ``floor``: the record of
-        `floor_record`. ``tail``: the input of the exact tail below the
-        floor node, or None. ``sources``: the sources used. ``dm_j``,
+        ``f``: the completed rows of the Method II model's DF on `q`.
+        ``f_kernel``: the kernel's rows before the completion. ``floor``: the
+        record of `floor_record`. ``tail``: the input of the exact tail below
+        the floor node, or None. ``sources``: the sources used. ``dm_j``,
         ``dm_jm1`` and ``outer_from``: the kernel's boundary inputs.
 
     Raises
@@ -697,8 +713,8 @@ def child_rows(
         )
     if not np.all(s["window"]):
         raise InputError(
-            f"{int(np.sum(~s['window']))} of the child's nodes lie outside the "
-            "parent's table, where its sources are not made."
+            f"{int(np.sum(~s['window']))} of the Method II model's nodes lie outside "
+            "the Method I model's table, where the sources are not computed."
         )
     fl = floor_record(q, s, anisotropy)
     g1 = s["aux"][order]
@@ -709,11 +725,9 @@ def child_rows(
         dm_j = fl["aux"][j]
         dm_jm1 = fl["aux"][j - 1] if switched else 0.0
     else:
-        # For the pilot rows, the boundary terms at the floor node, the value
-        # outer_from from which the rows take the general form and the
-        # completion below the floor node are taken from the untruncated
-        # analytic pair of unit_profile, as the inversion of an untruncated
-        # component takes them.
+        # Take the boundary terms at the floor node, outer_from and the
+        # completion below the floor node from the untruncated analytic pair of
+        # unit_profile, for the pilot rows.
         q_min = float(np.min(q))
         grid = KGrid(
             k=np.asarray(q, dtype=np.float64)[None, :],
@@ -781,36 +795,37 @@ def pilot_feature(
     settings: Settings,
     unit_profile: DoublePowerLaw,
 ) -> dict[str, Any]:
-    r"""Return the value of Q around which an OM Type II or COM child's grid is placed.
+    r"""Return the K around which an OM Type II or COM Method II model's grid is placed.
 
-    The pilot rows are the child's rows of `child_rows` with `unit_profile`,
-    on a coarse grid scaled to the parent's potential :math:`P_0` at the
-    parent's first tabulated radius. The feature is the minimum of the
-    pilot DF below a cutoff, refined by the vertex of the parabola
-    through the minimum's node and its two neighboring nodes. Only nodes
-    whose pilot DF exceeds :math:`10^{-3}` times the median of the positive
-    pilot DF values below the cutoff enter the minimum. The cutoff is not
-    scaled by :math:`P_0`: the cutoff is the midpoint between :math:`5/8`
-    and ``1 - grid_tail_extent``, the boundaries of the standard zones B
-    and BC and of the standard zones BC and C for :math:`P_0 = 1`. The rule
-    follows the rule of `invert.pilot_feature` for an untruncated
-    component.
+    The pilot rows are the Method II model's rows of `child_rows` with
+    `unit_profile`, on a coarse grid scaled to the Method I model's potential
+    :math:`P_0` at the Method I model's first tabulated radius. The feature is
+    the minimum of the pilot DF below a cutoff, refined by the vertex of the
+    parabola through the minimum's node and its two neighboring nodes. Where
+    the three values lie nearly on a straight line, the feature is the
+    minimum's node itself. The two lowest nodes of the grid do not enter the
+    minimum. Only nodes whose pilot DF exceeds :math:`10^{-3}` times the median of the
+    positive pilot DF values below the cutoff enter the minimum. The cutoff is
+    not scaled by :math:`P_0`: the cutoff is the midpoint between :math:`5/8`
+    and ``1 - grid_tail_extent``, the two upper boundaries of the zones of
+    `grid.standard_zones` for :math:`P_0 = 1`. The rule follows the rule of
+    `invert.pilot_feature` for an untruncated component.
 
     Parameters
     ----------
     parent_df : dict
-        The parent's DF table, as in `parent_sources`.
+        The Method I model's DF table, as in `parent_sources`.
     parent_rows : dict
-        The parent's tabulated profile, as in `parent_sources`.
+        The Method I model's tabulated profile, as in `parent_sources`.
     parent_r_a : float or None
-        The parent's anisotropy radius, as in `parent_sources`.
+        The Method I model's anisotropy radius, as in `parent_sources`.
     anisotropy : Anisotropy
-        The child's anisotropy.
+        The Method II model's anisotropy.
     settings : Settings
         The numerical settings; ``grid_tail_extent`` is read from the
         inversion group.
     unit_profile : DoublePowerLaw
-        The parent's untruncated analytic profile.
+        The Method I model's untruncated analytic profile.
 
     Returns
     -------
@@ -823,10 +838,9 @@ def pilot_feature(
     p0 = float(np.asarray(parent_rows["Psi"], dtype=np.float64)[0])
     extent = float(settings.inversion["grid_tail_extent"])
     low = np.logspace(np.log10(K_FLOOR), np.log10(0.05 * p0), 200)
-    # The logarithmic parts of the grid can end one unit in the last place
-    # away from the linear part's end nodes. Each seam is set to the linear
-    # part's end node exactly, so that `np.unique` merges the two nodes at
-    # each seam.
+    # Join the two logarithmic parts of the grid to the linear part.
+    # --> Rounding error can put the end nodes of two parts one unit in the
+    #     last place apart, and `np.unique` merges only equal nodes.
     low[-1] = 0.05 * p0
     mid = np.linspace(0.05 * p0, 0.95 * p0, 600)
     high = p0 - low[::-1]
@@ -867,29 +881,29 @@ def tabulated_grid(
 ) -> tuple[np.ndarray, GridZones]:
     r"""Return the K grid of a component on a tabulated pair, and its zones.
 
-    The grid is the hybrid grid of `hybrid_grid` on :math:`P_0`, the
-    parent's potential at the parent's first tabulated radius. The grid
-    starts at the larger of ``K_FLOOR`` and the parent's potential at the
-    parent's last tabulated radius, and has no nodes below that start. An
-    OM Type I child's zones are placed around :math:`P(R_{\rm a})`, the
-    untruncated analytic potential at the child's anisotropy radius. An OM
-    Type II or COM child's zones are placed around the Q of
-    `pilot_feature`. Every other child takes the standard zones.
+    The grid is the hybrid grid of `hybrid_grid` on :math:`P_0`, the Method I
+    model's potential at the Method I model's first tabulated radius. The grid
+    starts at the larger of ``K_FLOOR`` and the Method I model's potential at
+    the Method I model's last tabulated radius, and has no nodes below that
+    start. An OM Type I Method II model's zones are placed around the
+    untruncated analytic potential at the Method II model's anisotropy radius.
+    An OM Type II or COM Method II model's zones are placed around the K of
+    `pilot_feature`. Every other Method II model takes the standard zones.
 
     Parameters
     ----------
     parent_rows : dict
-        The parent's tabulated profile, as in `parent_sources`.
+        The Method I model's tabulated profile, as in `parent_sources`.
     anisotropy : Anisotropy
-        The child's anisotropy.
+        The Method II model's anisotropy.
     settings : Settings
         The numerical settings; the grid's node counts and
         ``grid_tail_extent`` are read from the inversion group.
     unit_profile : DoublePowerLaw
-        The parent's untruncated analytic profile.
+        The Method I model's untruncated analytic profile.
     feature : dict, optional
         The record of `pilot_feature`. Default: ``None``, which is valid only
-        for a child that is neither OM Type II nor COM.
+        for a Method II model that is neither OM Type II nor COM.
 
     Returns
     -------
@@ -901,7 +915,7 @@ def tabulated_grid(
     Raises
     ------
     ValueError
-        If the child is OM Type II or COM and `feature` is None.
+        If the Method II model is OM Type II or COM and `feature` is None.
     """
     psi = np.asarray(parent_rows["Psi"], dtype=np.float64)
     p0 = float(psi[0])
@@ -1075,16 +1089,19 @@ def critical_band(
 ) -> tuple[np.ndarray, dict[str, Any]]:
     r"""Return the rows with the critical branch's closed-form top band.
 
-    At :math:`\beta_{\rm c} = 1/2` on a parent with :math:`\gamma = 1` and
-    :math:`\alpha = 1`, the inversion is a derivative whose two terms both
-    grow as :math:`1/u` toward the center, with :math:`u = P_0 - K` the
-    depth. The computed rows therefore carry the parent's relative error
-    multiplied by :math:`1/(4u)`. Above an anchor depth, the rows are
-    replaced by the closed form
-    :math:`F = A \sum_{k=0}^{4} a_k u^k` with :math:`A = 1/(2\pi^2)` and
-    the coefficients :math:`a_k` of `critical_band_series`. The closed form
-    is exact in the parent's central deficit to the cubic term,
-    :math:`\Delta_0` to :math:`\Delta_3` of `deficit`.
+    For a Method II model with :math:`\beta_{\rm c} = 1/2` on a Method I model
+    with :math:`\gamma = 1` and :math:`\alpha = 1`, the inversion is the P
+    derivative of the auxiliary density, whose two terms
+    :math:`g\,d\hat\varrho/dP` and :math:`\hat\varrho\,dg/dP` both grow as
+    :math:`1/u` toward the center, with :math:`u = P_0 - K` the depth. The
+    computed rows therefore carry the relative error of the Method I model's
+    density multiplied by a factor that grows as :math:`1/u`. At depths up to
+    an anchor depth, the
+    rows are replaced by the closed form :math:`F = A \sum_{k=0}^{4} a_k u^k`
+    with :math:`A = 1/(2\pi^2)` and the coefficients :math:`a_k` of
+    `critical_band_series`. The closed form is exact in the Method I model's
+    central deficit to the cubic term, :math:`\Delta_0` to :math:`\Delta_3` of
+    `deficit`.
 
     The anchor depth is the smaller of two depths. The first depth is the
     series' range: the largest depth at which the series' estimated relative error
@@ -1111,17 +1128,18 @@ def critical_band(
     f : array, shape (n,)
         The computed rows of the DF on `k`.
     p_0 : float
-        The parent's central potential :math:`P_0`, in internal units.
+        The Method I model's central potential :math:`P_0`, in internal units.
     extent : float
         The fraction of :math:`P_0` that the grid's top zone spans.
     unit_profile : DoublePowerLaw
-        The parent's untruncated analytic profile.
+        The Method I model's untruncated analytic profile.
     deficit : tuple of float
-        The parent's central deficit coefficients :math:`\Delta_0,
+        The Method I model's central deficit coefficients :math:`\Delta_0,
         \Delta_1, \dots`.
     r_a : float, optional
-        The anisotropy radius of a COM Type I child, in internal units.
-        Default: ``math.inf``, which means a constant-anisotropy child.
+        The anisotropy radius of a COM Type I Method II model, in internal
+        units. Default: ``math.inf``, which means a constant-anisotropy Method
+        II model.
 
     Returns
     -------
@@ -1161,8 +1179,8 @@ def critical_band(
         )
 
     ak = series_with((d_k[2], d_k[3]))
-    # The error of truncating the deficit at Delta_3 is estimated by the change
-    # of the series when Delta_4 is added.
+    # Estimate the error of truncating the deficit at Delta_3 by the change of
+    # the series when Delta_4 is added.
     d_ak = series_with((d_k[2], d_k[3], d_k[4])) - ak
     a0, c1, c2 = float(ak[0]), float(ak[1] / ak[0]), float(ak[2] / ak[0])
 
@@ -1190,10 +1208,11 @@ def critical_band(
     kk = np.asarray(k, dtype=np.float64)
     ff = np.asarray(f, dtype=np.float64)
     uu = float(p_0) - kk
-    # The anchor moves inward from the series' anchor one decade of depth at a
-    # time, until the median signed deviation of the rows from the closed form
-    # over depths from 0.1 times the anchor depth to the anchor depth is at
-    # most 1e-6, the bound TIER_BOUNDS[0].
+    # Move the anchor inward by one decade of depth at a time until, between
+    # 0.1 times the anchor depth and the anchor depth, the median signed
+    # relative deviation of the finite positive rows `f` from the closed form
+    # is at most TIER_BOUNDS[0] in magnitude or fewer than 10 such rows lie
+    # there.
     while True:
         val = (uu <= u_a) & (uu >= 0.1 * u_a) & np.isfinite(ff) & (ff > 0.0)
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -1238,14 +1257,13 @@ def critical_band(
     )
 
 
-# The parent anisotropies whose DF integrates to a known density. An
-# isotropic parent's DF integrates to the parent's density, and an OM Type I
-# parent's DF to the augmented density (1 + R^2 / r_a^2) rho_hat. A
-# constant-beta or COM parent's DF, F = L^(-2 beta_c) f(Q), would need an
-# identity of its own, which the module does not implement.
+# Accept only Method I models of these anisotropies.
+# --> An isotropic DF integrates to rho_hat and an OM Type I DF to
+#     (1 + R^2 / r_a^2) rho_hat; `parent_density` implements no such identity
+#     for another anisotropy.
 _PARENTS = ("isotropic", "OM_I")
-# The highest P derivative of the auxiliary density that `parent_density`
-# computes.
+# Limit the order of the P derivatives of the auxiliary density by the highest
+# order that `parent_density` computes for rho_hat.
 _MAX_ORDER = 3
 
 
@@ -1259,26 +1277,26 @@ def refusals(
     r"""Raise an error for a component on a tabulated pair that has no DF.
 
     The checks run before any stage of `tabulated_df`. The central validity
-    check equals the check that `truncate` runs for a Method I model: the
-    inner slope
-    :math:`\gamma` of the parent's untruncated profile must be at least
-    :math:`2\beta_{\rm c}(0)`, the child's central anisotropy, with
-    :math:`\beta_{\rm c}(0) = 0` for an Osipkov-Merritt child
-    (Chiang+(2026d), Eq. (12)).
+    check is the check that `truncate` runs, applied to the Method II model:
+    the inner slope :math:`\gamma` of the Method I model's untruncated profile
+    must be at least :math:`2\beta_{\rm c}(0)`, with :math:`\beta_{\rm c}(0)`
+    the Method II model's central anisotropy, which is 0 for an Osipkov-Merritt
+    Method II model (Chiang+(2026d), Eq. (12)).
 
     Parameters
     ----------
     parent_rows : dict
-        The parent's tabulated profile, as in `parent_sources`.
+        The Method I model's tabulated profile, as in `parent_sources`.
     parent_anisotropy : Anisotropy
-        The parent's anisotropy.
+        The Method I model's anisotropy.
     r_t : float
-        The parent's truncation radius :math:`R_{\rm t}`, in internal units.
+        The Method I model's truncation radius :math:`R_{\rm t}`, in internal
+        units.
     anisotropy : Anisotropy
-        The child's anisotropy.
+        The Method II model's anisotropy.
     gamma : float, optional
-        The inner slope :math:`\gamma` of the parent's untruncated profile.
-        Default: ``None``, which means the central validity check is
+        The inner slope :math:`\gamma` of the Method I model's untruncated
+        profile. Default: ``None``, which means the central validity check is
         skipped.
 
     Raises
@@ -1288,15 +1306,15 @@ def refusals(
         :math:`10^{-12}`: the DF is then negative at the center
         (An & Evans 2006).
     InputError
-        If the parent's anisotropy is neither isotropic nor Osipkov-Merritt
-        Type I.
+        If the Method I model's anisotropy is neither isotropic nor
+        Osipkov-Merritt Type I.
     InputError
-        If the child's inversion needs P derivatives of the auxiliary
+        If the Method II model's inversion needs P derivatives of the auxiliary
         density above the third.
     InputError
-        If the child is of Type II with a finite :math:`R_{\rm a}` and the
-        parent's truncation radius :math:`R_{\rm t}` is not below the
-        child's :math:`R_{\rm a}`.
+        If the Method II model is of Type II with a finite :math:`R_{\rm a}`
+        and the Method I model's truncation radius :math:`R_{\rm t}` is not
+        below the Method II model's :math:`R_{\rm a}`.
     """
     beta_0 = 0.0 if anisotropy.family.startswith("OM") else float(anisotropy.beta_c)
     if gamma is not None and gamma < 2.0 * beta_0 - 1e-12:
@@ -1304,14 +1322,16 @@ def refusals(
             f"CENTRAL VALIDITY: gamma = {gamma:.2f} < 2 beta_c(0) = "
             f"{2.0 * beta_0:.2f}: "
             "the DF is negative at the center (An & Evans 2006); no truncation "
-            "of the parent removes this. Use a steeper cusp or a smaller central "
+            "of the Method I model removes this. Use a steeper cusp or a smaller "
+            "central "
             "beta_c."
         )
     family = parent_anisotropy.family
     if family not in _PARENTS:
         raise InputError(
-            f"The parent's anisotropy is {family}: a component on a tabulated pair "
-            "takes an isotropic or Osipkov-Merritt Type I parent, whose DF "
+            f"The Method I model's anisotropy is {family}: a component on a tabulated "
+            "pair takes an isotropic or Osipkov-Merritt Type I Method I model, whose "
+            "DF "
             "integrates to a known density."
         )
     _, bc, _, order, _, _ = _pair(anisotropy)
@@ -1326,13 +1346,14 @@ def refusals(
         return
     if anisotropy.kind == "II" and not float(r_t) < r_a:
         raise InputError(
-            f"A Type II component needs its parent's edge inside r_a: R_t = "
+            f"A Type II component needs the Method I model's edge inside the "
+            f"component's r_a: R_t = "
             f"{float(r_t):.4e} is not inside r_a = {r_a:g}."
         )
 
 
 def _parent_inputs(profile: Any) -> tuple[dict[str, Any], dict[str, Any], float | None]:
-    """Return the parent's DF table, tabulated profile and anisotropy radius.
+    """Return the Method I model's DF table, profile and anisotropy radius.
 
     The three values are the arguments `parent_df`, `parent_rows` and
     `parent_r_a` of `parent_sources`, read from the truncated profile. The
@@ -1344,22 +1365,22 @@ def _parent_inputs(profile: Any) -> tuple[dict[str, Any], dict[str, Any], float 
     Parameters
     ----------
     profile : TruncatedProfile
-        The parent's truncated profile.
+        The Method I model's truncated profile.
 
     Returns
     -------
     parent_df : dict
-        The parent's DF table, as in `parent_sources`.
+        The Method I model's DF table, as in `parent_sources`.
     parent_rows : dict
-        The parent's tabulated profile, as in `parent_sources`.
+        The Method I model's tabulated profile, as in `parent_sources`.
     parent_r_a : float or None
-        The parent's anisotropy radius for an Osipkov-Merritt Type I parent;
-        None for every other parent.
+        The Method I model's anisotropy radius for an Osipkov-Merritt Type I
+        Method I model; None for every other Method I model.
 
     Raises
     ------
     InputError
-        If the profile carries no DF table of the parent model.
+        If the profile carries no DF table of the Method I model.
     """
     if np.size(profile.df_k) == 0:
         raise InputError(
@@ -1391,7 +1412,7 @@ def _parent_inputs(profile: Any) -> tuple[dict[str, Any], dict[str, Any], float 
 
 
 def _table(k: np.ndarray, f: np.ndarray) -> DfTable:
-    """Return the child's DF table from the rows `f` on the nodes `k`.
+    """Return the DF table of the rows `f` on the nodes `k` of a Method II model.
 
     The table holds the base-10 logarithm of ``|f|`` on every row, and a
     sign column when any row of `f` is negative. The slope column is NaN,
@@ -1427,18 +1448,19 @@ def tabulated_df(
 ]:
     """Return the DF of a component on a tabulated pair.
 
-    The tabulated pair is the truncated profile of a one-component model,
-    the parent; the component carries its own anisotropy. The stages run in
-    order: the K grid on the parent's potential at the parent's first
-    tabulated radius (`tabulated_grid`, placed around the Q of
-    `pilot_feature` for an OM Type II or COM component); the sources from
-    the integral of the parent's DF (`parent_sources`); the kernel's rows
+    The tabulated pair is the truncated profile of a one-component model, the
+    Method I model; the component carries its own anisotropy. The stages run in
+    order: the K grid on the Method I model's potential at the Method I model's
+    first tabulated radius (`tabulated_grid`, placed around the K of
+    `pilot_feature` for an OM Type II or COM component); the sources from the
+    integral of the Method I model's DF (`parent_sources`); the kernel's rows
     with the exact tail below the floor node (`child_rows`); the critical
     branch's closed-form band where the band applies (`critical_band`); the
-    table; the asymptotic forms, which are the center's form of the
-    component on the parent's untruncated profile and the boundary form below
-    the floor node; and the validation report. The DF's support ends at
-    the parent's edge.
+    table; the asymptotic forms, which are the center's form of the component
+    on the Method I model's untruncated profile and, below the floor node, the
+    boundary form where the Method I model has a Taylor edge and zero
+    otherwise; and the validation report. The DF's support ends at the Method I
+    model's edge.
 
     Parameters
     ----------
@@ -1457,13 +1479,14 @@ def tabulated_df(
     ------
     InputError
         If `refusals` raises `InputError` for the component, or if the
-        parent's profile carries no DF table of the parent model.
+        Method I model's profile carries no DF table of the Method I model.
     UnphysicalModelError
         If `refusals` raises `UnphysicalModelError` for the component.
     UnphysicalModelError
-        If the parent is truncated at a positive truncation value but has no edge.
+        If the Method I model is truncated at a positive truncation value but
+        has no edge.
     AccuracyError
-        If a row of the child's inversion is not finite.
+        If a row of the Method II model's inversion is not finite.
     ResultError
         If a band of rows at the top of the table is defective; the repair
         that an untruncated table receives is not applied on a tabulated
@@ -1473,18 +1496,18 @@ def tabulated_df(
     unit = profile.source
     with timed("potential_density_pair"):
         parent_df, parent_rows, parent_r_a = _parent_inputs(profile)
-        # A parent truncation without an edge is not a truncated model. The
-        # parent's tabulated profile then ends at the outer radius of the
-        # parent's Poisson solve, where the potential is above K_FLOOR, and the
-        # child's grid would have no nodes below the potential at that outer
-        # radius.
+        # Reject a Method I model with a positive truncation value and no edge.
+        # --> The Method I model's tabulated profile then ends at a potential
+        #     above K_FLOOR, and the component's grid would have no nodes
+        #     between K_FLOOR and that potential.
         if float(profile.k_t) > 0.0 and not profile.spatially_finite:
             raise UnphysicalModelError(
-                "PARENT NOT SPATIALLY FINITE: the parent's truncation at K_t = "
-                f"{float(profile.k_t)!r} has no edge; its rows end at R = "
-                f"{float(profile.r[-1]):.6e} with Phi = "
-                f"{float(profile.p_trunc[-1]):.6e}, above the floor, so it is not a "
-                "truncated model and no component is built on it."
+                "METHOD I MODEL NOT SPATIALLY FINITE: the Method I "
+                "model, truncated at K_t = "
+                f"{float(profile.k_t)!r}, has no edge; its rows end at R = "
+                f"{float(profile.r[-1]):.6e} with the potential P = "
+                f"{float(profile.p_trunc[-1]):.6e}, above the floor K_FLOOR, "
+                "so no component is built on it."
             )
         refusals(
             parent_rows,
@@ -1507,7 +1530,8 @@ def tabulated_df(
         if not np.all(np.isfinite(f_all)):
             bad = ~np.isfinite(f_all)
             err = AccuracyError(
-                f"{int(bad.sum())} rows of the child's inversion are not finite, "
+                f"{int(bad.sum())} rows of the Method II model's inversion are not "
+                "finite, "
                 f"the first at K = {float(q[bad][0]):.6e}: refused"
             )
             err.result = made
@@ -1515,11 +1539,13 @@ def tabulated_df(
         k, f = q, f_all
         p0_hat = float(parent_rows["p_0"])
 
-        # The critical branch's closed-form band (`critical_band`).
+        # Start with no record of the closed-form band of `critical_band`, and
+        # take the Method I model's central deficit.
         critical: dict[str, Any] = {}
         deficit = profile.central_deficit
-        # A COM Type I component has beta(0) = beta_c, so a COM Type I
-        # component with beta_c = 1/2 is on the critical branch too.
+        # Apply `critical_band` to a component of the family "constant" or
+        # "COM_I" whose order pair is that of beta_c = 1/2, on a Method I model
+        # with gamma = 1, alpha = 1 and a stored central deficit.
         if (
             aniso.family in ("constant", "COM_I")
             and order_pair(float(aniso.beta_c)) == order_pair(0.5)
@@ -1553,9 +1579,8 @@ def tabulated_df(
                 **{f"critical_band_{key}": value for key, value in rec.items()},
             )
 
-        # At the top of the table, `anchor` returns an anchor only for a
-        # defective band of rows. Where the critical band applies, the rows at
-        # the top of the table are already the closed form of `critical_band`.
+        # Raise an error where `anchor` returns a record, which names a band of
+        # rows above p0_hat / 2 that holds a NaN or a value at or below 0.
         center = center_form(unit, aniso)
         kappa = float(center["kappa_sing"]) if center["branch"] in _PATCHED else 0.0
         at = anchor(k, f, p0_hat, kappa, center, math.nan, None, below_ceiling=False)
@@ -1566,9 +1591,10 @@ def tabulated_df(
                 "table is not made here."
             )
 
-        # The record of the bands. No top band is repaired. The boundary term
-        # at the floor node is the sources' value at the floor node, so the
-        # floor term is exact and the floor band ends at K = 0.
+        # Count the negative rows at or below floor_k and above floor_k, with
+        # floor_k = 0 where floor_exact is True.
+        # --> floor_exact is True because the boundary term of the inversion is
+        #     the value of the sources at the floor node.
         floor_exact = True
         floor_k = 0.0 if floor_exact else 100.0 * K_FLOOR
         fin = np.isfinite(f)
@@ -1611,13 +1637,14 @@ def tabulated_df(
         k_t_min, report, _ = validate_df(
             potential_density_pair((component,)), table, form
         )
-    # The child's table has no slope column, so the report marks the slope
-    # check as not judged and states the reason.
+    # Mark the slope check as not judged, with the reason.
+    # --> The slope column of the component's table holds only NaN (`_table`).
     report = slope_column_not_judged(report, table, NO_SLOPE_COLUMN_CHILD)
 
-    # The grid's radii r(K), at which the parent's potential equals K, are
-    # interpolated in the parent's tabulated profile; r(K) is NaN outside the
-    # potentials of the parent's tabulated profile.
+    # Interpolate the radius r(K) at which the Method I model's potential
+    # equals K in the rows of the Method I model's tabulated profile with a
+    # positive potential.
+    # --> r(K) is NaN outside the potentials of those rows.
     order = np.argsort(parent_rows["Psi"])
     pos = parent_rows["Psi"][order] > 0.0
     r_of_k = np.exp(
@@ -1643,9 +1670,11 @@ def tabulated_df(
         order_n=(float(frec.kernel_exponent),),
         floor_m=(int(frec.order_m),),
         floor_n=(float(frec.order_n),),
-        # The record's conventions: NaN where the profile has no interior
-        # point; (P_0, 0) for the high-K override and (0, R_t) for the low-K
-        # override, because no row is replaced.
+        # Set k_interior and interior_exponent to NaN, and high_k_override_k,
+        # high_k_override_r, high_k_override_rows, low_k_override_k and
+        # low_k_override_r to p0_hat, 0, 0, 0 and profile.r_t.
+        # --> These fields do not record the closed form of `critical_band`,
+        #     which the field critical_band records.
         k_interior=(math.nan,),
         interior_exponent=(math.nan,),
         outer_power=(float(frec.outer_power),),
@@ -1668,19 +1697,20 @@ def tabulated_df(
     return grid, table, form, k_t_min, report, inversion, rows
 
 
-# The checks of a model on a tabulated pair: the table's top form, the join
-# of the boundary form to the table at the table's floor, and the profile's checks.
+# List the checks of a model on a tabulated pair: the top form of the table,
+# the join of the boundary form to the table, and the profile's checks.
 _MODEL_KEYS = ("top_form", "edge_join", *PROFILE_CHECK_KEYS)
 
 
 def child_model(df: Any) -> Any:
     """Return the model of a DF on a tabulated pair.
 
-    The model is truncated at the edge of the parent's truncated profile,
-    on which the DF was inverted. The model's profile is the parent's
-    tabulated profile, with the parent's truncation value, the child's
-    anisotropy and the child's DF table. The model's profile carries no
-    central deficit, because the central deficit belongs to the parent.
+    The Method II model is truncated at the edge of the Method I model's
+    truncated profile, on which the DF was inverted. The Method II model's
+    profile is the Method I model's tabulated profile, with the Method I
+    model's truncation value, the Method II model's anisotropy and the Method
+    II model's DF table. The Method II model's profile carries no central
+    deficit, because the central deficit belongs to the Method I model.
 
     Parameters
     ----------
@@ -1696,9 +1726,9 @@ def child_model(df: Any) -> Any:
     Raises
     ------
     UnphysicalModelError
-        If the DF is negative at a node inside the DF's support: the
-        child's anisotropy cannot be supported by the parent's truncated
-        density. The exception carries `df` as its result.
+        If the DF is negative at a node inside the DF's support: the Method II
+        model's anisotropy cannot be supported by the Method I model's
+        truncated density. The exception carries `df` as its result.
     AccuracyError
         If a check of the model's report is above :math:`10^{-2}` and the
         settings of `df` do not set ``write_anyway=True``. The exception
@@ -1755,15 +1785,14 @@ def child_model(df: Any) -> Any:
             profile, table, form, component.anisotropy, df.settings.truncation
         ),
     }
-    # The report's inherited level is the DF's validation level, as for an
-    # untruncated model.
+    # Build the report, with the validation level of the DF as its inherited
+    # level.
     report = ValidationReport(
         _MODEL_KEYS, {key: checks[key] for key in _MODEL_KEYS}, df.validation.level
     )
-    # A check above 1e-2 raises AccuracyError, as `truncate_model` does for a
-    # Method I model, unless the settings set write_anyway. With write_anyway,
-    # the model is returned, its report records the checks above 1e-2, and
-    # `announce` states that the model is returned on request.
+    # Collect the checks above 10^-2.
+    # --> Any such check raises the AccuracyError below, or under write_anyway
+    #     adds a remark to the announcement.
     beyond = "; ".join(
         f"the {key} misses it by {check.error:.3e}"
         + ("" if check.where is None else f" at {check.where:.6g}")

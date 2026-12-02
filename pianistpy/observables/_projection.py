@@ -47,18 +47,23 @@ from ..runtime import log
 from ..typing import Array, ArrayLike
 from ._dispersion import beta_sigma, beta_sigma_tangent
 
-# The floor applied to a value before its logarithm is taken, so that a value
-# that underflows to zero still has a finite logarithm.
+# Set the floor applied to a value before its logarithm is taken, and to the
+# divisor of the relative error of the dispersion in `certify_projection`.
+# --> A value that underflows to zero then gives a finite logarithm, and
+#     the divisor is never zero.
 TINY = 1e-300
-# The largest inner slope s for which the disk inside a table's first row has
-# a finite mass. With Sigma proportional to R^-s inside the first row R_0, the
-# disk holds Sigma_0 R_0^2 / (2 - s), which is finite only for s below 2
-# (Section T:6.3).
+# Set the bound on the inner slope s below which the disk inside a table's
+# first row has a finite mass.
+# --> With Sigma proportional to R^-s, the integral of Sigma R dR over the
+#     disk inside R_0 is Sigma_0 R_0^2 / (2 - s).
 INNER_SLOPE_MAX = 2.0
-# The relative distance within which a radius still counts as a table's end
-# radius. Two grids that end at the same radius can differ there by a few units
-# in the last place, so a radius computed on one grid can miss the end of the
-# other grid by that amount.
+# Set the relative distance by which a radius may lie outside the first or the
+# last row before `_refuse_below` or `_refuse_beyond` raises InputError, and
+# beyond the last row before `SurfaceDensityReading.traced`,
+# `DispersionReading.traced`, `GaussHermiteTable.read_traced` of stages.py and
+# `_square` of inference/core.py return zero.
+# --> Two grids that end at the same radius can differ there by a rounding
+#     error.
 END_TOLERANCE = 1e-12
 
 
@@ -78,10 +83,10 @@ def spline_value(breaks: Any, coefficients: Any, x: Any, xp: Any = np) -> Any:
 
 def _line_of_sight_nodes(n_nodes: int) -> tuple[Array, Array, Array, Array]:
     """Return the Gauss-Legendre nodes and weights on [0, 1] of the two
-    line-of-sight panels of `project`.
+    line-of-sight subintervals of `project`.
 
-    The inner panel gets ``n_nodes // 2`` nodes, and the outer panel gets the
-    remaining nodes.
+    The inner subinterval gets ``n_nodes // 2`` nodes, and the outer
+    subinterval gets the remaining nodes.
     """
     n_a = n_nodes // 2
     n_b = n_nodes - n_a
@@ -173,12 +178,12 @@ def project(
     :math:`\beta_\sigma(R)` and
     :math:`u_{\max} = (R_{\rm t}^2 - R_{\rm 2D}^2)^{1/2}`. The quadrature
     variable is ``t = asinh(u / R_2D)``, so ``R = R_2D cosh t`` and
-    ``du = R dt``. The interval ``[0, t_max]`` is split into two panels at
-    ``t_h = max(acosh(R_hi / (2 R_2D)), t_max / 2)``, with
-    ``R_hi = R_2D cosh t_max``. The inner panel gets ``n_nodes // 2`` nodes,
-    and the outer panel gets the remaining nodes. A density cusp of width
-    ``R_2D`` is smooth in ``t``. The outer panel starts at the 3D radius
-    ``R_hi / 2`` or farther out, and ends at ``R_hi``.
+    ``du = R dt``. The interval ``[0, t_max]`` is split into two subintervals
+    at ``t_h = max(acosh(R_hi / (2 R_2D)), t_max / 2)``, with
+    ``R_hi = R_2D cosh t_max``. The inner subinterval gets ``n_nodes // 2``
+    nodes, and the outer subinterval gets the remaining nodes. A density cusp
+    of width ``R_2D`` is smooth in ``t``. The outer subinterval starts at the
+    3D radius ``R_hi / 2`` or farther out, and ends at ``R_hi``.
 
     References
     ----------
@@ -421,7 +426,7 @@ class SurfaceDensityReading:
         r_max = float(r_rows[-1])
         has_edge = r_t is not None and float(r_t) > r_max
         self._has_edge = has_edge
-        # The edge radius R_t, set only where the table ends inside R_t.
+        # Set the edge radius R_t where the table ends inside it, and zero otherwise.
         self._edge = float(r_t) if has_edge else 0.0
         log_h = (
             np.log(np.maximum(sigma_rows / self._edge_factor(r_rows), TINY))
@@ -441,8 +446,8 @@ class SurfaceDensityReading:
         self._sigma_0 = float(np.exp(log_sigma[0]))
         self.r_min = r_min
         self.r_max = r_max
-        # The callers set the two notes, the sentences that state the settings
-        # that place the first and the last row.
+        # Initialize the sentences on the settings that place the first and the last
+        # row, which the callers set.
         self.inner_note = ""
         self.outer_note = ""
 
@@ -466,9 +471,9 @@ class SurfaceDensityReading:
                 f"The slope -d ln Sigma / d ln R = {slope:.6g} of the surface "
                 f"density between the table's first two projected radii, at R_2D = "
                 f"{self.r_min:.4e}, is not below {INNER_SLOPE_MAX:g}. At a slope of "
-                f"{INNER_SLOPE_MAX:g} or more, the mass of the disk inside the first "
-                f"projected radius diverges (Section T:6.3), so the mass of the disk "
-                f"is not estimated."
+                f"{INNER_SLOPE_MAX:g} or more, the estimate of the projected mass "
+                f"inside the first projected radius diverges (Section T:6.3), so "
+                f"that mass is not estimated."
             )
         return self._sigma_0 * self.r_min**2 / (2.0 - slope)
 
@@ -486,11 +491,12 @@ class SurfaceDensityReading:
         """Return the interpolant at `r` under the array module `xp`, NumPy
         or JAX's NumPy, with `r` traceable by JAX.
 
-        The traced interpolant returns zero beyond the last row. Inside the
-        first row, the traced interpolant continues the cubic of the first
-        interval. The traced interpolant raises no error, so a caller must
-        raise InputError for radii outside the rows before tracing, as
-        `__call__` does.
+        The traced interpolant returns zero at a radius beyond the last row by
+        more than the relative margin `END_TOLERANCE`, and continues the cubic
+        of the last interval within that margin. Inside the first row, the
+        traced interpolant continues the cubic of the first interval. The
+        traced interpolant raises no error, so a caller must raise InputError
+        for radii outside the rows before tracing, as `__call__` does.
         """
         if self._use_x:
             variable = xp.log(r) - xp.log1p(-r / self._edge)
@@ -583,8 +589,8 @@ class DispersionReading:
         self._spline = CubicSpline(log_r_rows, sigma_los2, extrapolate=False)
         self._r_min = float(r_rows[0])
         self._r_max = float(r_rows[-1])
-        # The callers set the two notes, the sentences that state the settings
-        # that place the first and the last row.
+        # Initialize the sentences on the settings that place the first and the last
+        # row, which the callers set.
         self.inner_note = ""
         self.outer_note = ""
 
@@ -594,15 +600,16 @@ class DispersionReading:
 
         The traced interpolant returns NaN where the interpolated value is
         negative, at the radii where `__call__` raises AccuracyError. The
-        traced interpolant returns zero beyond the last row. Inside the first
-        row, the traced interpolant continues the cubic of the first
-        interval. The traced interpolant raises no error, so a caller must
-        raise InputError for radii outside the rows before tracing, as
-        `__call__` does.
+        traced interpolant returns zero at a radius beyond the last row by
+        more than the relative margin `END_TOLERANCE`, and continues the cubic
+        of the last interval within that margin. Inside the first row, the
+        traced interpolant continues the cubic of the first interval. The
+        traced interpolant raises no error, so a caller must raise InputError
+        for radii outside the rows before tracing, as `__call__` does.
         """
         log_r = xp.log(xp.maximum(r, TINY))
         value = spline_value(self._spline.x, self._spline.c, log_r, xp)
-        value = xp.where(log_r > float(self._spline.x[-1]), 0.0, value)
+        value = xp.where(r > self._r_max * (1.0 + END_TOLERANCE), 0.0, value)
         return xp.where(value < 0.0, xp.nan, value)
 
     def raw(self, r_any: ArrayLike) -> Array:
@@ -618,8 +625,7 @@ class DispersionReading:
         what = "squared line-of-sight dispersion"
         _refuse_below(r_any, self._r_min, what, self.inner_note)
         _refuse_beyond(r_any, self._r_max, what, self.outer_note)
-        # A radius outside an end row by at most END_TOLERANCE is clipped to
-        # that end row.
+        # Clip a radius to the end row that it lies outside of by at most END_TOLERANCE.
         x = self._spline.x
         return self._spline(np.clip(np.log(np.maximum(r_any, TINY)), x[0], x[-1]))
 

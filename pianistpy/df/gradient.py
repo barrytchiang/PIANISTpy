@@ -86,11 +86,11 @@ from .pair import potential_density_pair
 from .rows import below_integral
 from .stages import AuxDerivatives
 
-# BESIDE is the offset from a central anisotropy b at which `_region` and
-# `_table_difference` read the inversion's form just beside b. PARAMETERS
-# maps each anisotropy family to its parameters, in the order of a parameter
-# vector theta.
+# Evaluate the form `key` at this offset from a central anisotropy b
+# (`_region`, `_table_difference`).
 BESIDE = 2.0**-30
+# Map each anisotropy family with derivatives to its parameters, in the order
+# of a parameter vector theta.
 PARAMETERS = {
     "constant": ("beta_c",),
     "isotropic": ("beta_c",),
@@ -208,10 +208,13 @@ def rows_jacobian(
         :math:`\beta_{\rm c}` between calls. A call reads the steps from
         `steps` where `steps` holds steps for the call's profile, anisotropy
         family, anisotropy kind, settings and form of the inversion. A call
-        otherwise measures the steps and writes them into `steps`. Passing
-        one dictionary to a sequence of calls makes every later call use the
-        steps that the first call measured. Default: ``None``, which means
-        each call measures its own steps and keeps them nowhere.
+        otherwise measures the steps and writes them into `steps`. A
+        :math:`\beta_{\rm c}` exactly at a value where the form changes
+        counts as a form of its own (one-sided finite differences). Passing
+        one dictionary to a sequence of calls makes every later call with
+        the same form use the steps that the first call with that form
+        measured. Default: ``None``, which means each call measures its own
+        steps and keeps them nowhere.
 
     Returns
     -------
@@ -487,10 +490,22 @@ def make_inversion_rows(
     `rows_jacobian`, which raises InputError for a component on a
     `TruncatedProfile`.
 
-    The steps of the finite differences in :math:`\beta_{\rm c}` are
-    measured once, at the parameters of `component`, and are used at every
-    ``theta``. The derivative at one ``theta`` therefore does not depend on
-    the values of ``theta`` in earlier calls.
+    The form of the inversion depends on :math:`\beta_{\rm c}` and changes at
+    certain values of :math:`\beta_{\rm c}` (such as
+    :math:`\beta_{\rm c} = 0` or a half-integer :math:`\beta_{\rm c}`; see
+    `rows_jacobian`). A :math:`\beta_{\rm c}` exactly at one of these values
+    counts as a form of its own (one-sided finite differences).
+
+    The steps of the finite differences in :math:`\beta_{\rm c}` are measured
+    once for each form and are then used at every ``theta`` with that form.
+    The steps are shortened at a ``theta`` close to a value at which the form
+    changes. For the form at the :math:`\beta_{\rm c}` of `component`, the
+    steps are measured at the :math:`\beta_{\rm c}` of `component`. The
+    derivative at a ``theta`` with that form therefore does not depend on
+    earlier calls. For any other form, the steps are measured at the first
+    ``theta`` at which ``rows`` is differentiated with that form. The
+    derivative at a later ``theta`` with that form therefore depends on that
+    first ``theta``.
 
     References
     ----------
@@ -536,9 +551,12 @@ def make_inversion_rows(
             inv._rows(c, settings, pair, q, deriv=False)[0], dtype=np.float64
         )
 
-    # The steps of the finite differences in beta_c are measured at the
-    # component's own parameters and reused at every theta, so that the
-    # derivative at one theta does not depend on the theta of earlier calls.
+    # Keep the steps of the finite differences in beta_c between calls,
+    # and measure them first at the component's own parameters.
+    # --> The derivative at a theta with the component's form and case
+    #     (`_table_difference`) then does not depend on the theta of earlier calls.
+    #     A theta with another form or case starts from the steps of the first call
+    #     with that form and case, and its derivative depends on that call's theta.
     steps: dict[tuple, dict[str, Any]] = {}
     own = np.array([getattr(a0, p) for p in params], dtype=np.float64)
 
@@ -1203,11 +1221,11 @@ def _center_jac(component: Component, theta: str) -> tuple[np.ndarray, np.ndarra
 
 
 def _child_forward(component: Component, settings: Settings, held: dict[str, Any]):
-    """Return the arrays of a Method II child's table (log_df, boundary_form where
-    the floor has a law, and center) at the child's own parameters.
+    """Return the arrays of a Method II model's table (log_df, boundary_form where
+    the floor has a law, and center) at the Method II model's own parameters.
 
     ``held`` holds what stays fixed: the grid ``q``, the kept nodes
-    ``keep`` and the parent's inputs."""
+    ``keep`` and the inputs taken from the Method I model."""
     tab = _tabulated()
     aniso = component.anisotropy
     sources = tab.factor_sources(
@@ -1236,7 +1254,7 @@ def _child_forward(component: Component, settings: Settings, held: dict[str, Any
 
 
 def _child_key(b: float) -> tuple[int, bool, int]:
-    r"""Return the form of a child's rows at :math:`\beta_{\rm c} = b`, as
+    r"""Return the form of a Method II model's rows at :math:`\beta_{\rm c} = b`, as
     `_table_difference` reads a key: the kernel's order, whether b has no
     central quotient (a kernel exponent of 0 or a floor pair with n = 0),
     and the floor's order."""
@@ -1246,9 +1264,9 @@ def _child_key(b: float) -> tuple[int, bool, int]:
 
 
 def _child_held(component: Component, settings: Settings) -> dict[str, Any]:
-    """Solve a Method II child at its own parameters (`tabulated_df`) and
+    """Solve a Method II model at its own parameters (`tabulated_df`) and
     return what the derivatives hold fixed: the grid ``q``, the kept nodes
-    ``keep`` (the finite rows) and the parent's inputs."""
+    ``keep`` (the finite rows) and the inputs taken from the Method I model."""
     tab = _tabulated()
     _, _, _, _, _, inversion, rows = tab.tabulated_df(component, settings)
     if inversion.critical_band:
@@ -1265,10 +1283,10 @@ def _child_held(component: Component, settings: Settings) -> dict[str, Any]:
 
 
 def _held_density(held: dict[str, Any], order: int) -> dict[str, Any]:
-    """Return the parent's part of the child's sources on the held grid
-    (`parent_density`) at the given order. The parent's part does not
-    depend on the child's parameters, so the parent's part is formed once
-    per order and kept in ``held``."""
+    """Return the part of the Method II model's sources that comes from the
+    Method I model, on the held grid (`parent_density`), at the given order.
+    This part does not depend on the Method II model's parameters, so it is
+    formed once per order and kept in ``held``."""
     formed = held.setdefault("density", {})
     if order not in formed:
         rows = held["parent_rows"]
@@ -1293,7 +1311,7 @@ def _child_jacobian(
     """Return `table_jacobian`'s values, derivatives and record for a
     component on a truncated profile (Method II).
 
-    The parent is held fixed. The grid and the kept nodes are read from
+    The Method I model is held fixed. The grid and the kept nodes are read from
     ``held``, whose default is the grid and the kept nodes of the solve at
     the component's own parameters (`_child_held`). The record's entry
     ``"grid"`` (`_placement`) costs a coarse inversion for OM Type II and
@@ -1346,9 +1364,10 @@ def _child_jacobian(
             r_a,
             factor=_dfactor(family, b, r_a, density["r"], theta),
         )
-        # The operator's derivative along the sources' derivative is a central
-        # difference with the shift e, which keeps every positive source row
-        # positive (e |dsrc| <= 1e-6 src), as in `_along`.
+        # Differentiate the operator along the derivative of the sources with a
+        # central difference of shift e, as in `_along`.
+        # --> The shift keeps e |dsrc| <= 1e-6 src on each source row of the orders in
+        #     read that is positive at every node.
         pos = [k for k in read if np.all(src["aux"][k] > 0.0)]
         ratio = max(
             (float(np.max(np.abs(dsrc["aux"][k]) / src["aux"][k])) for k in pos),
@@ -1387,21 +1406,27 @@ def _child_jacobian(
             d_f = d_f + ex[0][keep]
         out = dict(log_df=d_f / (f * _LN10))
         if law:
-            # The boundary form's coefficient C_q is linear in a_q, and a_q is linear
-            # in the floor node's (g, g_p), so the floor record of the source
-            # derivative gives dC_q. In beta_c at a fixed a_q, C_q also gains
-            # d ln C_q = ln 2 + psi(1 - b) - psi(q - 1/2 + b), with psi the
-            # digamma function, q = 5/2 for C_0 and q = 7/2 for C_1, and the
-            # law's power p = 1 + beta_c gains dp = 1.
+            # Form d_c, the derivative of the boundary form's coefficients C_0 and C_1
+            # in theta through the sources, from the floor record of the source
+            # derivative.
+            # --> C_0 and C_1 are linear in the coefficients a_(5/2) and a_(7/2) of the
+            #     edge expansion (`EdgeExpansion`), and these in the floor node's
+            #     g and g_p.
             d_law = tab.floor_record(q, dsrc, aniso)["law"]
             d_c = np.array([d_law["C0"], d_law["C1"]])
             if on_b:
+                # Add the change of C_0 and C_1 with beta_c at fixed coefficients of the
+                # edge expansion: C_0, and C_1, times
+                # (ln 2 + psi(1 - b) - psi(s + b)), with psi the digamma function, and
+                # s = 5/2 - 1/2 for C_0 and s = 7/2 - 1/2 for C_1.
                 c_q = np.array(law[1:])
                 d_c = d_c + c_q * (
                     np.log(2.0)
                     + digamma(1.0 - b)
                     - digamma(np.array([2.5, 3.5]) - 0.5 + b)
                 )
+            # Set the derivative of the power p = 1 + beta_c of the boundary form: 1 in
+            # beta_c, and 0 otherwise.
             out["boundary_form"] = np.array([1.0 if on_b else 0.0, *d_c])
         out["center"] = _center_jac(component, theta)[1]
         jac[theta] = out
@@ -1409,7 +1434,7 @@ def _child_jacobian(
 
 
 def _placement(component: Component, settings: Settings, held: dict[str, Any]):
-    r"""Return where a child's grid is placed: the number of nodes, the
+    r"""Return where a Method II model's grid is placed: the number of nodes, the
     number of kept nodes, and the value of Q around which the grid's zones are
     placed. The value around which the zones are placed is the potential
     :math:`P(R_{\rm a})`
@@ -1585,7 +1610,7 @@ def table_jacobian(
     """
     if isinstance(component.profile, TruncatedProfile):
         if q is not None:
-            raise InputError("A child on a truncated profile is read on its own grid.")
+            raise InputError("A Method II model is differentiated on its own grid.")
         return _child_jacobian(component, settings, steps=steps)
     inv = _invert()
     _checked(component)
@@ -1777,9 +1802,26 @@ def make_inversion_table(
     The call computes the table and its derivatives once, at the
     component's own parameters. Each call of ``table`` inverts the
     component again at the new parameters, with the held nodes. Each
-    derivative of ``table`` calls `table_jacobian`. The steps of the finite
-    differences in :math:`\beta_{\rm c}` are measured once, at the
-    component's own parameters, and are used at every ``theta``.
+    derivative of ``table`` calls `table_jacobian`, or, for a component on a
+    `TruncatedProfile`, the private function that `table_jacobian` calls for
+    such a component.
+
+    The table has two forms, the form of the inversion and the form of the DF
+    below the table. Each form depends on :math:`\beta_{\rm c}` and changes at
+    certain values of :math:`\beta_{\rm c}` (see `make_inversion_rows`). A
+    :math:`\beta_{\rm c}` exactly at a value where a form changes counts as a
+    form of its own (one-sided finite differences).
+
+    The steps of the finite differences in :math:`\beta_{\rm c}` are measured
+    once for each form and are then used at every ``theta`` with that form.
+    The steps are shortened at a ``theta`` close to a value at which the form
+    changes. For the forms at the :math:`\beta_{\rm c}` of `component`, the
+    steps are measured at the :math:`\beta_{\rm c}` of `component`. The
+    derivative at a ``theta`` with those forms therefore does not depend on
+    earlier calls. For any other form, the steps are measured at the first
+    ``theta`` at which ``table`` is differentiated with that form. The
+    derivative at a later ``theta`` with that form therefore depends on that
+    first ``theta``.
 
     References
     ----------
@@ -1807,9 +1849,13 @@ def make_inversion_table(
     if q is None:
         q = inversion_nodes(component, settings)
     q = np.asarray(q, dtype=np.float64)
-    # The steps of the finite differences in beta_c are measured here at the
-    # component's own parameters and reused at every theta, so that the
-    # derivative at one theta does not depend on the theta of earlier calls.
+    # Keep the steps of the finite differences in beta_c between calls,
+    # and measure them first at the component's own parameters.
+    # --> The derivative at a theta with the component's forms and cases (those of
+    #     the inversion and of the DF below the table, each in a call of
+    #     `_table_difference`) then does not depend on the theta of earlier calls.
+    #     A theta with another form or case starts from the steps of the first call
+    #     with that form and case, and its derivative depends on that call's theta.
     steps: dict[tuple, dict[str, Any]] = {}
     values, _, _ = table_jacobian(component, settings, q, steps)
     keys = [k for k in values if not k.startswith("k")]
@@ -1873,9 +1919,11 @@ def _make_child_table(
 
     _, params = _child_checked(component)
     held = _child_held(component, settings)
-    # The steps of the finite differences in beta_c are measured at the
-    # component's own parameters and reused at every theta, as in
-    # `make_inversion_table`.
+    # Keep the steps of the finite differences in beta_c between calls, and measure
+    # them first at the component's own parameters.
+    # --> The derivative at a theta with the component's form and case
+    #     (`_table_difference`) then does not depend on the theta of earlier calls.
+    #     See the dictionary `steps` in `make_inversion_table`.
     steps: dict[tuple, dict[str, Any]] = {}
     values, _, _ = _child_jacobian(component, settings, held, steps, placement=False)
     keys = [k for k in values if k != "k"]

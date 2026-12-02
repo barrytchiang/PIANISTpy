@@ -43,18 +43,16 @@ from ..exceptions import AccuracyError
 from ..typing import Array
 from ._ellipse_rules import ANGLE_TOL, gl01
 
-# The grid of the need table in log10 a_+ and in log10 a_-, where a_+ and a_- are
-# the imaginary parts of the zeros of P on the lines Re phi = 0 and Re phi = pi.
-# The grid starts at -16, steps by 0.05 and has 371 points on each axis, so the
-# grid ends at 2.5.
+# Set the grid of `angle_table` in log10 a_+ and log10 a_-: its first value, its
+# step and its number of points on each axis.
+# --> a_+ and a_- are the imaginary parts of the zeros of P on the lines
+#     Re phi = 0 and Re phi = pi.
 _U0, _DU, _NU = -16.0, 0.05, 371
-# The number of steps of Bulirsch's cel iteration, the same for every element.
-# The iteration converges quadratically. With 14 steps, E(k^2) agrees with
-# scipy's to 1e-15 for k_c down to 1e-300, and the third-kind term agrees to
-# 1e-15 for k_c down to 1e-150. Both agreements are below the angle rule's
-# tolerance 1e-8 (ANGLE_TOL, a hundredth of 1e-6).
+# Set the number of steps of Bulirsch's cel iteration, the same for every
+# element.
 CEL_STEPS = 14
-# The need table of angle_table, held once a process under the key "grid".
+# Keep the table of `angle_table` under the key "grid", computed once per
+# process.
 _TABLE: dict[str, Any] = {}
 
 
@@ -176,9 +174,7 @@ def angle_count(
             "nodes at each node cannot be chosen."
         )
     off = (x < 0.0) | (y < 0.0) | (x > _NU - 1) | (y > _NU - 1)
-    # A node on the grid has floor(x) at most _NU - 1. The minimum with _NU - 2
-    # puts a node at the grid's last point into the last cell, whose upper
-    # corner is that point.
+    # Find the cell of the grid, with the last grid point in the last cell.
     i = np.minimum(np.floor(np.where(off, 0.0, x)), _NU - 2).astype(np.intp)
     j = np.minimum(np.floor(np.where(off, 0.0, y)), _NU - 2).astype(np.intp)
     need = np.maximum(
@@ -365,16 +361,15 @@ def lam_rule(
         wpsi = (half + ih) * (lm * mu)[..., None]
         del ex, ih, half
         if to_pi:
-            # On the half next to pi, phi = pi - psi, and
+            # Evaluate P on the half next to pi, where phi = pi - psi and
             # P = (c1 + c2 cos psi)^2 + c3 sin^2 psi.
             p = np.cos(psi) * c2[..., None]
             p += c1[..., None]
             np.multiply(p, p, out=p)
             p += c3[..., None] * np.sin(psi, out=psi) ** 2
         else:
-            # On the half next to 0, phi = psi, and with h = 1 - cos phi,
-            # P = d^2 + h (2 kappa + (c2^2 - c3) h). The code forms h as
-            # 2 sin^2(phi / 2).
+            # Evaluate P on the half next to 0, where phi = psi and, with
+            # h = 1 - cos phi = 2 sin^2(phi / 2), P = d^2 + h (2 kappa + (c2^2 - c3) h).
             h = np.sin(0.5 * psi, out=psi)
             np.multiply(h, h, out=h)
             h *= 2.0

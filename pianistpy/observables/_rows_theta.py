@@ -72,23 +72,23 @@ from ._table_vjp import (
     _row_reads,
 )
 
-# The message of the InputError that losvd_rows_explicit raises when the
-# derivative of an isotropic model's rows in beta_c is asked.
+# State why losvd_rows_explicit takes no derivative in beta_c of the rows of an
+# isotropic model.
 ISOTROPIC_ROWS = (
     "The line-of-sight velocity distributions of an isotropic model are computed "
     "from G alone, with no L factor. The derivative of the distributions in beta_c "
     "needs the integral of the L factor at beta_c = 0, and the computation of the "
     "distributions does not compute the integral of the L factor."
 )
-# The largest difference allowed between the twin's row and the forward
-# computation's row, relative to the row's largest value, with check_rows.
-# The twin repeats the forward arithmetic in JAX, so the two rows differ by
-# rounding only. The tolerance 1e-12 is below the bound 1e-6.
+# Set the largest difference allowed, with check_rows, between the row of the
+# twin (the JAX copy of the forward computation) and the row of the forward
+# computation, relative to the largest value of the row.
 _TWIN_TOLERANCE = 1e-12
-# The number of pairs of one group that _chunk evaluates at once under JAX. The
-# chunk size bounds the memory JAX holds for one derivative.
+# Set the number of pairs (u, v) of a line-of-sight position and a velocity that
+# _chunk evaluates at once.
+# --> The number bounds the memory of one derivative.
 _PAIR_CHUNK = 32
-# The smallest padded count of a group's depth nodes.
+# Set the smallest padded number of depth nodes of a group of pairs.
 _S_BUCKET = 64
 
 
@@ -206,16 +206,15 @@ def _chunk(
     s = sp * sa + rest * sb
     ws = sp * wa_ + rest * wb_
     k_s = jnp.where(isb[None, :], rest * omb_all[None, :], qc[:, None] - s)
-    # On piece a, where K lies above top_half, the lookup reads F by the depth
-    # below the central potential, as EllipseRoute._plane_s does.
-    u_s = jnp.where(~isb[None, :] & (k_s > top_half), dqc[:, None] + s, jnp.nan)
+    # Pass the depth s plus the depth of Q_c to the DF lookup where K is above
+    # top_half, as EllipseRoute._plane_s does.
+    u_s = jnp.where(k_s > top_half, dqc[:, None] + s, jnp.nan)
     log_f = evaluate_lookup(lookup, kinds, k_s, jnp, u_s)
     ok = jnp.isfinite(log_f)
     fs = jnp.where(ok, 10.0 ** (jnp.where(ok, log_f, 0.0) - shift), 0.0)
-    # A node of zero weight takes s = 1 in the angle integral. At s = 0 the
-    # factor sqrt(s) in c2 has an infinite derivative, and an infinite
-    # derivative in a branch that jnp.where masks still turns the gradient
-    # into NaN. The values at the nodes of positive weight do not change.
+    # Replace s by 1 at a node of zero weight.
+    # --> The derivative of sqrt(s) is infinite at s = 0, and it would give NaN
+    #     even in a branch that jnp.where discards.
     s_w = jnp.where(ws > 0.0, s, 1.0)
     c1 = c1a[:, None]
     c2 = c2a[:, None] * jnp.sqrt(s_w)
@@ -245,8 +244,8 @@ def _chunk(
     lam_v = jnp.zeros(shape[0] * shape[1])
     for j, n in counts:
         xp_, wp_ = gauss_legendre_unit(int(n))
-        # The nodes that chose the count n keep their arrays. Every other node
-        # takes the padding values, at which P = 1.
+        # Keep the arrays of the nodes that take the count n, and set every other node
+        # to the padding values.
         chosen = kf == j
         g1, g2, g3, g4, g5, g6, g7, g8 = (
             jnp.where(chosen, f_, pad)
@@ -305,9 +304,8 @@ def _plane_twin(
     a = 1.0 + q * (u / r2d) ** 2
     kinetic = 0.5 * q * v * v * r * r / (r2d * r2d + q * u * u)
     qc = jnp.maximum(psi - kinetic, 0.0)
-    # The depth of Q_c below the central potential P0, formed as
-    # EllipseRoute.plane forms it. The depth is NaN where the potential holds
-    # no depth function.
+    # Form the depth of Q_c below the central potential P0 as EllipseRoute.plane
+    # forms it, or NaN where the potential has no depth function.
     depth = getattr(route.psi, "depth", None)
     dqc = (
         jnp.asarray(depth(r)) + kinetic
@@ -319,8 +317,8 @@ def _plane_twin(
         assert read_g is not None
         return jac * 2.0 * jnp.pi * read_g(qc, dqc)
     out = jnp.zeros(len(u))
-    # The side of the split that each pair takes is decided on the host, from
-    # values without gradient, so the decision is the forward computation's.
+    # Choose the split of each pair on the host, from values without gradient.
+    # --> The choice is then that of the forward computation.
     u_safe = np.where(u > 0.0, u, 1.0)
     s0 = jnp.where(u > 0.0, v * v * r * r / (2.0 * a * u_safe * u_safe), jnp.inf)
     s0_host = np.asarray(jax.lax.stop_gradient(s0))
@@ -375,10 +373,9 @@ def _plane_twin(
         wb_ = jnp.concatenate([jnp.zeros(n1), wb])
         chosen = np.stack([np.asarray(counts_of[i]) for i in at])
         all_counts = tuple(enumerate(counts + (nphi // 2,)))
-        # The depth nodes are padded to a power of two, at least _S_BUCKET, so
-        # that few array shapes are compiled. A padding node lies at s = 0,
-        # where F is read at K = Q_c, has zero weight, and takes no angle
-        # integral.
+        # Pad the depth nodes with nodes of zero weight at s = 0, to a power of two
+        # that is at least _S_BUCKET.
+        # --> JAX then compiles few array shapes.
         n_s = len(sa)
         extra = max(_S_BUCKET, 1 << (n_s - 1).bit_length()) - n_s
         zeros = np.zeros(extra)
@@ -396,8 +393,7 @@ def _plane_twin(
                 continue
             g = at[c0 : c0 + _PAIR_CHUNK]
             k = chosen[c0 : c0 + _PAIR_CHUNK]
-            # Every chunk has _PAIR_CHUNK pairs. A short chunk is padded with
-            # copies of its first pair, and the padding is cut off on return.
+            # Pad a short chunk to _PAIR_CHUNK pairs with copies of its first pair.
             pad = np.concatenate([g, np.full(_PAIR_CHUNK - len(g), g[0])])
             kp = np.concatenate([k, np.repeat(k[:1], _PAIR_CHUNK - len(g), axis=0)])
             value = _chunk_jit(
@@ -542,10 +538,9 @@ def losvd_rows_explicit(
     read_g = None
     if not route.lfac:
         g_tables, g_read = _g_twin(model, route._df(), shift, held.lookup)
-        # The branches of G depend only on the lookup's arrays, which are
-        # fixed in this function. The branches are therefore formed once and
-        # read by every level of every row. Only the reading of G at Q_c
-        # depends on the anisotropy.
+        # Form the tabulated pieces of G (`_g_twin`) once, for every level of every row.
+        # --> The pieces depend only on the arrays of the lookup, which are fixed in
+        #     this function.
         branches = g_tables(y0, m0, p0)
 
         def read_g(q: Any, depth: Any = None) -> Any:
@@ -557,9 +552,8 @@ def losvd_rows_explicit(
     total = {"beta_c": 0.0, "r_a": 0.0}
     for i, row in enumerate(table.rows):
         c = cotangent[i]
-        # A row whose cotangent is None or all zero adds nothing to the
-        # derivative, as in losvd_rows_vjp. The row is neither recomputed nor
-        # read by the twin.
+        # Skip a row whose cotangent is None or zero.
+        # --> Such a row adds nothing to the derivative.
         if c is None or not np.any(np.asarray(c)):
             continue
         c = np.asarray(c, dtype=np.float64).ravel()

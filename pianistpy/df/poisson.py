@@ -60,20 +60,21 @@ from ..numerics.pchip import interp1d, pchip_slopes
 from ..typing import Array
 from .truncation import K_FLOOR, ROW_BINS_TOP, inner_zone_depth
 
-# The margin, in internal units, by which the density lookup keeps the
-# potential below the top of the source table.
+# Keep the potential in `poisson_source` below the top of the source table by
+# this margin, in internal units.
 PHI_CLIP_EPS = 1e-14
-# The solve's tables and rows are padded to the least length ROW_BUCKET * 2**k,
-# with k a non-negative integer, at or above their length, so that one
-# compiled solve serves every truncation whose lengths fall in the same
-# buckets. The bucket sizes grow geometrically, so a
-# change of a length by a small fraction changes the padded length only where
-# the length crosses a bucket's size.
+# Pad the source table, the save times of the main solve and of the edge
+# continuation, and the rows of `profile_density` to the least length
+# ROW_BUCKET * 2**k, with k a non-negative integer, at or above their own length
+# (`_bucket`).
+# --> One compiled solve then serves every truncation with the same anisotropy
+#     whose lengths are padded to the same lengths.
 ROW_BUCKET = 5
-# The potential, in internal units, above which the solve applies the density
-# source; at or below PHYS_FLOOR the solve's derivatives are zero.
+# Set the derivatives of the main solve (`_logr_term`) and of the edge
+# continuation (`_logr_term_lnphi`) to zero where the potential, clipped to the
+# source table's range, is at or below this value in internal units.
 PHYS_FLOOR = 1e-13
-# The tolerances of the floor events' root finder in s = ln r:
+# Set the tolerances of the root finder of the floor events in s = ln r:
 # |delta ln r| <= EVENT_ATOL + EVENT_RTOL |ln r|.
 EVENT_RTOL = 1e-12
 EVENT_ATOL = 1e-14
@@ -251,9 +252,9 @@ def poisson_source(
     the table's first node. With `n`, the table holds `n` nodes, padded to
     its full length by repeats of its last node (`_padded`).
     """
-    # The lower clip is the table's first node with no margin. The first node
-    # lies at the floor K_FLOOR = 1e-10, and a margin of PHI_CLIP_EPS = 1e-14
-    # at the first node would move the floor's potential by a relative 1e-4.
+    # Clip the potential to the table's range, with no margin at the first node.
+    # --> A margin at the first node would raise the potential of a row at the
+    #     floor K_FLOOR.
     phi_safe = jnp.clip(phi, q[0], q[-1] - PHI_CLIP_EPS)
     is_physical = phi_safe > PHYS_FLOOR
     log_phi = jnp.log(jnp.maximum(phi_safe, 1e-300))
@@ -280,8 +281,8 @@ def poisson_source(
         )
     )
     rhs = jnp.where(phi < q[0], 0.0, rhs)
-    # The density is the prefactor times rho_aux over the anisotropy factor
-    # h(r), and zero at or beyond R_a for a Type II model.
+    # Form the density: the prefactor times rho_aux over the anisotropy factor
+    # h(r), and zero at or beyond R_a for a Type II model (`_density_of`).
     return _density_of(rhs, r, ra, model_type, bc), is_physical
 
 
@@ -369,9 +370,8 @@ def profile_density(
 @partial(jax.jit, static_argnames=("model_type", "bc", "order"))
 def _profile_density(r, phi, q, p_rhs, ra, bc, model_type, p_0, m, order, r_cut, n):
     """Return `profile_density` at padded rows from a padded table of `n` nodes."""
-    # The lower clip is the table's first node with no margin, as in
-    # poisson_source, so that the floor row's density is read at the floor's
-    # potential.
+    # Clip the potential to the table's range, with no margin at the first node.
+    # --> See the lower clip of `poisson_source`.
     phi_safe = jnp.clip(phi, q[0], q[-1])
     log_phi = jnp.log(jnp.maximum(phi_safe, 1e-300))
     log_q = jnp.log(jnp.maximum(q, 1e-300))
@@ -560,10 +560,11 @@ def _floor_cond(t, y, args, **kwargs):
 
 
 def _ln_floor_cond(t, y, args, **kwargs):
-    # The event function is K_FLOOR (exp(ln Phi - ln K_FLOOR) - 1), which
-    # equals Phi - K_FLOOR, the main solve's event function in units of Phi.
-    # The units matter because the root finder's tolerance on the event
-    # function is absolute.
+    # Form the event function K_FLOOR (exp(ln Phi - ln K_FLOOR) - 1), which equals
+    # Phi - K_FLOOR, the event function of the main solve (`_floor_cond`).
+    # --> The root finder compares the change of the event function with the
+    #     absolute tolerance EVENT_ATOL, so both solves need an event function in
+    #     the same units.
     return K_FLOOR * jnp.expm1(y[0] - np.log(K_FLOOR))
 
 
@@ -650,9 +651,9 @@ def run_poisson_ode(
         If the main solve stops before its last radius, or the edge
         continuation does not reach the floor.
     """
-    # diffrax and optimistix are imported inside the function, not with the
-    # module: importing optimistix (version 0.0.11) creates a JAX array, which
-    # starts JAX's backend before set_platform can select the platform.
+    # Import diffrax and optimistix inside the function.
+    # --> The import of optimistix can start JAX's backend before set_platform
+    #     selects the platform.
     import diffrax
     import optimistix
 
@@ -663,12 +664,11 @@ def run_poisson_ode(
     n_inner, n_outer = int(settings["n_rows_inner"]), int(settings["n_rows_outer"])
     ode_rtol, ode_atol = float(settings["ode_rtol"]), float(settings["ode_atol"])
 
-    # The inner zone ends where the depth reaches inner_zone_depth(p_0,
-    # ode_rtol). Near the center the truncated model's depth equals the
-    # untruncated profile's depth, so the inner zone's end r_split is the
-    # radius where the profile's own potential (1 at the center) equals 1 minus
-    # inner_zone_depth(p_0, ode_rtol), found by log-log interpolation of the
-    # profile's potential at radii from 10^log10_r_min to 1e-3.
+    # Find r_split, the radius where the inner zone ends, by log-log interpolation
+    # of the profile's potential: the radius where this potential (1 at the
+    # center) equals 1 minus inner_zone_depth(p_0, ode_rtol).
+    # --> Near the center, the depth of the truncated model is taken equal to the
+    #     depth of the untruncated profile.
     _psi_ref_arr = jnp.array(potential(jnp.logspace(r_min_exp, -3, 10000)))
     _r_ref_arr = jnp.logspace(r_min_exp, -3, 10000)
     _log_psi_ref = jnp.log(jnp.maximum(jnp.flip(_psi_ref_arr), 1e-300))
@@ -678,10 +678,9 @@ def run_poisson_ode(
     )
     _r_split = float(jnp.exp(jnp.interp(_log_psi_tgt, _log_psi_ref, _log_r_ref)))
 
-    # The grid is the union of an inner zone of n_rows_inner radii up to
-    # r_split, four overlapping logarithmic zones beyond r_split that share
-    # n_rows_outer radii as 40, 30, 20 and 10 percent, and a set of radii
-    # uniform in log r over the whole grid.
+    # Form the grid as the union of an inner zone of n_rows_inner radii up to
+    # r_split, four overlapping logarithmic zones that share n_rows_outer radii
+    # as 40, 30, 20 and 10 percent, and radii uniform in log r over the grid.
     _eps = 1e-5 * np.pi
     _n1 = round(0.4 * n_outer)
     _n2 = round(0.3 * n_outer)
@@ -721,22 +720,22 @@ def run_poisson_ode(
         float(bc),
         float(gamma_inner),
     )
-    # The grid extends inward to the radius where the series' depth equals
-    # sqrt(ode_atol), the depth at which the series' error meets the solver's
-    # absolute tolerance ode_atol.
+    # Extend the grid inward to the radius where the depth A r^(2 - gamma), matched
+    # to the inner series (`phi_ic_series`) at the first radius, is sqrt(ode_atol).
+    # --> ode_atol sets that depth only. Both Poisson solves (the main solve and
+    #     the edge continuation) use ode_rtol with no absolute tolerance.
     _u_floor_target = float(np.sqrt(ode_atol))
     if float(gamma_inner) < 2.0 and _u_ic > _u_floor_target:
         _A_cusp = _u_ic / float(r_ode[0]) ** (2.0 - float(gamma_inner))
-        # The radius is formed as its logarithm first: for a steep cusp the
-        # radius lies below the smallest double, where the power that forms
-        # the radius would round to 0.
+        # Form the radius's logarithm first.
+        # --> For a steep cusp, the power that forms the radius can underflow to 0.
         _log10_r_g4 = (np.log10(_u_floor_target) - np.log10(_A_cusp)) / (
             2.0 - float(gamma_inner)
         )
         _tiny = float(np.finfo(np.float64).tiny)
         if _log10_r_g4 < np.log10(_tiny):
             raise InputError(
-                "the series meets the solver's absolute tolerance only at R = "
+                "the inner series' depth reaches sqrt(ode_atol) only at R = "
                 f"(sqrt(ode_atol) / A)^(1 / (2 - gamma)) = 10^{_log10_r_g4:.1f} "
                 f"(ode_atol = {ode_atol:.1e}, A = {_A_cusp:.3e}, "
                 f"gamma = {float(gamma_inner):.3f}), below the double's range "
@@ -764,10 +763,10 @@ def run_poisson_ode(
             float(bc),
             float(gamma_inner),
         )
-    # Where the series' depth at the first radius lies below u_top, the depth
-    # of the source table's top, the solve starts farther out: at the radius
-    # where the series' depth equals u_top, bracketed by doubling the grid
-    # index and then found by 80 bisection steps in ln r.
+    # Start the solve farther out where the depth of the inner series at the
+    # first radius is below u_top, the depth of the source table's top: at the
+    # radius where the depth of the inner series equals u_top, bracketed by
+    # doubling the grid index and found by 80 bisection steps in ln r.
     r_floor_request = float(r_ode[0])
     _u_top_tab = float(p_0) - float(np.asarray(_q_fi, dtype=np.float64)[-1])
     if _u_top_tab > 0.0 and _u_ic < _u_top_tab:
@@ -818,10 +817,8 @@ def run_poisson_ode(
     y0 = jnp.array(
         [_P0_u - _u_ic, -(2.0 - float(gamma_inner)) * _u_ic, _u_ic], dtype=jnp.float64
     )
-    # The source table is padded to a _bucket length and read with its true
-    # node count, and the save times are padded by repeats of the last save
-    # time, whose rows are cut off after the solve. One compiled solve then
-    # serves every truncation whose lengths fall in the same buckets.
+    # Pad the source table and the save times to lengths of `_bucket`.
+    # --> See ROW_BUCKET.
     _n_q = len(_q_fi)
     _nodes = _bucket(_n_q)
     _args = _SourceArgs(
@@ -842,8 +839,9 @@ def run_poisson_ode(
         cond_fn=_floor_cond,
         root_finder=optimistix.Newton(rtol=EVENT_RTOL, atol=EVENT_ATOL),
     )
-    # The solve runs on the CPU on every platform: the ODE is serial, and on
-    # the GPU each step would pay a kernel launch latency.
+    # Run the main solve on the CPU on every platform.
+    # --> The steps are serial, and on a GPU each step has the latency of a kernel
+    #     launch.
     cpu = jax.devices("cpu")[0]
     y0, _s_ode, _s_save, _args = jax.tree.map(
         lambda x: jax.device_put(x, cpu) if isinstance(x, jax.Array) else x,
@@ -868,10 +866,9 @@ def run_poisson_ode(
             throw=False,
         )
     if not bool(diffrax.is_okay(sol_obj.result)):
-        # A Type II model whose potential is still above the floor at R_a has
-        # a density rho_aux / (1 - r^2/R_a^2) with a pole at R_a. The solve
-        # approaches the pole in steps proportional to R_a - r and stops
-        # before R_a.
+        # Refuse a Type II model whose solve stopped within a relative 1e-6 of R_a.
+        # --> The density of the Type II model diverges at R_a where the potential
+        #     there is above the floor.
         _s_stop = float(np.asarray(sol_obj.ts[1], dtype=np.float64).reshape(-1)[-1])
         _y_stop = np.asarray(sol_obj.ys[1], dtype=np.float64).reshape(-1)
         _r_stop = float(np.exp(_s_stop))
@@ -883,16 +880,15 @@ def run_poisson_ode(
                 "has a pole (the solve stopped at R_a - r = "
                 f"{float(ra) - _r_stop:.3e}); a larger K_t moves the edge inside R_a"
             )
-        # Any other early stop is a failure of the solve itself, and raises
-        # AccuracyError with diffrax's result code.
+        # Raise AccuracyError with diffrax's result code for any other early stop.
         raise AccuracyError(
             f"the Poisson solve stopped at R = {_r_stop:.6e} before its last radius "
             f"R = {float(np.exp(float(_s_ode[-1]))):.6e} ({sol_obj.result}): refused"
         )
     _ys_uw = sol_obj.ys[0][:_n_s]
-    # At each row, the smaller of Phi and u is taken from the solve and the
-    # larger is P_0 less the smaller, so that the smaller quantity keeps its
-    # own relative precision.
+    # Take the smaller of Phi and the depth u from the solve at each row, and form
+    # the larger as P_0 minus the smaller.
+    # --> The smaller quantity then has no cancellation.
     _u_prim = _ys_uw[:, 2] < _ys_uw[:, 0]
     _Phi_sv = jnp.where(_u_prim, _P0_u - _ys_uw[:, 2], _ys_uw[:, 0])
     _u_sv = jnp.where(_u_prim, _ys_uw[:, 2], _P0_u - _ys_uw[:, 0])
@@ -920,9 +916,9 @@ def run_poisson_ode(
     )
     r_event = float(np.exp(_s_t1)) if _ev_hit else float("inf")
     if model_type in ("OM_II", "COM_II") and _ev_hit and not r_event < float(ra):
-        # The solve passed R_a with the potential above the floor, carrying
-        # zero density beyond R_a, and placed the edge beyond R_a, where the
-        # Type II model is not defined.
+        # Refuse a Type II model whose edge lies at or beyond R_a.
+        # --> The Type II model is not defined beyond R_a, where the solve uses zero
+        #     density.
         raise UnphysicalModelError(
             f"TYPE II EDGE: the model's edge R_t = {r_event:.10g} lies at or beyond "
             f"R_a = {float(ra):g}, where the Type II model is not defined; a "
@@ -930,15 +926,9 @@ def run_poisson_ode(
         )
     sol = jnp.stack([_ys_ts[:, 0], _ys_ts[:, 1] / r_ode], axis=1)
 
-    # The edge continuation solves a truncated model's last rows again on a
-    # grid geometric in R_t - r, up to the floor crossing. The continuation
-    # starts at R_c, the last finite row inside R_t whose potential is at or
-    # above psi_c. psi_c is the larger of continuation_start times P_0 and the
-    # top of the highest potential bin, of profile_bin_decades decades between
-    # K_FLOOR and ROW_BINS_TOP times P_0, that holds fewer than
-    # max(1, profile_rows_per_decade * profile_bin_decades) rows. The
-    # continuation is skipped where a_edge R_t is at most 100 K_FLOOR, with
-    # a_edge = -dPhi/dr at R_t, or where no row qualifies as R_c.
+    # Solve a truncated model's last rows again on a grid geometric in R_t - r, up
+    # to the floor crossing (the edge continuation), from R_c, the last finite row
+    # inside R_t whose potential is at or above psi_c.
     cont = None
     if edge_continuation and _ev_hit:
         _sol_np = np.array(sol)
@@ -947,6 +937,9 @@ def run_poisson_ode(
         _Phi_t, _W_t = float(_y_t1[0]), float(_y_t1[1])
         _a_edge = -_W_t / _R_t
         _fin = np.isfinite(_sol_np[:, 0]) & (_r_np < _R_t)
+        # Set psi_c to the larger of continuation_start times P_0 and the upper edge
+        # of the highest potential bin, of profile_bin_decades decades between K_FLOOR
+        # and ROW_BINS_TOP times P_0, that contains too few rows.
         _psi_c = float(settings["continuation_start"]) * float(p_0)
         _dlog = float(settings["profile_bin_decades"])
         _edges_c = 10.0 ** np.arange(
@@ -961,6 +954,8 @@ def run_poisson_ode(
         _psi_u = float(_edges_c[_under_c[-1] + 1]) if _under_c.size else 0.0
         _psi_c = max(_psi_c, _psi_u)
         _cand = np.flatnonzero(_fin & (_sol_np[:, 0] >= _psi_c))
+        # Skip the continuation where a_edge R_t is at most 100 K_FLOOR, with
+        # a_edge = -dPhi/dr at R_t, or where no row qualifies as R_c.
         if not (_a_edge * _R_t <= 100.0 * psi_floor or _cand.size == 0):
             _ic = int(_cand[-1])
             _R_c = float(_r_np[_ic])
@@ -992,14 +987,9 @@ def run_poisson_ode(
             _d_grid = _d_max * 10.0 ** (-np.linspace(0.0, _n_dec, _n_cont))
             _s_cont = np.log(_R_t - _d_grid[1:])
             _n_c = _s_cont.size
-            # The continuation integrates ln Phi and W with the relative
-            # tolerance ode_rtol and no absolute tolerance, as the main solve
-            # does. The step control on ln Phi then holds the absolute error of
-            # ln Phi per step, which is Phi's relative error per step, near
-            # ode_rtol |ln Phi| at every decade of R_t - r that the
-            # continuation spans.
-            # The continuation's own floor event on ln Phi ends the
-            # continuation.
+            # Integrate ln Phi and W = r dPhi/dr up to the floor event of the edge
+            # continuation (`_ln_floor_cond`), with ode_rtol and no absolute tolerance.
+            # --> An absolute error of ln Phi is a relative error of Phi.
             _y0_c = jnp.array(
                 [np.log(_sol_np[_ic, 0]), _sol_np[_ic, 1] * _R_c], dtype=jnp.float64
             )
@@ -1053,15 +1043,8 @@ def run_poisson_ode(
             )
             cont = {"R_c": _R_c, "R_t": _R_e, "psi_c": _psi_c, "per_dec": _per_dec}
 
-    # The terminal row replaces the first row that is not above the floor (at
-    # or below the floor, or not finite), and every row after that first row,
-    # with one row at the floor. The terminal row's radius and dPhi/dr are
-    # interpolated linearly in Phi between the last row above the floor and
-    # the first row not above the floor. Where the first row not above the
-    # floor has a non-finite Phi, the terminal radius is extrapolated with
-    # the slope dPhi/dr of the last two rows above the floor, clipped to
-    # between 1 and 2 times the last such row's radius, and the terminal
-    # dPhi/dr is that of the last row above the floor.
+    # Replace every row after the last row above the floor with one row at the
+    # floor, the terminal row.
     _sol_psi_np = np.array(sol[:, 0])
     _sol_dpsi_np = np.array(sol[:, 1])
     _r_ode_np_aug = np.array(r_ode)
@@ -1077,6 +1060,8 @@ def run_poisson_ode(
             _r_a = _r_ode_np_aug[_i_last_above]
             _r_b = _r_ode_np_aug[_i_first_at]
             if np.isfinite(_psi_b):
+                # Interpolate the terminal row's radius and dPhi/dr linearly in Phi
+                # between the last row above the floor and the row after that row.
                 _t_interp = float(
                     np.clip((psi_floor - _psi_a) / (_psi_b - _psi_a + 1e-300), 0.0, 1.0)
                 )
@@ -1085,6 +1070,10 @@ def run_poisson_ode(
                     _sol_dpsi_np[_i_first_at] - _sol_dpsi_np[_i_last_above]
                 )
             else:
+                # Extrapolate the terminal radius, where the row after the last row
+                # above the floor has a Phi that is not finite, with the slope of Phi
+                # from the two rows before that row, limited to 1 to 2 times the
+                # radius of the last row above the floor.
                 _i_prev = max(0, _i_last_above - 1)
                 _dpsi_dr = (_sol_psi_np[_i_last_above] - _sol_psi_np[_i_prev]) / max(
                     _r_ode_np_aug[_i_last_above] - _r_ode_np_aug[_i_prev], 1e-300

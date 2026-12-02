@@ -30,12 +30,11 @@ from ..typing import Array
 from ..validation import TIER_BOUNDS
 from .truncation import K_FLOOR
 
-# The number of rows nearest p_0 over which the one-term amplitude and the
-# local slope are fitted: the stencil width of the table's spline at the top
-# row, k + 2 = 7 knots for a spline of degree k = 5.
+# Fit the one-term amplitude and the local slope over this number of rows
+# nearest p_0.
 _STENCIL = 7
-# The central branches whose DF diverges at p_0. Only the listed branches get an
-# anchor under the rule "data top" (`anchor`).
+# List the central branches whose DF diverges at p_0.
+# --> Only these branches get an anchor under the rule "data top" (`anchor`).
 _PATCHED_BRANCHES = ("regular", "critical_divergent")
 
 
@@ -196,8 +195,9 @@ def anchor(
         k_bad = float(q[defect].min())
         k_below = float(np.nextafter(k_bad, 0.0))
         if kappa == 0.0:
-            # With kappa = 0 the central form is a constant, and a constant
-            # continues the DF only where the center is analytic.
+            # Replace the defective top rows by a constant central form (kappa = 0) only
+            # where the center is analytic.
+            # --> A constant continues the DF only at an analytic center.
             repair = center["form"] == "analytic"
         else:
             repair = _slope_mismatch(q, df, p_0, kappa, k_below, ddf) <= TIER_BOUNDS[2]

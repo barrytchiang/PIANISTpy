@@ -234,16 +234,18 @@ def test_a_table_carries_its_report_and_its_models_tier(plummer, caplog):
         and r.levelname == "INFO"
         for r in caplog.records
     )
-    # sigma_los_aperture on the "recorded" LosTable logs the tier at INFO.
-    # sigma_los_aperture on the "silent" LosTable logs no tier.
+    # aperture_losvd on the "recorded" LosTable logs the tier at INFO.
+    # aperture_losvd on the "silent" LosTable logs no tier.
+    from pianistpy.observables import aperture_losvd
+
     caplog.clear()
     with caplog.at_level("INFO", logger="pianistpy"), warnings.catch_warnings():
         warnings.simplefilter("error", AccuracyWarning)
-        sigma_los_aperture(table, Aperture.circle(1.0))
+        aperture_losvd(table, Aperture.circle(1.0), 0.1)
     assert not any("above 0.000001" in r.getMessage() for r in caplog.records)
     with caplog.at_level("INFO", logger="pianistpy"), warnings.catch_warnings():
         warnings.simplefilter("error", AccuracyWarning)
-        sigma_los_aperture(above, Aperture.circle(1.0))
+        aperture_losvd(above, Aperture.circle(1.0), 0.1)
     assert any(
         "aperture distribution" in r.getMessage() and "'recorded'" in r.getMessage()
         for r in caplog.records
@@ -264,6 +266,10 @@ def test_losvd_on_a_model_says_once_that_its_table_is_worth_keeping(
 
     class Unbuilt:
         def __init__(self, model):
+            raise Built
+
+        @classmethod
+        def _for_radii(cls, model, r_read):
             raise Built
 
     model, _ = plummer

@@ -69,13 +69,13 @@ import numpy as np
 from ..numerics.quadrature import gauss_legendre_unit
 from ..typing import Array
 
-# The smallest padded length of the node arrays of one call of angle_rule.
+# Set the smallest padded length of the node arrays of one call of angle_rule.
 BUCKET_MIN = 256
-# The padding values of c1, c2, c3, kap, d2, e2, lam and lpi, in that order.
-# At the padding values, P = 1 on both halves of the angle interval.
+# Set the padding values of c1, c2, c3, kap, d2, e2, lam and lpi, in order.
+# --> P = 1 at these values on both halves of the angle interval.
 _PAD = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0)
-# The values of beta_c at which P^(-beta_c) is taken by square roots, mapped to
-# the form's name.
+# Name the form that evaluates P^(-beta_c) by square roots, for each value of
+# beta_c that has one.
 _KINDS = {-0.5: "sqrt", 0.5: "rsqrt", -0.25: "qrt", 0.25: "rqrt"}
 
 
@@ -117,14 +117,13 @@ def _kernel(b, c1, c2, c3, kap, d2, e2, lam, lpi, xp, wp, kind):
         psi = (half - ih) * lm[:, None]
         wpsi = (half + ih) * (lm * mu)[:, None]
         if to_pi:
-            # On the half next to pi, phi = pi - psi, and
+            # Evaluate P on the half next to pi, where phi = pi - psi and
             # P = (c1 + c2 cos psi)^2 + c3 sin^2 psi.
             p = jnp.cos(psi) * c2[:, None] + c1[:, None]
             p = p * p + c3[:, None] * jnp.sin(psi) ** 2
         else:
-            # On the half next to 0, phi = psi, and with h = 1 - cos phi,
-            # P = d^2 + h (2 kappa + (c2^2 - c3) h). The code forms h as
-            # 2 sin^2(phi / 2).
+            # Evaluate P on the half next to 0, where phi = psi and, with
+            # h = 1 - cos phi = 2 sin^2(phi / 2), P = d^2 + h (2 kappa + (c2^2 - c3) h).
             h = jnp.sin(0.5 * psi)
             h = h * h * 2.0
             p = (h * e2[:, None] + 2.0 * kap[:, None]) * h + d2[:, None]

@@ -1,5 +1,5 @@
 r"""The ranges of projected radius where V_rad and V_k are kept as breaks of
-the velocity panels of a row.
+the velocity subintervals of a row.
 
 The kept ranges are computed once per model by the stage behind the
 line-of-sight velocity distribution of `pianistpy.losvd`,
@@ -7,11 +7,12 @@ line-of-sight velocity distribution of `pianistpy.losvd`,
 :math:`R_{\rm 2D}`, let :math:`D(V)` be the unnormalized line-of-sight
 velocity distribution at velocity :math:`V`, :math:`V_{\rm end}` the velocity above
 which :math:`D` is zero, :math:`\Sigma` the surface density and
-:math:`\sigma_{\rm los}^2` the squared line-of-sight velocity dispersion. A
-panel :math:`[V_{\rm a}, V_{\rm b}]` next to a break :math:`V_{\rm x}` has
+:math:`\sigma_{\rm los}^2` the squared line-of-sight velocity dispersion. An
+interval :math:`[V_{\rm a}, V_{\rm b}]` next to a break :math:`V_{\rm x}` has
 the share :math:`S = 2 D(V_{\rm x}) (V_{\rm b} - V_{\rm a})`, an estimate of
-the panel's part of the integral of :math:`D` over :math:`-V_{\rm end} \le V
-\le V_{\rm end}`. The bound of the panel is
+the contribution of the interval and of its mirror at negative velocity to the
+integral of :math:`D` over :math:`-V_{\rm end} \le V \le V_{\rm end}`. The
+bound of the interval is
 
 .. math::
 
@@ -20,8 +21,8 @@ the panel's part of the integral of :math:`D` over :math:`-V_{\rm end} \le V
 
 A break is kept as a break where the bound exceeds VRAD_KEEP, which is
 :math:`10^{-8}`, one hundredth of :math:`10^{-6}`. The bound of V_rad is the
-bound of the panel :math:`[V_{\rm rad}, V_{\rm end}]`. The bound of V_k is the
-smaller of the bounds of the panels :math:`[0, V_k]` and
+bound of the interval :math:`[V_{\rm rad}, V_{\rm end}]`. The bound of V_k
+is the smaller of the bounds of the intervals :math:`[0, V_k]` and
 :math:`[V_k, V_{\rm end}]`. Notes Section T:6.4 treats the line-of-sight
 velocity distribution."""
 
@@ -39,8 +40,8 @@ from ._ellipse_rules import VRAD_KEEP, gl01
 from ._layout import LAYOUT_SEQ
 from ._projection import END_TOLERANCE
 
-# The ellipse route of a pool process, under the key "route". The pool's
-# initializer (`_losvd_table.init_worker`) sets the route once per process.
+# Keep the ellipse route of a pool process under the key "route".
+# --> `_losvd_table.init_worker` sets it once per process.
 WORKER: dict[str, EllipseRoute] = {}
 
 
@@ -219,25 +220,25 @@ def vk_kept_ranges(
     r"""Return (ranges, info): the ranges of :math:`R_{\rm 2D}` where V_k is
     kept as a break, shape (n, 2), and a record of the computation.
 
-    The bound of V_k is the smaller of two panel bounds. The panel
+    The bound of V_k is the smaller of two interval bounds. The interval
     :math:`[V_k, V_{\rm end}]` has the share
     :math:`S = 2 D(V_k) (V_{\rm end} - V_k)` and the bound
     :math:`\max(S/\Sigma, S V_{\rm end}^2/(\Sigma \sigma_{\rm los}^2))`. The
-    panel :math:`[0, V_k]` has the share :math:`S = 2 D(V_k) V_k` and the
+    interval :math:`[0, V_k]` has the share :math:`S = 2 D(V_k) V_k` and the
     bound :math:`\max(S/\Sigma, S V_k^2/(\Sigma \sigma_{\rm los}^2))`.
 
     The first of five cases that applies at a sample sets the bound:
 
     1. 0 where V_k is not an interior break (`Lattice.interior_breaks`);
     2. infinity where V_k lies between the first node and the last node of
-       the panel that holds V_k once V_k is removed from the breaks, with no
-       evaluation of :math:`D(V_k)`;
+       the subinterval that holds V_k once V_k is removed from the breaks, with
+       no evaluation of :math:`D(V_k)`;
     3. 0 where either share is not positive;
     4. infinity where :math:`\Sigma` or :math:`\sigma_{\rm los}^2` is not
        positive. Every sample beyond `r_read_max` times
        (1 + END_TOLERANCE) falls in case 4 or earlier, because the function
        does not call `sigma_fn` there and sets both to 0;
-    5. the smaller of the two panel bounds.
+    5. the smaller of the two interval bounds.
 
     The samples are the base rows `r_base` and ``rules.rb_ext`` further
     samples between the last base row and the route's line-of-sight end
@@ -286,9 +287,10 @@ def vk_kept_ranges(
                     b[i] = np.inf
         idx = np.flatnonzero(inside & ~np.isinf(b))
         if idx.size:
-            # sigma_fn gives no reference beyond r_read_max. A sample there keeps
-            # Sigma = 0 and sigma_los^2 = 0, so V_k is kept wherever both panels
-            # next to V_k have a positive share.
+            # Call sigma_fn only at the samples up to r_read_max, and leave sig and sl2
+            # zero at the others.
+            # --> At a sample beyond r_read_max, V_k is then kept where the shares of
+            #     [0, V_k] and [V_k, V_end] are both positive.
             read = r2[idx] <= r_read_max * (1.0 + END_TOLERANCE)
             sig, sl2 = np.zeros(idx.size), np.zeros(idx.size)
             if read.any():

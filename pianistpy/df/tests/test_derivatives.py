@@ -51,12 +51,23 @@ def test_the_derivatives_hold_against_mpmath_off_the_small_rationals(r):
     np.testing.assert_allclose(got, want, rtol=TIER_BOUNDS[0])
 
 
-def test_the_cached_construction_is_the_same_to_the_bit(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "profile, anisotropy",
+    [
+        (DoublePowerLaw.plummer(), {"beta_c": -0.25, "model": "constant"}),
+        (DoublePowerLaw.nfw(), {"model": "OM_I", "r_a": 1.0}),
+        (DoublePowerLaw.plummer(), {"beta_c": -0.25, "model": "COM_I", "r_a": 10.0}),
+        (DoublePowerLaw.nfw(), {"beta_c": -0.5, "model": "constant"}),
+    ],
+    ids=["plummer-constant", "nfw-om", "plummer-com", "nfw-constant"],
+)
+def test_the_cached_construction_is_the_same_to_the_bit(
+    tmp_path, monkeypatch, profile, anisotropy
+):
     monkeypatch.setenv("PIANISTPY_COMPILATION_CACHE", str(tmp_path / "jax"))
-    profile = DoublePowerLaw.plummer()
-    fresh = ExactDerivs(profile, beta_c=-0.25, model="constant", max_order=4)
+    fresh = ExactDerivs(profile, max_order=4, **anisotropy)
     assert len(list((tmp_path / "derivatives").iterdir())) == 1
-    cached = ExactDerivs(profile, beta_c=-0.25, model="constant", max_order=4)
+    cached = ExactDerivs(profile, max_order=4, **anisotropy)
     r = np.logspace(-6, 6, 25)
     with np.errstate(all="ignore"):
         for n in range(5):

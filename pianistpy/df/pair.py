@@ -4,10 +4,10 @@ r"""Potential–density pair from which a DF is inverted.
 untruncated model is analytic: the inversion evaluates the closed forms of
 the components' profiles, with the central potential
 equal to 1, the internal unit of the potential. The pair of a Method II
-model is tabulated: the radii, potentials and densities of the parent's
-truncated profile, whose central potential is
+model is tabulated: the radii, potentials and densities of the Method I
+model's truncated profile, whose central potential is
 :math:`1 - \mathcal{K}_{\rm t}`, with :math:`\mathcal{K}_{\rm t}` the
-parent's truncation value.
+Method I model's truncation value.
 """
 
 __all__ = ["potential_density_pair"]
@@ -42,9 +42,9 @@ def potential_density_pair(
     -------
     pair : PotentialDensityPair
         The analytic pair (``is_analytic`` true, central potential 1, empty
-        tables) or the tabulated pair of the parent (``is_analytic`` false,
-        central potential :math:`1 - \mathcal{K}_{\rm t}`, the parent's
-        radii, potentials and densities).
+        tables) or the tabulated pair of `parent` (``is_analytic`` false,
+        central potential :math:`1 - \mathcal{K}_{\rm t}`, the radii,
+        potentials and densities of `parent`).
 
     Raises
     ------
@@ -54,19 +54,19 @@ def potential_density_pair(
     """
     components = tuple(components)
     if parent is None and isinstance(components[0].profile, TruncatedProfile):
-        # A first component whose profile is a TruncatedProfile gets the
-        # tabulated pair of that TruncatedProfile.
+        # Take the first component's TruncatedProfile as the tabulated pair's
+        # profile.
         parent = components[0].profile
     if parent is None:
         if not all(isinstance(c.profile, DoublePowerLaw) for c in components):
             raise InputError(
                 "An analytic pair takes components with a closed-form profile; "
-                "a truncated profile is inverted as a parent."
+                "a truncated profile is inverted by Method II."
             )
         return PotentialDensityPair(
             components=components,
             is_analytic=True,
-            p_0=1.0,  # The internal unit of the potential.
+            p_0=1.0,  # Set the central potential to 1 in internal units.
             r=np.zeros(0),
             p=np.zeros(0),
             rho=np.zeros((len(components), 0)),

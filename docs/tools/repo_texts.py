@@ -74,7 +74,7 @@ def readme(site: Path) -> str:
     lead = landing(site, r'<p class="lead">.*?</p>')
     release = landing(site, r'<section id="releases">.*?<p>.*?</p>')
     release = re.sub(r"^#.*\n+", "", release).strip()
-    status = re.split(r"(?<=\.)\s+(?=[A-Z])", release, maxsplit=1)[0]
+    status = release
     _, overview_url, features = twin(site, "start/overview")
     install_title, install_url, install = twin(site, "start/install")
     quick_title, quick_url, quick = twin(site, "start/quickstart")

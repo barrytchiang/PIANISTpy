@@ -28,10 +28,11 @@ class Component:
     model of one component is a sequence of length one. `compute_df` and
     `solve` accept a model of one component.
 
-    A component whose profile is the `TruncatedProfile` of another model
-    (``parent.profile``) is Method II of Chiang+(2026d). The Method II
-    component has the density of the parent model in the parent model's
-    potential, with the component's own anisotropy.
+    A component whose profile is the `TruncatedProfile` of another model,
+    the Method I model (``method_i.profile``), belongs to Method II of
+    Chiang+(2026d). The Method II component has the density of the Method I
+    model in the Method I model's potential, with the component's own
+    anisotropy.
 
     Parameters
     ----------
@@ -393,17 +394,17 @@ class Truncation:
 
 
 def _flatten_component(c: Component):
-    # The anisotropy (itself a pytree) and the mass are the pytree's
-    # children, so that JAX traces and differentiates a function of a
-    # Component in them. The profile and the name are static auxiliary data,
-    # whether the profile is a DoublePowerLaw or a TruncatedProfile.
+    # Return the anisotropy (itself a pytree) and the mass as the pytree's
+    # traced parts, and the profile and the name as static auxiliary data.
+    # --> JAX then traces and differentiates a function of a Component in the
+    #     anisotropy and the mass.
     return (c.anisotropy, c.mass), (c.profile, c.name)
 
 
 def _unflatten_component(aux, children) -> Component:
     """Rebuild a Component from its pytree parts, without `__post_init__`.
 
-    The children may be JAX tracers, which the checks of `__post_init__`
+    The traced parts may be JAX tracers, which the checks of `__post_init__`
     cannot compare, so the fields are set directly.
     """
     profile, name = aux
@@ -417,15 +418,15 @@ def _unflatten_component(aux, children) -> Component:
 
 
 def _flatten_truncation(t: Truncation):
-    # The four fields are the pytree's children; None fields are empty
-    # subtrees in JAX.
+    # Return the four fields as the pytree's traced parts.
+    # --> JAX treats a field that is None as an empty subtree.
     return (t.k_t, t.mass_t, t.r_t, t.concentration), ()
 
 
 def _unflatten_truncation(aux, children) -> Truncation:
     """Rebuild a Truncation from its pytree parts, without `__post_init__`.
 
-    The children may be JAX tracers, which the checks of `__post_init__`
+    The traced parts may be JAX tracers, which the checks of `__post_init__`
     cannot compare, so the fields are set directly.
     """
     k_t, mass_t, r_t, concentration = children

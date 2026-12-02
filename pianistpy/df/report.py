@@ -45,7 +45,7 @@ from .profile_checks import density_from_df
 from .stages import AsymptoticForm, DfTable, PotentialDensityPair
 from .truncation import CEILING_GAP
 
-# The keys of the checks in a DF's report, one tuple per kind of DF.
+# List the keys of the checks in a DF's report, one tuple per kind of DF.
 DF_REPORT_KEYS = {
     "untruncated_df": (
         "top_form",
@@ -68,33 +68,36 @@ DF_REPORT_KEYS = {
     "method_ii_df": ("top_form", "slope_column", "below_floor_join"),
 }
 _NAN = float("nan")
-# The reasons a report gives for not judging the slope column of a table
-# without a dF/dK column: a DF from a function, which gives F only, and a
-# Method II child, whose inversion makes no dF/dK.
+# State why the slope column is not judged for a DF made from a function that
+# the user gives: the function returns F only.
 NO_SLOPE_COLUMN = (
     "no derivative column: the lookup's slopes are the spline's, not judged"
 )
+# State why the slope column is not judged for a Method II model, whose
+# inversion makes no dF/dK.
+# --> A Method II model is a component whose profile is the truncated profile
+#     of another model, the Method I model.
 NO_SLOPE_COLUMN_CHILD = (
     "no derivative column: the inversion of a tabulated pair makes no dF/dK, "
     "the lookup's slopes are the spline's, not judged"
 )
-# The reason a report gives for not judging the density round trip of an
-# untruncated Type II DF: the DF is returned over its support K > P(R_a) only.
+# State why the density round trip is not judged for an untruncated Type II
+# DF, which is returned over its support K > P(R_a) only.
 NO_ROUND_TRIP_TYPE_II = (
     "the support ends at P(R_a); the density inside R_a reads the "
     "continuation below it, which is not part of the product; the roundtrip is "
     "judged on its truncations at K_t > P(R_a)"
 )
-# The reason a report gives for not judging the slope column of an untruncated
-# Type II DF at the support's first node: the polynomial stencils of the slope
-# check cannot follow the power (K - P(R_a))^(-1/2) at that node.
+# State why the slope column of an untruncated Type II DF is not judged at the
+# support's first node.
 NO_SLOPE_AT_TYPE_II_EDGE = (
     "the support's first node, at P(R_a), is not judged: F goes as "
     "(K - P(R_a))^(-1/2) there, which the stencils' polynomials cannot "
     "read; the slope column is judged on the other nodes"
 )
-# The center's forms whose DF goes as u^kappa at the center, with kappa the
-# form's central exponent; `_kappa` gives the other forms the exponent 0 or NaN.
+# List the center's forms whose DF goes as u^kappa at the center, with kappa
+# the form's central exponent.
+# --> `_kappa` gives the other forms the exponent 0 or NaN.
 _POWER_FORMS = ("power", "fitted")
 
 
@@ -171,8 +174,8 @@ def _slope_mismatch(
             return Check(np.inf, float(k[-1]))
         kappa_loc = float(np.polyfit(lu, log_df[idx] * np.log(10.0), 1)[0])
     if form.central_anchor and np.isfinite(float(form.central_anchor[i])):
-        # kappa_form is d ln F / d ln u at u_a of the whole form used above the
-        # anchor, A_a (u / u_a)^kappa + B + D u.
+        # Form d ln F / d ln u at u_a of the whole form used above the anchor,
+        # A_a (u / u_a)^kappa + B + D u.
         a_a = float(form.central_anchor_amplitude[i])
         b, d = form.central_regular[i]
         u_a = p_0 - float(form.central_anchor[i])
@@ -306,10 +309,10 @@ def validate_df(
         if isinstance(profile, DoublePowerLaw)
         else _NAN
     )
-    # The value k_edge is P(R_a), the potential at the anisotropy's domain
-    # edge R_a, for a Type II component of an analytic pair with a double
-    # power law, and 0 otherwise. No truncation value at or below P(R_a) is
-    # admissible.
+    # Form k_edge: P(R_a), the potential at the anisotropy's domain edge R_a, for
+    # a Type II component of an analytic pair with a double power law, and 0
+    # otherwise.
+    # --> No truncation value at or below P(R_a) is admissible.
     edge = component.anisotropy.domain_edge
     k_edge = (
         float(np.asarray(profile.p(np.array([edge])))[0])
@@ -337,8 +340,9 @@ def validate_df(
         )
     top, tail, taylor, law = stated_forms(form, i)
     p_0 = float(form.p_0)
-    # A Type II DF's support starts at P(R_a), where F goes as
-    # (K - P(R_a))^(-1/2), so the slope column is not judged at that node.
+    # Exclude the lowest node of a Type II DF's support from the slope column's
+    # check, where the table has a slope column.
+    # --> The report gives the reason (NO_SLOPE_AT_TYPE_II_EDGE).
     edge_first = k_edge > 0.0 and slope is not None
     measured: TableChecks = measure_table(
         k, log_df, slope, p_0, top, below, tail, taylor, law, edge_first
@@ -349,9 +353,11 @@ def validate_df(
             abs(measured.slope_column_excess),
             excluded=NO_SLOPE_AT_TYPE_II_EDGE if edge_first else None,
         ),
-        # The join check is zero where the table has no nodes below the floor,
-        # because without such nodes the forms below the floor continue the
-        # table directly. The join of the tail is the separate check tail_join.
+        # Set the join check to 0 where the table has no nodes below its first K,
+        # k[0].
+        # --> The form below k[0] then continues the table directly. Where that form
+        #     is the tail of an untruncated DF, the separate check "tail_join"
+        #     measures the tail's join.
         "below_floor_join": Check(
             abs(measured.below_join) if below is not None else 0.0, float(k[0])
         ),
@@ -359,10 +365,10 @@ def validate_df(
     if not pair.is_analytic:
         return (
             gates.k_t_min,
-            # A Method II child's report takes as parents_level the level of the
-            # parent model's report (0 to 3, silent to refused), which the
-            # parent's truncation records on the profile as model_level. The
-            # parents_level is 0 where the profile records no model_level.
+            # Pass as parents_level the level of the Method I model's report (0 to
+            # 3, silent to refused), which the truncation that makes the
+            # Method I model records on the profile as model_level, or 0 where the
+            # profile records none.
             ValidationReport(
                 DF_REPORT_KEYS["method_ii_df"],
                 checks,
@@ -372,9 +378,9 @@ def validate_df(
         )
     if not isinstance(profile, DoublePowerLaw):
         raise InputError("An analytic pair's component has a double power law.")
-    # The validity check is evaluated at the table's top row with the center's
-    # closed form A u^kappa (`center_form`), the form by which `ceiling_limit`
-    # cuts the rows.
+    # Evaluate the validity check at the depth of the table's top row, with the
+    # exponent of `_kappa` and the amplitude A of the center's form A u^kappa
+    # (`center_form`), or A = 1 where that form is not a power with A > 0.
     center = center_form(profile, component.anisotropy)
     power = center["form"] == "power" and float(center["amplitude"]) > 0.0
     cert = validity_certificate(

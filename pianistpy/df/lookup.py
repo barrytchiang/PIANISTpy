@@ -47,22 +47,21 @@ from ..typing import Array, ArrayLike
 from .asymptotics import tail_mass_below
 from .stages import AsymptoticForm, DfTable
 
-# Lower bound on the argument of a logarithm on the branch that a `where`
-# keeps only for a positive argument. VALUE_MIN keeps the logarithm on the
-# discarded branch finite.
+# Bound the argument of a logarithm from below by this value.
+# --> The logarithm stays finite at the points that a `where` discards.
 VALUE_MIN = 1e-300
-# The nodes of a table are padded to a multiple of NODE_BUCKET so that tables
-# of different lengths share one compiled function. The interpolant never
-# uses a padded node, since `_cells` clips the cell index to the last real cell.
+# Pad the nodes of a table to a multiple of this number.
+# --> Tables with the same padded length and the same kinds of forms share one
+#     compiled function; `_cells` clips the cell index to the last cell of the
+#     unpadded nodes.
 NODE_BUCKET = 16384
-# The fields of an AsymptoticForm that the check for one entry per component
-# skips. The field p_0 is one number for all components. The fields
-# central_anchor, central_anchor_amplitude and central_regular may be empty,
-# and an empty central_anchor means that no component has an anchor.
+# Skip these fields of an AsymptoticForm in the check for one entry per
+# component.
+# --> p_0 is one number for all components, and the other three fields may be
+#     empty.
 _NOT_READ = ("p_0", "central_anchor", "central_anchor_amplitude", "central_regular")
 
-# The index of each number of the forms in `LookupArrays.params`. N_PARAMS is
-# the length of `LookupArrays.params`.
+# Number the entries of `LookupArrays.params`, with N_PARAMS their count.
 (
     K_0,
     K_TOP,
@@ -92,9 +91,9 @@ _NOT_READ = ("p_0", "central_anchor", "central_anchor_amplitude", "central_regul
     REGULAR_D,
     N_PARAMS,
 ) = range(27)
-# The names of the coefficients of each rule below the table, in the order of
-# `AsymptoticForm.below_floor_coefficients`. The rules "tail" and "zero" take
-# no coefficients.
+# Name the coefficients of the rules below the table, in the order of
+# `AsymptoticForm.below_floor_coefficients`.
+# --> The rules "tail" and "zero" take no coefficients.
 FLOOR_COEFFICIENTS = {
     "taylor": ("F_1", "F_2", "k_switch"),
     "boundary_form": ("p", "C_0", "C_1"),
@@ -267,11 +266,9 @@ def prepare_lookup(
     params[NEXT_COEFFICIENT] = form.central_next_coefficient[component]
     u_top = params[U_TOP]
     with np.errstate(all="ignore"):
-        # `_above` evaluates a power A u^s with A > 0 in units of the power
-        # itself, through the ratio r = F_top / (A u_top^s) of the DF at the
-        # table's last node to the power at that node. r - 1 and log10 A are
-        # formed here on the host. log10 A exists for A > 0 only, so for
-        # A <= 0 the entry LOG_AMPLITUDE stores zero.
+        # Form log_amplitude, log10 A for A > 0 and 0 for A <= 0, and
+        # R_MINUS_1 = F_top / (10^log_amplitude u_top^s) - 1, with F_top the DF
+        # at the table's last node.
         log_amplitude = np.log10(amplitude) if amplitude > 0.0 else 0.0
         params[LOG_AMPLITUDE] = log_amplitude
         params[R_MINUS_1] = np.expm1(
@@ -287,9 +284,8 @@ def prepare_lookup(
             -(log_amplitude + s * np.log10(u_top))
         )
     params[TAIL_AMPLITUDE] = tail_amplitude
-    # The logarithm of the tail's amplitude is read only under the rule "tail",
-    # and this function raises ResultError for a rule "tail" whose amplitude is
-    # not positive.
+    # Store log10 of the tail's amplitude under the rule "tail", and 0 under
+    # every other rule.
     params[TAIL_LOG_AMPLITUDE] = (
         math.log10(tail_amplitude) if kinds.below_floor == "tail" else 0.0
     )
@@ -304,10 +300,12 @@ def prepare_lookup(
         else math.nan
     )
     if math.isfinite(anchor):
-        # The table ends at the anchor value, and above the anchor value the
-        # anchored form A u_a^kappa (u / u_a)^kappa + B + D u is the only form
-        # the lookup evaluates, with kappa the central exponent and u_a the
-        # anchor's depth p_0 - anchor.
+        # Check that the anchor is the last node, and store C, u_a, B and D of
+        # the form C (u / u_a)^kappa + B + D u: C is
+        # `AsymptoticForm.central_anchor_amplitude`, (B, D) is
+        # `AsymptoticForm.central_regular`, u_a is the depth of the anchor and
+        # kappa is the central exponent, stored above.
+        # --> `_above` then evaluates only this form above the table.
         if anchor != float(nodes["k"][-1]):
             raise ResultError(
                 f"The form's anchor {anchor!r} is not the table's last K "
@@ -384,19 +382,16 @@ def evaluate_lookup(
             k = xp.where(held, p_0 - u, k)
             depth = xp.where(held, u, p_0 - k)
         if xp is np:
-            # Under NumPy, `_by_part` evaluates each part of the lookup only on
-            # the points that the part selects, with the same arithmetic as
-            # the JAX branch below, so that the forms beyond the table are not
-            # evaluated at the points inside the table.
+            # Evaluate each part of the lookup only at its own points, with the
+            # same arithmetic as the JAX branch below.
             return _by_part(arrays, kinds, k, depth, u)
         inside = _cells(arrays, k, xp, u)
         above = _above(arrays, kinds, depth, xp)
         below = _below(arrays, kinds, k, xp)
-        # A point lies above the table where k > k_top and its depth is
-        # positive. Where the depth is formed from k, a positive depth means
-        # k < p_0. A depth given in `u` that is below half the spacing of
-        # doubles at p_0 stays above the table, although the point's K
-        # p_0 - u rounds to p_0.
+        # Select the part at each point by k, and the points above the table
+        # also by a positive depth.
+        # --> A depth given in `u` can be positive although p_0 - u rounds to
+        #     p_0.
         return xp.where(
             (k >= k_0) & (k <= k_top),
             inside,
@@ -513,6 +508,59 @@ def log10_df(
     return evaluate_lookup(arrays, kinds, k, xp)
 
 
+def ln_k_from_depth(k: Array, p_0: float, xp, u: Array | None = None) -> Array:
+    r"""Return :math:`\ln(\mathcal{K}/P_0)`, formed from the depth near the top.
+
+    Near the top of the well, :math:`\mathcal{K}` is a rounded number next
+    to :math:`P_0` and the depth :math:`u = P_0 - \mathcal{K}` is the
+    quantity that keeps relative digits. Where
+    :math:`\mathcal{K} \ge P_0/2`, the coordinate is formed as
+    :math:`\mathrm{log1p}(-u/P_0)`; below, it is
+    :math:`\ln(\mathcal{K}/P_0)`. The two expressions are one function of
+    :math:`\mathcal{K}`, so a table mapped through this function is a table
+    in :math:`\ln\mathcal{K}` up to the constant :math:`\ln P_0`: slopes
+    with respect to :math:`\ln\mathcal{K}` stay valid, and differences of the
+    coordinate between neighboring nodes (the cell widths) and between a
+    point and a node (the position in a cell) keep the relative digits of
+    the depths, for every :math:`P_0`. A difference of two logarithms of
+    :math:`\mathcal{K}` keeps them only for :math:`P_0 = 1`. The cell
+    position of `log10_df` is the same arithmetic, written there as an
+    offset and a stored width.
+
+    Parameters
+    ----------
+    k : Array
+        The values of :math:`\mathcal{K}`, nodes or points.
+    p_0 : float
+        The central value :math:`P_0`, or any reference at or above every
+        value of `k`.
+    xp : module
+        NumPy or ``jax.numpy``.
+    u : Array, optional
+        The depths :math:`P_0 - \mathcal{K}` of the points, with the shape
+        of `k`, where the caller holds them exactly; an entry that is not
+        finite means that the depth is not held for that point. Default:
+        ``None``, which means the depth of every point is formed as
+        ``p_0 - k``. That difference is exact for a stored
+        :math:`\mathcal{K} \ge P_0/2`.
+
+    Returns
+    -------
+    Array
+        The coordinate, with the shape of `k`. A value of `k` at or below
+        :math:`10^{-300}` is read at :math:`10^{-300}`.
+    """
+    k = xp.asarray(k, dtype=xp.float64)
+    high = k >= 0.5 * p_0
+    depth = p_0 - k
+    if u is not None:
+        u = xp.asarray(u, dtype=xp.float64)
+        depth = xp.where(xp.isfinite(u), u, depth)
+    top = xp.log1p(-xp.where(high, depth, 0.0) / p_0)
+    low = xp.log(xp.where(high, p_0, xp.maximum(k, 1e-300)) / p_0)
+    return xp.where(high, top, low)
+
+
 def _nodes(table: DfTable, component: int) -> dict:
     """Return the nodes of a component's support, joined to its nodes below the table.
 
@@ -536,11 +584,9 @@ def _nodes(table: DfTable, component: int) -> dict:
     slope = table.log_df_slope[component, support]
     n_below = table.nodes_below(component)
     if n_below:
-        # The last node below the table may lie on the table's first node,
-        # where the join of the nodes below the table to the table is measured.
-        # Such a node duplicates the table's first node, so only the nodes
-        # below the table's first K by more than a relative 1e-12 are
-        # joined.
+        # Join to the nodes k of the support those nodes kb below the table
+        # that lie below k[0] by more than a relative 1e-12.
+        # --> The last node of kb may lie on k[0].
         kb = table.k_below[component, :n_below]
         keep = kb < k[0] * (1.0 - 1e-12)
         k = np.concatenate([kb[keep], k])
@@ -639,11 +685,11 @@ def _above(arrays: LookupArrays, kinds: LookupKinds, u: Array, xp) -> Array:
             + params[REGULAR_D] * u
         )
         return xp.where(df > 0.0, xp.log10(xp.maximum(df, VALUE_MIN)), -xp.inf)
-    # A depth u <= 0 lies beyond the support, where `evaluate_lookup` returns
-    # -inf. At such a depth the form is evaluated at u_top instead, where the
-    # form is finite for every exponent s; a fixed small floor on u would not
-    # keep the form finite for a steep negative exponent. The branch that a
-    # `where` discards, and its gradient, thus stay finite under NumPy and JAX.
+    # Replace a depth u <= 0, at which `evaluate_lookup` discards this
+    # function's value, by u_top.
+    # --> The forms below are then evaluated only at positive depths, if u_top
+    #     is positive. A fixed depth far below u_top could overflow a power u^s
+    #     of a steep negative exponent s where u_top^s is finite.
     u = xp.where(u > 0.0, u, u_top)
     s, amplitude = params[CENTRAL_EXPONENT], params[CENTRAL_AMPLITUDE]
     has_next = kinds.next_term != "none" and kinds.central != "analytic"
@@ -652,7 +698,7 @@ def _above(arrays: LookupArrays, kinds: LookupKinds, u: Array, xp) -> Array:
     df_top = 10.0**log_df_top
     d2 = (g2 - g_top) if has_next else 0.0
     if kinds.central == "power":
-        # Branch for A > 0: the power evaluated relative to itself.
+        # Evaluate log10 F for A > 0 from the ratio v of F to the power A u^s.
         log_amplitude = params[LOG_AMPLITUDE]
         factor = xp.where(s < 0.0, (u_top / u) ** s, (u / u_top) ** (1.0 - s))
         correction = params[R_MINUS_1] * factor
@@ -665,8 +711,8 @@ def _above(arrays: LookupArrays, kinds: LookupKinds, u: Array, xp) -> Array:
             log_amplitude + s * xp.log10(u) + xp.log10(xp.maximum(v, VALUE_MIN)),
             -xp.inf,
         )
-        # Branch for A <= 0: the power evaluated in F itself, with the
-        # remainder F - A u^s matched to F at the table's last node.
+        # Evaluate F directly, for A <= 0: the power A u^s, the next term if
+        # any, and a remainder that makes F equal F_top at u_top.
         linear_part = xp.where(s > 0.0, u / u_top, 1.0)
         if has_next:
             df = xp.where(
@@ -724,8 +770,8 @@ def _below(arrays: LookupArrays, kinds: LookupKinds, k: Array, xp) -> Array:
             - exponent * xp.log10(k_pos)
             - log_exponent * xp.log10(xp.log(scale / k_log))
         )
-    # A value K <= 0 lies beyond the support, where `evaluate_lookup` returns
-    # -inf; the rule is evaluated at K_0 / 2 instead, inside the rule's range.
+    # Replace a value K <= 0, where `evaluate_lookup` returns -inf, by half the
+    # table's first K.
     k = xp.where(k > 0.0, k, 0.5 * params[K_0])
     if rule == "taylor":
         v = params[FLOOR_0] * k + 0.5 * params[FLOOR_1] * k * k

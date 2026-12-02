@@ -26,16 +26,14 @@ from ..typing import Array, ArrayLike
 from ..validation import TIER_BOUNDS
 from .core import DoublePowerLaw
 
-# Number of terms summed in each series in powers of R**rho_alpha.
+# Set the number of terms summed in each series in powers of R**rho_alpha.
 N_TERMS = 4
-# series_join searches the join radius on JOIN_N_R radii uniform in log10 R
-# from JOIN_LOG10_R_MIN to JOIN_LOG10_R_MAX, R in internal units.
+# Set the radii R on which `series_join` searches the join radius: JOIN_N_R radii,
+# uniform in log10 R between the two limits.
 JOIN_LOG10_R_MIN = -14.0
 JOIN_LOG10_R_MAX = 0.5
 JOIN_N_R = 5801
-# The default tolerance of series_join is JOIN_GOAL_FRACTION times the 1e-6
-# bound of TIER_BOUNDS[0], that is 1e-7, so that the series' truncation error
-# uses a tenth of the 1e-6 bound.
+# Set the default tolerance of `series_join`, as a fraction of TIER_BOUNDS[0].
 JOIN_GOAL_FRACTION = 0.1
 
 

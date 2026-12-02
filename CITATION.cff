@@ -6,8 +6,8 @@ authors:
   - family-names: Chiang
     given-names: Barry T.
 license: BSD-3-Clause
-version: 1.0.1
-date-released: "2026-11-03"
+version: 1.0.2
+date-released: "2026-12-01"
 url: "https://pianistpy.com"
 identifiers:
   - type: other
@@ -30,5 +30,6 @@ preferred-citation:
       given-names: Hsi-Yu
   journal: Monthly Notices of the Royal Astronomical Society
   year: 2026
-  status: submitted
+  status: in-press
+  doi: 10.1093/mnras/stag2274
   url: "https://arxiv.org/abs/2610.28758"

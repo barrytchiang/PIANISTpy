@@ -4,7 +4,7 @@ AccuracyError unless the settings set ``write_anyway=True``.
 The tier "refused" holds a result whose estimated relative error is above
 :math:`10^{-2}`. The tests set the tier "refused" with ``monkeypatch`` or with a
 replaced report. The tested calls are `LosTable`, `aperture_losvd`,
-`sigma_los_aperture`, `log_likelihood` and `Differentiable`.
+`log_likelihood` and `Differentiable`.
 """
 
 import dataclasses
@@ -65,24 +65,22 @@ def test_a_table_beyond_0_01_is_refused_unless_asked(model, monkeypatch):
 
 
 def test_an_aperture_beyond_0_01_is_refused_unless_asked(model, monkeypatch):
-    """Assert that `aperture_losvd` and `sigma_los_aperture` on a `LosTable`
-    raise AccuracyError when the aperture distribution's report has the tier
-    "refused".
+    """Assert that `aperture_losvd` on a `LosTable` raises AccuracyError when
+    the aperture distribution's report has the tier "refused".
 
-    With ``write_anyway=True``, `aperture_losvd` and `sigma_los_aperture` return
-    finite values.
+    With ``write_anyway=True``, `aperture_losvd` returns finite values.
+    `sigma_los_aperture` reads the table's projected dispersion and builds no
+    aperture distribution, so the same report does not refuse it.
     """
     table = LosTable(model)
     asked = LosTable(dataclasses.replace(model, settings=ANYWAY))
     validate = core.validate_aperture
     monkeypatch.setattr(core, "validate_aperture", lambda *a: _refused(validate(*a)))
-    for call in (
-        lambda t: aperture_losvd(t, APERTURE, np.array([0.0, 0.2])),
-        lambda t: sigma_los_aperture(t, APERTURE),
-    ):
-        with pytest.raises(AccuracyError, match="aperture distribution.*beyond 0.01"):
-            call(table)
-        assert np.all(np.isfinite(call(asked)))
+    v = np.array([0.0, 0.2])
+    with pytest.raises(AccuracyError, match="aperture distribution.*beyond 0.01"):
+        aperture_losvd(table, APERTURE, v)
+    assert np.all(np.isfinite(aperture_losvd(asked, APERTURE, v)))
+    assert np.isfinite(sigma_los_aperture(table, APERTURE))
 
 
 def test_a_model_beyond_0_01_is_refused_by_the_likelihood_and_differentiable(

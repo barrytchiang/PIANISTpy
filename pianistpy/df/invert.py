@@ -62,33 +62,32 @@ from .stages import (
 )
 from .top import anchor, top_patch
 
-# The anisotropy families that `inversion_df` inverts from the inputs alone.
+# List the anisotropy families that `inversion_df` inverts from the inputs.
 SERVED = ("isotropic", "constant", "OM_I", "OM_II", "COM_I", "COM_II")
-# The families whose grid is placed around the feature of a pilot inversion.
+# Place the grid of these families around the feature of a pilot inversion.
 _PILOTED = ("OM_II", "COM_I", "COM_II")
-# The branches of the center's closed form whose DF diverges at P_0. For a
-# branch in _PATCHED the closed form above the anchor uses the singular
-# exponent kappa_sing; for every other branch the closed form above the
-# anchor uses the exponent 0.
+# List the branches of the center's closed form whose DF diverges at P_0.
+# --> The anchor and the top patch of these branches use the exponent
+#     kappa_sing, and those of every other branch the exponent 0.
 _PATCHED = PATCHED_BRANCHES
 _NAN = float("nan")
-# The record of the auxiliary density that the inversion integrates beyond a
-# Type II model's anisotropy radius R_a, with u = 1 - R^2 / R_a^2. For OM Type
-# II the auxiliary density is Merritt's polynomial in u, analytic through R_a.
-# For COM Type II the auxiliary density is the sign-preserving continuation
-# sgn(u) |u|^(1 - beta_c) (`derivatives`).
+# Name, with u = 1 - R^2 / R_a^2, the auxiliary density that the inversion
+# integrates beyond a Type II model's anisotropy radius R_a: Merritt's
+# polynomial in u for OM Type II, and the sign-preserving continuation
+# sgn(u) |u|^(1 - beta_c) (`derivatives`) for COM Type II.
 _CONTINUATION = {
     "OM_II": "u = 1 - R^2/R_a^2, Merritt's polynomial",
     "COM_II": "sgn(u) |u|^(1 - beta_c), u = 1 - R^2/R_a^2",
 }
-# The pilot inversion's coarse grid has 200 nodes log-spaced in Q from K_FLOOR
-# to 0.05, 600 linear nodes from 0.05 to 0.95, and 200 nodes from 0.95 to
-# 1 - K_FLOOR log-spaced in 1 - Q. The pilot drops its first _PILOT_DROP rows
-# before the search for the DF's minimum. The search skips every DF value at
-# or below _PILOT_FLOOR times the median of the positive DF values below the
-# search's upper cutoff.
+# Set the numbers of nodes of the pilot inversion's coarse grid: log-spaced
+# in Q from K_FLOOR to 0.05, and linear from 0.05 to 0.95. The range from 0.95
+# to 1 - K_FLOOR mirrors the first range, with the same number of nodes.
 _PILOT_N = (200, 600, 200)
+# Drop this number of first rows of the pilot inversion before the search for
+# the DF's minimum.
 _PILOT_DROP = 2
+# Skip, in that search, every DF value at or below this fraction of the median
+# of the positive DF values below the search's upper cutoff.
 _PILOT_FLOOR = 1e-3
 
 
@@ -189,10 +188,10 @@ def _rows(
     g1j = jnp.asarray(g1, dtype=jnp.float64)
     g2j = jnp.asarray(g2, dtype=jnp.float64)
     half = pairs.kernel_exponent == 0.0
-    # The kernel reads the exact slope rho_aux^(order + 1) of its source g1
-    # unless the derivative order j is switched to m + 1 or the kernel
-    # exponent is 0 (beta_c a half-integer). In those two cases the slope is
-    # None and the kernel uses PCHIP slopes of g1.
+    # Pass to `inversion_kernel` the exact slope g2 of its source g1 (0 where g1
+    # is 0), or None where common["switched"] is true (pairs.order_j is
+    # pairs.order_m + 1) or pairs.kernel_exponent is 0.
+    # --> With None, `inversion_kernel` uses PCHIP slopes of g1.
     slope = (
         None
         if common["switched"] or half
@@ -314,9 +313,9 @@ def pilot_feature(component: Component, settings: Settings) -> dict[str, Any]:
     extent = float(settings.inversion["grid_tail_extent"])
     n_lo, n_mid, n_hi = _PILOT_N
     low = np.logspace(np.log10(K_FLOOR), np.log10(0.05), n_lo)
-    # np.logspace can end one ulp away from 0.05. Setting the last log node to
-    # exactly 0.05 makes the last log node equal to the first linear node,
-    # and np.unique then keeps one node at 0.05.
+    # Set the last log-spaced node to exactly 0.05, the first linear node.
+    # --> np.logspace can end at a neighboring double-precision number, and
+    #     np.unique would then keep both nodes.
     low[-1] = 0.05
     q = np.unique(
         np.concatenate([low, np.linspace(0.05, 0.95, n_mid), 1.0 - low[::-1]])
@@ -490,16 +489,16 @@ def inversion_df(
     with timed("potential_density_pair"):
         pair = potential_density_pair((component,))
 
-    # The grid of a piloted family is placed around the pilot's feature.
+    # Place the grid of a family of _PILOTED around the pilot's feature.
     with timed("k_grid"):
         feature = pilot_feature(component, settings) if family in _PILOTED else None
         q, _ = inversion_grid(profile, aniso, settings, feature=feature)
         q = _below_limit(q, component)
     below = None
     if function is not None:
-        # The function is tabulated on the grid and on the nodes below the
-        # written floor that the inversion would place, so that the function's
-        # table has the nodes of the table that the inversion would build.
+        # Tabulate the function on the grid and on the nodes below the written floor
+        # that the inversion would place.
+        # --> These are the nodes at which the inversion would compute the DF.
         with timed("tabulate_function"):
             k_below = _nodes_below_floor(component, settings, pair, q)
             k_all = np.unique(np.concatenate([k_below, q]))
@@ -519,11 +518,12 @@ def inversion_df(
     with timed("validate_df"):
         k_t_min, report, _ = validate_df(pair, table, as_form)
     if function is not None:
-        # A DF from a function has no dF/dK column, so the report states the
-        # slope column as not judged.
+        # State the slope column as not judged in the report.
+        # --> A DF from a function has no dF/dK (`ddf` is None), and the table's
+        #     slope column holds NaN.
         report = slope_column_not_judged(report, table, NO_SLOPE_COLUMN)
 
-    # The radius r(K) of each table node comes from the analytic potential.
+    # Compute the radius r(K) of each table node from the analytic potential.
     radii = ExactDerivs(profile, max_order=1)
     k_t = np.asarray(table.k[0], dtype=np.float64)
     r_of_k = np.asarray(radii.r_of_p(k_t), dtype=np.float64)
@@ -598,7 +598,7 @@ def _table_pieces(
         If `_table` raises AccuracyError.
     """
     profile, aniso = component.unit_profile, component.anisotropy
-    # A Type II model has no anchor and no closed form above its rows.
+    # Place no anchor and no top patch for a Type II model.
     center = center_form(profile, aniso)
     kappa = float(center["kappa_sing"]) if center["branch"] in _PATCHED else 0.0
     r_min = 10.0 ** float(settings.truncation["log10_r_min"])
@@ -622,11 +622,10 @@ def _table_pieces(
             q[~below_anchor],
         )
 
-    # The tail exponent a is the analytic exponent (`tail_exponent_analytic`),
-    # and a tail is built only where a > 0. The tail's amplitude, and its
-    # logarithmic exponent where the lowest node has a slope, are matched to
-    # the lowest node below the floor, or to the written floor where there is
-    # no node below the floor.
+    # Build the tail, with the analytic exponent a (`tail_exponent_analytic`),
+    # only where a > 0. Its amplitude, and its logarithmic exponent where the
+    # lowest node has a slope, are matched to the lowest node below k_written, or
+    # to the node k_written where there is none below.
     k_written = float(np.min(q[q >= OUTPUT_FLOOR_FACTOR * K_FLOOR]))
     if floor is not None:
         made = below_floor(aux, floor, k_written)
@@ -635,8 +634,9 @@ def _table_pieces(
     tail = None
     if a > 0.0:
         if below is not None and below.get("dFdK") is None:
-            # Nodes below the floor from a function have no slope, so the tail
-            # is the pure power through the lowest node, with no logarithm.
+            # Use the pure power through the lowest node, with no logarithm, as the
+            # tail.
+            # --> Nodes below k_written from a function have no slope.
             kb0, fb0 = float(below["K"][0]), float(below["F"][0])
             tail = dict(A=fb0 * kb0**a, a=a, k=0.0, E0=1.0)
         elif below is not None:
@@ -661,9 +661,9 @@ def _table_pieces(
         if not tail["A"] > 0.0:
             tail = None
 
-    # A Type II DF is returned only above P(R_a): the rows below P(R_a) come
-    # from the continuation of the auxiliary density, so the table gets no
-    # nodes below the floor and no tail.
+    # Drop the nodes below k_written and the tail of a Type II DF.
+    # --> A Type II DF is returned only above P(R_a): the rows below P(R_a) come
+    #     from the continuation of the auxiliary density.
     edge = aniso.domain_edge
     k_edge = (
         float(np.asarray(profile.p(np.array([edge])))[0])

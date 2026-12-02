@@ -64,12 +64,12 @@ def case(request):
         errors=0.05 * v * np.ones(7),
         unit_system="physical",
     )
-    ape = np.array(
+    in_ap = np.array(
         [aperture_dispersion(projected, _internal(a), SETTINGS)[0] for a in apertures]
     )
     in_apertures = Data(
         "sigma_los_aperture",
-        v * ape * shift[:3],
+        v * in_ap * shift[:3],
         apertures=apertures,
         covariance=(0.05 * v) ** 2 * (np.eye(3) + 0.3 * (1.0 - np.eye(3))),
         unit_system="physical",
@@ -201,3 +201,33 @@ def test_data_are_a_pytree_and_a_file(case, tmp_path):
         assert isinstance(read_back, Data)
         assert read_back.identity == data.identity
         assert read_back.apertures == data.apertures
+
+
+def test_data_hold_a_quantity_aperture_in_parsec_floats():
+    """Assert that `Data` in the physical system, given a circle of radius
+    0.3 kpc at an offset of 100 pc as quantities, holds the circle of the
+    floats 300 and 100 and has the identity string of the `Data` built from
+    the floats, and that `Data` in the internal system raises InputError
+    that names the length, the unit and the system."""
+    import astropy.units as u
+
+    given = Aperture.circle(0.3 * u.kpc, r_off=100.0 * u.pc)
+    floats = Aperture.circle(300.0, r_off=100.0)
+
+    def data(aperture, system):
+        return Data(
+            "sigma_los_aperture",
+            [10.0],
+            apertures=[aperture],
+            errors=[1.0],
+            unit_system=system,
+        )
+
+    held = data(given, "physical")
+    assert held.apertures == (floats,)
+    assert held.identity == data(floats, "physical").identity
+    with pytest.raises(InputError) as caught:
+        data(given, "internal")
+    message = str(caught.value)
+    assert "The aperture's r_off is a quantity in pc" in message
+    assert "Data in the internal system" in message

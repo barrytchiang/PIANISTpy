@@ -5,7 +5,8 @@ The package computes a result's identity from the result's inputs, the
 result's settings (`Settings.numerical`), the package's version and the file
 format's version. Two results with the same identity were computed from
 identical inputs, settings and versions. A result file stores the
-identity, and a derived result stores the identity of each parent.
+identity, and a derived result stores the identity of each result from which
+the derived result was computed.
 """
 
 __all__ = ["FORMAT_VERSION", "identity_string", "short_identity"]
@@ -15,10 +16,9 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-# The version of the result file format, part of every identity.
+# Set the version of the result file format, which enters every identity string.
 FORMAT_VERSION = "2.0"
-# The number of leading hexadecimal characters of an identity shown to the
-# user.
+# Set the number of leading hexadecimal characters that `short_identity` keeps.
 SHORT_IDENTITY_LENGTH = 12
 
 
@@ -82,9 +82,9 @@ def identity_string(
         "code_version": code_version,
         "format_version": format_version,
     }
-    # Sorted keys and fixed separators make the JSON text, and so the
-    # digest, independent of the order in which each dictionary's keys were
-    # inserted.
+    # Form the JSON text with sorted keys and fixed separators.
+    # --> The digest then does not depend on the order in which the keys of a
+    #     dictionary were inserted.
     text = json.dumps(record, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 

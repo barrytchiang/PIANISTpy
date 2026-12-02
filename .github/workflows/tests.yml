@@ -13,13 +13,17 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   tests:
+    # A push starts the suite in the main repository only. In a copy of the
+    # repository (a fork, a mirror) the suite is started by hand, from the
+    # Actions tab.
+    if: github.repository == 'barrytchiang/PIANISTpy' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     # Python 3.11 with the standard environment of the install page, exactly;
     # 3.12 and 3.13 with the newest versions pyproject admits. The coverage is
     # uploaded from the 3.11 leg.

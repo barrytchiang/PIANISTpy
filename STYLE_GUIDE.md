@@ -324,14 +324,28 @@ def enclosed_mass(r: ArrayLike, settings: Settings) -> Array:
 
 ## 7. Comments
 
-- A comment says why, or states a fact the code cannot show (a derivation step, the reason for an order of
-  operations, the source of a constant). It does not restate the line below it.
+- A comment states what the lines below it do, starting with a verb ("Convert", "Skip", "Check"). One line that
+  starts with `-->` may follow and give the reason. A comment does not repeat in words what the code already
+  shows.
 - Comments are complete sentences, start with a capital letter and stay within the line limit. Block comments
-  sit above the code they describe, at its indentation; inline comments are rare and short.
-- No history in comments: no dates, initials, bracketed change tags, "was X before", or commented-out code. That
-  record is in the version control history and the change log.
-- A constant that controls accuracy carries one comment naming what it is derived from and the bound (`1e-6`, `1e-4` or `1e-2`) it serves.
-- An unfinished point is marked `# TODO: <what and why>` and has an entry in the issue tracker.
+  sit above the code they describe, at its indentation, and describe those lines only. Inline comments are kept
+  concise.
+- A comment is not a record of the work: no measurements, supporting arithmetic, test cases or account of how a
+  choice was reached. No history in comments: no dates, version numbers, bracketed change tags,
+  "was X before", or commented-out code.
+- Every reference names its object: the function, the constant or the quantity, not "it", "the same rule" or
+  "there". Standard terms are spelled out ("double-precision number", "rounding error").
+- A constant that controls accuracy carries one comment naming what it sets and the bound (`1e-6`, `1e-4` or
+  `1e-2`) it serves.
+- A long function is outlined by numbered steps (`# 1. ...`, `# 2.1 ...`).
+- No to-do marks. An unfinished point is an entry in the issue tracker, not a comment.
+
+```python
+# Skip the 64-node evaluation of a subinterval whose 8-node estimate is positive
+# and below this share of the row's 8-node total.
+# --> The share is four decades below the float64 resolution, 2^-53.
+_AUX_SHARE = 1e-20
+```
 
 ## 8. Units
 

@@ -25,9 +25,9 @@ from ..typing import Array, ArrayLike
 from ._series import inner_density_series, inner_depth_series, inner_mass_series
 from .core import DoublePowerLaw
 
-# The Newton solve of the inner series' depth for the radius (`radius` inside
-# the first node): at most this many steps, stopped when a step moves the
-# radius by less than INNER_RADIUS_TOLERANCE relative.
+# Limit the Newton steps that solve the inner series' depth for the radius
+# (`_inner_radius`), and stop the steps when each changes the radius by less than
+# INNER_RADIUS_TOLERANCE relative to the radius.
 INNER_RADIUS_STEPS = 50
 INNER_RADIUS_TOLERANCE = 1e-15
 
@@ -200,9 +200,10 @@ class TruncatedProfile:
     r"""Self-consistent profile of a model, tabulated at radii called nodes.
 
     The profile of a model is ``model.profile``. A component given the
-    profile of a parent model and a new anisotropy is Method II of
-    Chiang+(2026d), Appendix B2.2. The methods `potential`, `density`,
-    `mass` and `radius` evaluate the profile between the nodes.
+    profile of a truncated model and a new anisotropy is a component
+    of a Method II model (Chiang+(2026d), Appendix B2.2). The methods
+    `potential`, `density`, `mass` and `radius` evaluate the profile between
+    the nodes.
 
     Two profiles are equal if the identity strings `model` of the two
     profiles are equal, because the identity of a model determines its
@@ -243,8 +244,9 @@ class TruncatedProfile:
         units of the arrays.
     source_anisotropy : Anisotropy
         The anisotropy of the first component in the model the profile
-        belongs to. A component built on the profile (Method II) reads its
-        parent's anisotropy from `source_anisotropy`.
+        belongs to. A component built on the profile (Method II) has an
+        anisotropy of its own and reads the anisotropy of that first component
+        from `source_anisotropy`.
     model : str
         Identity string of the model the profile belongs to.
     edge_exponent : tuple of float
@@ -288,7 +290,7 @@ class TruncatedProfile:
     df_k : array, shape (n_components, m), optional
         Values :math:`\mathcal{K}` of the DF table of the model the
         profile belongs to, in internal units. A component built on the
-        profile (Method II) computes its own DF from the parent's DF table.
+        profile (Method II) computes its own DF from that DF table.
         Default: an empty array, which means the table was not recorded.
     df_log_f : array, shape (n_components, m), optional
         :math:`\log_{10} F` at the nodes `df_k`, with :math:`F` the DF in
@@ -308,7 +310,7 @@ class TruncatedProfile:
         Level of the validation report of the model the profile belongs to
         (`ValidationReport.level`), set by the call that made the model. A
         component built on the profile (Method II) takes `model_level` as
-        the level of its parent. Default: ``None``, which means the level
+        `ValidationReport.parents_level`. Default: ``None``, which means the level
         was not recorded and is read as level 0.
 
     Raises
@@ -479,9 +481,9 @@ class TruncatedProfile:
         """Enclosed mass `mass_trunc` at the last node, in internal units."""
         return float(self.mass_trunc[-1])
 
-    # The interpolants in the logarithms are built on the interior nodes:
-    # every node but an edge node, whose potential and density are zero and
-    # have no logarithm.
+    # Count the interior nodes: every node except an edge node.
+    # --> The interpolants of ln P and ln rho are built on the interior nodes,
+    #     because P and rho are zero at an edge node.
     @cached_property
     def _n_interior(self) -> int:
         """Number of interior nodes."""
@@ -503,8 +505,8 @@ class TruncatedProfile:
     @cached_property
     def _log_p_slope(self) -> Array:
         """Return d ln P / d ln R at the interior nodes."""
-        # The Poisson equation dP/dR = -M / R**2 gives
-        # d ln P / d ln R = -M / (R P) at each node.
+        # Form the slope from the Poisson equation, dP/dR = -M / R**2, which gives
+        # d ln P / d ln R = -M / (R P).
         n = self._n_interior
         return -np.asarray(self.mass_trunc[:n]) / (
             np.asarray(self.r[:n]) * np.asarray(self.p_trunc[:n])
@@ -513,8 +515,9 @@ class TruncatedProfile:
     @cached_property
     def _log_mass_slope(self) -> Array:
         """Return d ln M / d ln R at every node; ResultError if an M is not positive."""
-        # The mass integral dM/dR = R**2 rho, with rho the total density of
-        # the components, gives d ln M / d ln R = R**3 rho / M at each node.
+        # Form the slope from dM/dR = R**2 rho, which gives
+        # d ln M / d ln R = R**3 rho / M, with rho the total density of the
+        # components.
         r, m = (
             np.asarray(self.r, dtype=np.float64),
             np.asarray(self.mass_trunc, dtype=np.float64),
@@ -827,9 +830,10 @@ class TruncatedProfile:
         r = np.asarray(r, dtype=np.float64)
         r_1 = float(self.r[0])
         below = r < r_1
-        # The splines are read at the first node for the radii below it, where
-        # the inner series replaces them: the spline's exponential overflows
-        # far inside.
+        # Evaluate the splines at the first node for radii below the first node,
+        # where the inner series replaces their values.
+        # --> Extrapolated far below the first node, the exponential of a spline can
+        #     overflow.
         log_r = np.log(np.maximum(r, r_1))
         inside = np.stack([np.exp(spline(log_r)) for spline in self._log_rho_splines])
         if np.any(below):
@@ -1076,8 +1080,9 @@ class TruncatedProfile:
         p_last = float(self.p_trunc[self._n_interior - 1])
         safe = np.where(p > 0.0, p, p_last)
         safe = np.where(safe > p_first, p_first, safe)
-        # The inverse is taken of -ln P, which increases with ln R, as the
-        # inverse of the cubic Hermite interpolant of -ln P in ln R.
+        # Invert the cubic Hermite interpolant of -ln P in ln R.
+        # --> `hermite_inverse` takes an increasing function, and -ln P increases
+        #     with ln R.
         log_r, _ = hermite_inverse(
             -np.log(safe), self._log_r, -self._log_p, -self._log_p_slope
         )
@@ -1134,9 +1139,8 @@ class TruncatedProfile:
         }
 
 
-# The profile as a JAX pytree. The fields listed are the pytree's leaves and
-# subtrees. The other fields (source, source_anisotropy, model,
-# spatially_finite, the override record and model_level) are static.
+# Declare TruncatedProfile and ProfileTables to JAX as pytrees whose traced fields
+# are the fields listed; the other fields of each class are static.
 register_result(
     TruncatedProfile,
     (

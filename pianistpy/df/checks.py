@@ -422,8 +422,9 @@ def table_checks(
         Taylor form below the floor. Default: ``None``, which means no
         Taylor form.
     boundary_form : tuple of float, optional
-        :math:`(p, C_0, C_1)` of a Method II child table's boundary form below
-        the floor. Default: ``None``, which means no boundary form.
+        :math:`(p, C_0, C_1)` of the boundary form below the floor of a
+        Method II model's table. Default: ``None``, which means no boundary
+        form.
 
     Returns
     -------

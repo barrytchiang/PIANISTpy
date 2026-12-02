@@ -39,13 +39,12 @@ from ..exceptions import InputError, ResultError
 from ..settings import Settings
 from .core import Particles, register_particle_writer
 
-# GAMER's particle attributes in the order that GAMER's Par_Init_ByFile.cpp
-# reads them: the mass (when the file holds the mass), then the Cartesian
-# position and velocity.
+# List the particle attributes in the order in which GAMER loads them from a file
+# (Par_Init_ByFile.cpp): the mass, the Cartesian position and the velocity.
+# --> The mass is left out of the file where include_mass is False.
 GAMER_ATTRIBUTES = ("mass", "x", "y", "z", "vx", "vy", "vz")
-# The 13 float32 attribute blocks of the GAMER build used for the runs of
-# Chiang+(2026d): the 7 attributes of GAMER_ATTRIBUTES, then the type, the tag,
-# the energy, the angular momentum, the energy backup and the identifier.
+# List the 13 float32 attributes of the "legacy" layout of `write_gamer`: the
+# attributes of GAMER_ATTRIBUTES and six more.
 GAMER_LEGACY_ATTRIBUTES = GAMER_ATTRIBUTES + (
     "type",
     "tag",
@@ -54,8 +53,9 @@ GAMER_LEGACY_ATTRIBUTES = GAMER_ATTRIBUTES + (
     "energy_backup",
     "id",
 )
-# The largest integer up to which every integer is exact in float32, 2^24: an
-# identifier above 2^24 cannot be written exactly in the legacy layout.
+# Limit the number of particles in the "legacy" layout to 2^24.
+# --> The layout stores the identifiers as float32, which represents every integer
+#     exactly only up to 2^24.
 ID_LIMIT_FLOAT32 = 2**24
 TEXT_COLUMNS = ("mass", "x", "y", "z", "vx", "vy", "vz")
 TEXT_FIELD = "{:<25.14e}"
@@ -213,7 +213,7 @@ def write_gamer(
         n_columns = len(GAMER_ATTRIBUTES) - (0 if include_mass else 1)
 
     def columns(part: slice) -> np.ndarray:
-        # The attributes of the particles in the slice `part` as float64, one
+        # Form the attributes of the particles in the slice `part` as float64, one
         # row per attribute.
         position = _shifted(particles, shift, part)
         velocity = np.asarray(particles.velocity[part], dtype=np.float64)
@@ -228,10 +228,9 @@ def write_gamer(
         return np.stack(rows)
 
     parts = _slices(n)
-    # Each slice is written once. In the order "ATT_ID", a slice fills the
-    # slice's stretch of every attribute's block; in the order "ID_ATT", a slice
-    # appends the slice's records. Either way the file's bytes equal the bytes
-    # of the whole array cast to the file's number type.
+    # Write the particles slice by slice. In the order "ATT_ID" the file is one block
+    # per attribute, and each slice goes into its place in every block; in the order
+    # "ID_ATT" each slice is appended, one record per particle.
     item = dtype.itemsize
     with open(path, "wb") as file:
         for part in parts:
@@ -380,9 +379,8 @@ def write_gadget(
         for name in ("Omega0", "OmegaLambda", "Redshift", "Time"):
             header.attrs[name] = np.float64(0.0)
         group = file.create_group(f"PartType{part_type}")
-        # Each dataset is created at its full shape and then filled slice by
-        # slice, so the file holds the dataset as one write of the whole array
-        # would hold the dataset.
+        # Create each dataset at its full shape, and fill the dataset slice by
+        # slice.
         for name, (shape, kind) in shapes.items():
             dataset = group.create_dataset(name, shape=shape, dtype=kind)
             for part in parts:
@@ -414,12 +412,13 @@ def write_text(
     """Write the particles as fixed-width text with a header.
 
     Each header line starts with ``#``. The header states the unit system,
-    the identity string of the realization, the identity string of the
-    realization's parent, the component names, the column names and the unit
-    of every column. Each following line holds the mass, the position and
-    the velocity of one particle, every value in a field 25 characters wide
-    with 14 digits after the decimal point. When the particles have more
-    than one component, the particle's component index follows the velocity.
+    the identity string of the particles, the identity string of the
+    sampler that the particles were drawn from, the component names, the
+    column names and the unit of every column. Each following line holds the
+    mass, the position and the velocity of one particle, every value in a
+    field 25 characters wide with 14 digits after the decimal point. When the
+    particles have more than one component, the particle's component index
+    follows the velocity.
 
     Parameters
     ----------

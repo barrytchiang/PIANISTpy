@@ -14,7 +14,7 @@ rows of the same model. Every published file is self-contained: it opens with a 
 block that states what the file is, what one row is, the address of the column
 definitions on the manual, and one line per column; its columns are the ones a reader
 can act on, under names in words (``COLUMNS`` and ``MEMBER_COLUMNS`` are the one list
-the files and the manual's section are written from). The ledger's internal
+the files and the manual's section are written from). The accuracy record's internal
 diagnostics (certificates, reading rules, timings) are not published.
 
 At every build ``conf.py`` calls :func:`write`, which renders the newest release's
@@ -55,7 +55,7 @@ RANGE = RANGES[2][0]
 RANGE_MAX = f"maximum relative error, {RANGES[2][1]}"
 RANGE_MEDIAN = f"median relative error, {RANGES[2][1]}"
 
-# The published columns of a grid file: (published name, the ledger's key, the
+# The published columns of a grid file: (published name, the accuracy record's key, the
 # definition the file's header and the manual's section state).
 COLUMNS = [
     (
@@ -118,8 +118,8 @@ COLUMNS = [
         "expected outcome",
         "expected",
         'what the grid expects of the model: "value" (a result is served), "value: not '
-        'physical" (a result is served for a model that is not a physical '
-        "equilibrium), "
+        'physical" (a result is served for a model whose distribution function is '
+        "negative or not monotonic somewhere), "
         "\"value: the Method I model's DF within 1e-6, read by the package's rule\" "
         "(a "
         "Method II model whose distribution function equals its Method I model's), "
@@ -129,7 +129,8 @@ COLUMNS = [
     (
         "physical",
         "physical",
-        "whether the model is a physical equilibrium by the grid's own criteria: True, "
+        "whether the model's distribution function is non-negative and monotonic by "
+        "the grid's own criteria: True, "
         "False, or blank where the model is refused before the criteria apply; a "
         "result can be served for a model that is not physical",
     ),
@@ -636,19 +637,22 @@ def write(docs: str) -> None:
 
 
 # The grid's expectation text for a Method II model whose DF equals its Method I
-# model's, in the files' words (the ledger writes "parent", a word the public text
-# does not use; the label is the only thing that changes).
+# model's, in the files' words (the accuracy record writes "parent", a word the
+# public text does not use; the label is the only thing that changes).
 LABELS = {
     "value: the parent's DF within 1e-6, read by the package's rule": (
         "value: the Method I model's DF within 1e-6, read by the package's rule"
+    ),
+    "value: the parent's DF within the goal, read by the package's rule": (
+        "value: the Method I model's DF within the goal, read by the package's rule"
     ),
 }
 
 
 def _source_row(row: dict) -> dict:
-    """A grid row under the ledger's keys, whether it comes from the ledger (the
-    settings level under ``tier_requested``) or from a published file (the columns
-    under their published names)."""
+    """A grid row under the accuracy record's keys, whether it comes from the record
+    (the settings level under ``tier_requested``) or from a published file (the
+    columns under their published names)."""
     back = {name: src for name, src, _ in COLUMNS}
     out = {}
     for k, raw in row.items():

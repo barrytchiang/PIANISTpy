@@ -43,7 +43,7 @@ def test_a_truncation_with_no_edge_is_refused_and_so_is_a_child_on_it():
     # UnphysicalModelError with a message that starts with "NO EDGE" and carries
     # the model as the exception's result. A component on that model's profile
     # makes compute_df raise UnphysicalModelError with a message that contains
-    # "PARENT NOT SPATIALLY FINITE".
+    # "METHOD I MODEL NOT SPATIALLY FINITE".
     import pytest
 
     from pianistpy import UnphysicalModelError
@@ -58,7 +58,9 @@ def test_a_truncation_with_no_edge_is_refused_and_so_is_a_child_on_it():
     parent = raised.value.result
     assert isinstance(parent, Model) and not parent.spatially_finite
     for anisotropy in (om, Anisotropy()):
-        with pytest.raises(UnphysicalModelError, match="PARENT NOT SPATIALLY FINITE"):
+        with pytest.raises(
+            UnphysicalModelError, match="METHOD I MODEL NOT SPATIALLY FINITE"
+        ):
             compute_df(Component(parent.profile, anisotropy))
 
 
@@ -93,7 +95,7 @@ def test_a_childs_tier_carries_its_parent_models(tmp_path):
     # model's profile as model_level, and the file of the model stores
     # model_level. A Method II child's DF takes the profile's model_level as its
     # parents_level. A child of a parent whose tier is "warned" therefore has
-    # the tier "warned", whatever the child's own checks give.
+    # the tier "warned", or a worse tier where the child's own checks give one.
     import dataclasses
 
     from pianistpy import read

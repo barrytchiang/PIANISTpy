@@ -27,7 +27,8 @@ Arguments and units
 -------------------
 
 - ``source`` is a :class:`~pianistpy.Model` or the model's line-of-sight table (:class:`~pianistpy.LosTable`).
-  Given a model, ``losvd`` builds the model's ``LosTable`` at every call. For more than one call, build the
+  Given a model, ``losvd`` builds, at every call, the rows of the model's ``LosTable`` that the radii read, each
+  equal to the row of the whole table. For more than one call, build the
   ``LosTable`` once (:doc:`lostable`). In a script, a ``LosTable`` and a call of ``losvd`` on a model run under
   ``if __name__ == "__main__":``, as :doc:`lostable` explains.
 - ``r_2d`` and ``v`` are arrays that broadcast against each other. ``r_2d`` holds projected radii in the model's

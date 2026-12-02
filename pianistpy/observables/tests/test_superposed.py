@@ -17,6 +17,7 @@ from pianistpy import (
     Anisotropy,
     Component,
     DoublePowerLaw,
+    InputError,
     Settings,
     Truncation,
     superpose,
@@ -53,7 +54,7 @@ def _physical(model):
 
 
 def _in_parsecs(aperture):
-    """Return `aperture` with every length (r_off, r_ape, side_x, side_y)
+    """Return `aperture` with every length (r_off, r_ap, side_x, side_y)
     multiplied by R_0, from units of r_0 to parsecs."""
     record = aperture.to_dict()
     for name in ("r_off", "r_ape", "side_x", "side_y"):
@@ -112,6 +113,35 @@ def tabled():
     )
     model = superpose({parent: 0.3, thinned: 0.7})
     return model, LosTable(model), parent
+
+
+def test_a_quantity_aperture_is_the_float_aperture_in_parsecs(superposed):
+    """Assert that `sigma_los_aperture` of the superposed model in the
+    physical system returns, for each of the 3 apertures given as quantities
+    in parsecs, exactly the value of the aperture given as floats in
+    parsecs, and that the model in the internal system raises InputError
+    that names the system."""
+    import astropy.units as u
+
+    physical = _physical(superposed)
+    for aperture in APERTURES:
+        floats = _in_parsecs(aperture)
+        lengths = {
+            name: None if value is None else value * u.pc
+            for name, value in (
+                ("r_off", floats.r_off),
+                ("r_ap", floats.r_ap),
+                ("side_x", floats.side_x),
+                ("side_y", floats.side_y),
+            )
+        }
+        given = dataclasses.replace(floats, **lengths)
+        assert (
+            sigma_los_aperture(physical, given).value
+            == sigma_los_aperture(physical, floats).value
+        )
+    with pytest.raises(InputError, match="A model in the internal system"):
+        sigma_los_aperture(superposed, Aperture.circle(150.0 * u.pc))
 
 
 def test_the_mixture_is_the_inferences_at_rounding(superposed):

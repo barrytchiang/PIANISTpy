@@ -52,10 +52,9 @@ from ..anisotropy import Anisotropy
 from ..df import Model, compute_df, truncate
 from ..df.gradient import _child_checked, table_jacobian
 from ..exceptions import (
-    AccuracyError,
     InputError,
     ResultError,
-    UnphysicalModelError,
+    WorkerError,
 )
 from ..profiles import TruncatedProfile
 from ..runtime import log
@@ -75,7 +74,7 @@ from ._table_vjp import (
     velocity_distribution_vjp,
 )
 from ._table_vjp import _add as add_cotangents
-from .aperture import Aperture
+from .aperture import Aperture, plain_lengths
 from .stages import (
     INNER_DISK_TOLERANCE,
     TANGENT_PARAMETERS,
@@ -88,25 +87,42 @@ from .stages import (
 )
 from .stages import aperture_losvd as stage_aperture_losvd
 
-# The names of the two anisotropy parameters of a free component, in the order
-# of theta: the central anisotropy beta_c and the anisotropy radius R_a.
+# Name the two parameters of theta, in order: the central anisotropy beta_c
+# and the anisotropy radius R_a.
 THETA_NAMES = ("beta_c", "r_a")
-# The largest number of theta whose tables a free component keeps.
+# Set the largest number of theta for which a free component keeps tables.
 THETA_KEPT = 8
-# The largest number of rows of the projected table at any theta, as a multiple
-# of the number of rows at the component's own theta. The reading of the
-# projected table under JAX tracing needs one fixed shape for every theta.
+# Set the number of intervals to which `_Free` pads the spline of the projected
+# table, as a multiple of the number of projected radii that the table has at
+# the component's own theta.
+# --> JAX tracing needs one fixed shape for every theta.
 BUCKET_FACTOR = 4
-# The anisotropy families whose observables are not differentiable, each with
-# the reason. The DF table's derivative (df.gradient) raises InputError for
-# the families of REFUSED_FAMILIES. The user guide page
-# docs/guide/differentiability.rst lists the families.
+# List the anisotropy families whose observables are not differentiable, with
+# the reason for each.
 REFUSED_FAMILIES = {
     "COM_II": (
         "the COM Type II DF has an interior point at P(R_a), which moves with both "
         "beta_c and R_a"
     ),
 }
+# List the errors that are raised again where a computation at a theta fails.
+# --> These errors concern the machine, not the model at that theta.
+PROPAGATED = (WorkerError, MemoryError)
+
+
+def _log_invalid(name: str, theta: np.ndarray, stage: str, error: Exception) -> None:
+    """Write one log line, at level INFO, that the model at `theta` is invalid,
+    with the stage that failed and the class and the message of `error`."""
+    log.info(
+        "The anisotropy (beta_c, R_a) = (%r, %r) of %r gives an invalid model, "
+        "because %s raised %s: %s",
+        float(theta[0]),
+        float(theta[1]),
+        name,
+        stage,
+        type(error).__name__,
+        error,
+    )
 
 
 class _Free:
@@ -151,8 +167,12 @@ class _Free:
     def tables(self, theta: np.ndarray) -> Any:
         """Return the dispersion profile and the projected table at theta.
 
-        The return value is None when rebuilding the model at theta raises
-        InputError, UnphysicalModelError, AccuracyError or ResultError."""
+        The return value is None when rebuilding the model at theta raises an
+        exception other than the errors of `PROPAGATED`, which propagate. A
+        line of the log gives the class and the message of the exception.
+        The warning filters are left as the caller set them: under a filter
+        that turns warnings into errors, the AccuracyWarning of a rebuilt
+        model in the band "warned" is raised, so that model is invalid."""
         theta = self.placed(theta)
         key = theta.tobytes()
         if key not in self._kept:
@@ -169,19 +189,13 @@ class _Free:
                     )
                 )
                 entry = _tangent_tables(model, self.settings)
-            except (
-                InputError,
-                UnphysicalModelError,
-                AccuracyError,
-                ResultError,
-            ) as error:
-                log.info(
-                    "The anisotropy (beta_c, R_a) = (%r, %r) of %r gives an invalid "
-                    "model, because rebuilding the model with the anisotropy raised "
-                    "the error %s",
-                    float(theta[0]),
-                    float(theta[1]),
+            except PROPAGATED:
+                raise
+            except Exception as error:
+                _log_invalid(
                     component.name,
+                    theta,
+                    "rebuilding the model with the anisotropy",
                     error,
                 )
                 entry = None
@@ -197,15 +211,70 @@ class _Free:
         arrays: the breaks, the coefficients and a validity flag.
 
         The breaks and the coefficients are padded to `bucket` intervals. The
-        model at theta is invalid when rebuilding the model at theta fails, or
-        when the spline at theta has more intervals than `bucket`. The validity
-        flag is 1.0 for a valid model at theta and 0.0 for an invalid one. For
-        an invalid model at theta, the method returns the breaks and the
-        coefficients of the component's own theta."""
+        model at theta is invalid when rebuilding the model at theta fails
+        (`tables`), when a tangent row at theta is not finite, when the spline
+        at theta has more intervals than `bucket`, or when reading the
+        projected table at theta raises an exception other than the errors of
+        `PROPAGATED`, which propagate. The validity flag is 1.0 for a valid
+        model at theta and 0.0 for an invalid one. For an invalid model at
+        theta, the method returns the breaks and the coefficients of the
+        component's own theta."""
         theta = self.placed(theta)
         entry = self.tables(theta)
-        valid = entry is not None
-        projected = (entry if valid else self._kept[self._own])[1]
+        if entry is None:
+            return self._own_reading()
+        try:
+            return self._reading(theta, entry[1])
+        except PROPAGATED:
+            raise
+        except Exception as error:
+            _log_invalid(
+                self.member.components[0].name,
+                theta,
+                "reading the projected table at the anisotropy",
+                error,
+            )
+            return self._own_reading()
+
+    def _own_reading(self) -> tuple[Array, Array, Array]:
+        """Return the breaks and the coefficients of the component's own
+        theta, with the validity flag 0.0. The spline at the own theta has at
+        most `bucket` intervals, since `bucket` is a multiple of its number of
+        intervals."""
+        projected = self._kept[self._own][1]
+        spline = dispersion_table_reader(
+            projected.r_2d, np.asarray(projected.sigma_los[0]) ** 2
+        )._spline
+        return self._padded(spline) + (np.float64(0.0),)
+
+    def _padded(self, spline: Any) -> tuple[Array, Array]:
+        """Return the breaks and the coefficients of `spline` padded to
+        `bucket` intervals. The padding breaks start one unit of ln R past the
+        last break of `spline` and replace it, so `spline_value` takes the
+        cubic of the last interval at and just past the last break."""
+        n = spline.c.shape[1]
+        breaks = np.concatenate(
+            [spline.x[:-1], spline.x[-1] + np.arange(1.0, self.bucket - n + 2.0)]
+        )
+        coefficients = np.zeros((4, self.bucket))
+        coefficients[:, :n] = spline.c
+        return breaks, coefficients
+
+    def _reading(self, theta: np.ndarray, projected: Any) -> tuple[Array, Array, Array]:
+        """Return the padded spline of the projected table `projected` at
+        theta and its validity flag (`forward`)."""
+        for name, rows in projected.tangents.items():
+            if not np.all(np.isfinite(np.asarray(rows))):
+                log.info(
+                    "The anisotropy (beta_c, R_a) = (%r, %r) of %r gives an invalid "
+                    "model, because the tangent rows in %s of the projected table "
+                    "are not all finite.",
+                    float(theta[0]),
+                    float(theta[1]),
+                    self.member.components[0].name,
+                    name,
+                )
+                return self._own_reading()
         spline = dispersion_table_reader(
             projected.r_2d, np.asarray(projected.sigma_los[0]) ** 2
         )._spline
@@ -221,42 +290,58 @@ class _Free:
                 n + 1,
                 self.bucket,
             )
-            return self.forward(self.theta)[:2] + (np.float64(0.0),)
-        breaks = np.concatenate(
-            [spline.x, spline.x[-1] + np.arange(1.0, self.bucket - n + 1.0)]
-        )
-        coefficients = np.zeros((4, self.bucket))
-        coefficients[:, :n] = spline.c
-        return breaks, coefficients, np.float64(valid)
+            return self._own_reading()
+        return self._padded(spline) + (np.float64(1.0),)
 
     def tangents(self, theta: np.ndarray) -> Array:
         r"""Return the spline coefficients of the tangent rows of
         :math:`\sigma_{\rm los}^2` in :math:`\beta_{\rm c}` and
         :math:`R_{\rm a}`, shape (2, 4, `bucket`).
 
-        The coefficients are zero at a theta where the model does not exist
-        and in a held :math:`R_{\rm a}`. The coefficients are NaN in a
-        parameter that the projected table at theta has no tangent rows in.
-        The coefficients at a theta are dropped when the tables at the theta
-        are dropped."""
+        The coefficients are zero at a theta where `forward` gives the validity
+        flag 0.0 (an invalid model: the rebuild fails, a tangent row is not
+        finite, or a spline has more intervals than `bucket`), at a theta
+        where building the coefficients raises an exception other than the
+        errors of `PROPAGATED`, which propagate, and in a held
+        :math:`R_{\rm a}`. The coefficients are NaN in a parameter that the
+        projected table at theta has no tangent rows in. The coefficients at
+        a theta are dropped when the tables at the theta are dropped."""
         theta = self.placed(theta)
-        out = np.zeros((2, 4, self.bucket))
-        entry = self.tables(theta)
-        if entry is None:
-            return out
-        key = theta.tobytes()
-        if key in self._tangents:
-            return self._tangents[key]
-        projected = entry[1]
-        for i, name in enumerate(THETA_NAMES):
-            if name == "r_a" and self.held:
-                continue
-            if name not in projected.tangents:
-                out[i] = np.nan
-                continue
-            rows = np.asarray(projected.tangents[name])[0]
-            c = dispersion_table_reader(projected.r_2d, rows)._spline.c
-            out[i, :, : c.shape[1]] = c
+        zero = np.zeros((2, 4, self.bucket))
+        try:
+            entry = self.tables(theta)
+            if entry is None:
+                return zero
+            key = theta.tobytes()
+            if key in self._tangents:
+                return self._tangents[key]
+            projected = entry[1]
+            out = np.zeros((2, 4, self.bucket))
+            for i, name in enumerate(THETA_NAMES):
+                if name == "r_a" and self.held:
+                    continue
+                if name not in projected.tangents:
+                    out[i] = np.nan
+                    continue
+                rows = np.asarray(projected.tangents[name])
+                if not np.all(np.isfinite(rows)):
+                    # Return zero, as `forward` sets the validity flag to 0.0 here.
+                    return zero
+                c = dispersion_table_reader(projected.r_2d, rows[0])._spline.c
+                if c.shape[1] > self.bucket:
+                    # Return zero, as `forward` sets the validity flag to 0.0 here.
+                    return zero
+                out[i, :, : c.shape[1]] = c
+        except PROPAGATED:
+            raise
+        except Exception as error:
+            _log_invalid(
+                self.member.components[0].name,
+                theta,
+                "building the tangent coefficients at the anisotropy",
+                error,
+            )
+            return zero
         self._tangents[key] = out
         return out
 
@@ -313,7 +398,7 @@ def refuse_unless_free(model: Model, name: str) -> None:
 
     The anisotropy cannot be a free parameter in three cases: the model is not
     spatially finite; the component's profile is not a `TruncatedProfile`
-    that carries the DF of a parent model; or the component's anisotropy
+    that carries the DF of a Method I model; or the component's anisotropy
     family varies in neither :math:`\beta_{\rm c}` nor :math:`R_{\rm a}`
     (`TANGENT_PARAMETERS`)."""
     component = model.components[0]
@@ -327,8 +412,8 @@ def refuse_unless_free(model: Model, name: str) -> None:
         np.size(component.profile.df_k) == 0
     ):
         raise InputError(
-            f"{name} is not a DF on a truncated profile that carries the parent "
-            "model's DF (a model made by truncate on such a profile), so the "
+            f"{name} is not a DF on a truncated profile that carries the DF "
+            "of a Method I model, so the "
             f"anisotropy of {name} cannot be a free parameter. The profile of a "
             "Method I truncated model follows the model's own DF and moves with "
             "beta_c and R_a, so neither the Jeans path (a fixed profile) nor the DF "
@@ -363,10 +448,10 @@ class Differentiable:
     model : Model
         Model of one component. The model must meet three conditions: the
         model is spatially finite (``model.spatially_finite`` is True); the
-        component's profile is the truncated profile of a parent model and
-        carries the parent's distribution function (DF); and the component's
-        anisotropy family is isotropic, constant, Osipkov-Merritt (OM) Type
-        I, OM Type II or Cuddeford-Osipkov-Merritt (COM) Type I.
+        component's profile is the truncated profile of a Method I model and
+        carries the Method I model's distribution function (DF); and the
+        component's anisotropy family is isotropic, constant, Osipkov-Merritt
+        (OM) Type I, OM Type II or Cuddeford-Osipkov-Merritt (COM) Type I.
     settings : Settings, optional
         Numerical settings of the observables. Default: ``None``, which
         means the settings of `model`.
@@ -390,7 +475,7 @@ class Differentiable:
         differentiated through `likelihood`.
     InputError
         If the model is not spatially finite, or if the component's profile
-        is not a truncated profile that carries the DF of a parent model.
+        is not a truncated profile that carries the DF of a Method I model.
     InputError
         If the component's anisotropy family is COM Type II. The observables
         of a COM Type II component are not differentiable in the anisotropy.
@@ -432,12 +517,18 @@ class Differentiable:
     :math:`\theta`: the model's own :math:`\theta` and the seven other values
     of :math:`\theta` first met most recently.
 
-    At a :math:`\theta` where rebuilding the model raises `InputError`,
-    `UnphysicalModelError`, `AccuracyError` or `ResultError`, a method
-    returns NaN and a zero gradient. Any other package error raised during
-    the computation of a method reaches the caller as
-    ``jax.errors.JaxRuntimeError``. The message of the
-    ``jax.errors.JaxRuntimeError`` carries the message of the package error.
+    At a trial :math:`\theta`, a :math:`\theta` other than the component's own,
+    a method returns NaN and a zero gradient when rebuilding the model or
+    computing the method raises an exception other than
+    `pianistpy.exceptions.WorkerError` and ``MemoryError``, and one line of the
+    log gives the class and the message of the exception. The zero gradient is
+    a placeholder and not a derivative; a caller that differentiates guards on
+    the value, for example ``jnp.where(jnp.isnan(value), -jnp.inf, log_p)``. At
+    the component's own :math:`\theta` nothing is rebuilt, so an error there is
+    the caller's: it reaches the caller as ``jax.errors.JaxRuntimeError``, as
+    do `pianistpy.exceptions.WorkerError` and ``MemoryError`` at every
+    :math:`\theta`. The message of the ``jax.errors.JaxRuntimeError`` carries
+    the message of the error.
     Three checks run before the computation and raise the package error
     directly: the check of a concrete radius against the tabulated radii in
     `sigma_r`, `sigma_t` and `sigma_los`; the check that the component's DF
@@ -474,14 +565,14 @@ class Differentiable:
     --------
     >>> import jax
     >>> import pianistpy as pp
-    >>> parent = pp.truncate(
+    >>> method_1 = pp.truncate(
     ...     pp.compute_df(pp.Component(pp.DoublePowerLaw.hernquist(), pp.Anisotropy())),
     ...     pp.Truncation(k_t=0.05),
     ... )
     >>> member = pp.truncate(
     ...     pp.compute_df(
     ...         pp.Component(
-    ...             profile=parent.profile, anisotropy=pp.Anisotropy(beta_c=0.25)
+    ...             profile=method_1.profile, anisotropy=pp.Anisotropy(beta_c=0.25)
     ...         )
     ...     )
     ... )
@@ -539,9 +630,12 @@ class Differentiable:
         -------
         sigma_r : array
             Radial velocity dispersion :math:`\sigma_{\rm r}` in internal
-            units, with the shape of `r`. Every value is NaN when rebuilding
-            the model at `theta` raises InputError, UnphysicalModelError,
-            AccuracyError or ResultError.
+            units, with the shape of `r`. Every value is NaN at a `theta` other
+            than the component's own where the computation raises an exception
+            other than WorkerError and MemoryError. The gradient there is zero,
+            a placeholder and not a derivative; a caller that differentiates
+            guards on the value, for example ``jnp.where(jnp.isnan(value),
+            -jnp.inf, log_p)``.
 
         Raises
         ------
@@ -550,11 +644,11 @@ class Differentiable:
             radius that the model tabulates. A radius inside a function
             compiled by ``jax.jit`` is not checked before the computation.
         jax.errors.JaxRuntimeError
-            If the computation raises a package error other than the four
-            package errors that give NaN, for example
-            `pianistpy.exceptions.WorkerError` when a parallel process ends.
-            The message of the ``jax.errors.JaxRuntimeError`` carries the
-            message of the package error.
+            If the computation raises `pianistpy.exceptions.WorkerError`,
+            when a parallel process ends, or MemoryError, at any `theta`, or
+            raises any exception at the component's own `theta`. The message
+            of the ``jax.errors.JaxRuntimeError`` carries the message of the
+            error.
 
         See Also
         --------
@@ -587,9 +681,12 @@ class Differentiable:
         -------
         sigma_t : array
             Tangential velocity dispersion :math:`\sigma_{\rm t}` in internal
-            units, with the shape of `r`. Every value is NaN when rebuilding
-            the model at `theta` raises InputError, UnphysicalModelError,
-            AccuracyError or ResultError.
+            units, with the shape of `r`. Every value is NaN at a `theta` other
+            than the component's own where the computation raises an exception
+            other than WorkerError and MemoryError. The gradient there is zero,
+            a placeholder and not a derivative; a caller that differentiates
+            guards on the value, for example ``jnp.where(jnp.isnan(value),
+            -jnp.inf, log_p)``.
 
         Raises
         ------
@@ -598,11 +695,11 @@ class Differentiable:
             radius that the model tabulates. A radius inside a function
             compiled by ``jax.jit`` is not checked before the computation.
         jax.errors.JaxRuntimeError
-            If the computation raises a package error other than the four
-            package errors that give NaN, for example
-            `pianistpy.exceptions.WorkerError` when a parallel process ends.
-            The message of the ``jax.errors.JaxRuntimeError`` carries the
-            message of the package error.
+            If the computation raises `pianistpy.exceptions.WorkerError`,
+            when a parallel process ends, or MemoryError, at any `theta`, or
+            raises any exception at the component's own `theta`. The message
+            of the ``jax.errors.JaxRuntimeError`` carries the message of the
+            error.
 
         See Also
         --------
@@ -633,9 +730,12 @@ class Differentiable:
         -------
         sigma_los : array
             Line-of-sight velocity dispersion :math:`\sigma_{\rm los}` in
-            internal units, with the shape of `r_2d`. Every value is NaN when
-            rebuilding the model at `theta` raises InputError,
-            UnphysicalModelError, AccuracyError or ResultError.
+            internal units, with the shape of `r_2d`. Every value is NaN at a
+            `theta` other than the component's own where the computation raises
+            an exception other than WorkerError and MemoryError. The gradient
+            there is zero, a placeholder and not a derivative; a caller that
+            differentiates guards on the value, for example
+            ``jnp.where(jnp.isnan(value), -jnp.inf, log_p)``.
 
         Raises
         ------
@@ -645,11 +745,11 @@ class Differentiable:
             radius inside a function compiled by ``jax.jit`` is not checked
             before the computation.
         jax.errors.JaxRuntimeError
-            If the computation raises a package error other than the four
-            package errors that give NaN, for example
-            `pianistpy.exceptions.WorkerError` when a parallel process ends.
-            The message of the ``jax.errors.JaxRuntimeError`` carries the
-            message of the package error.
+            If the computation raises `pianistpy.exceptions.WorkerError`,
+            when a parallel process ends, or MemoryError, at any `theta`, or
+            raises any exception at the component's own `theta`. The message
+            of the ``jax.errors.JaxRuntimeError`` carries the message of the
+            error.
 
         See Also
         --------
@@ -684,7 +784,7 @@ class Differentiable:
         r"""Return the line-of-sight velocity dispersion over an aperture for
         the model at the anisotropy theta.
 
-        The aperture dispersion :math:`\sigma_{\rm ape}` is the root mean
+        The aperture dispersion :math:`\sigma_{\rm ap}` is the root mean
         square of :math:`\sigma_{\rm los}` over the aperture, weighted by the
         surface density. The value is `pianistpy.sigma_los_aperture` of the
         model rebuilt at `theta`.
@@ -702,18 +802,30 @@ class Differentiable:
         Returns
         -------
         sigma_los : scalar array
-            Aperture dispersion :math:`\sigma_{\rm ape}` in internal units.
-            The value is NaN when rebuilding the model at `theta` raises
-            InputError, UnphysicalModelError, AccuracyError or ResultError.
+            Aperture dispersion :math:`\sigma_{\rm ap}` in internal units. The
+            value is NaN at a `theta` other than the component's own where the
+            computation raises an exception other than WorkerError and
+            MemoryError. The gradient there is zero, a placeholder and not a
+            derivative; a caller that differentiates guards on the value, for
+            example ``jnp.where(jnp.isnan(value), -jnp.inf, log_p)``.
 
         Raises
         ------
         jax.errors.JaxRuntimeError
             If `pianistpy.sigma_los_aperture` raises `InputError` for the
-            aperture on the model at `theta`, because the tables of the model
-            do not cover the aperture. The message of the
-            ``jax.errors.JaxRuntimeError`` carries the message of the
-            `InputError`.
+            aperture on the model at the component's own `theta`, because the
+            tables of the model do not cover the aperture, or if the
+            computation raises `pianistpy.exceptions.WorkerError` or
+            MemoryError at any `theta`. At another `theta`, an aperture that
+            the tables do not cover gives NaN. The message of the
+            ``jax.errors.JaxRuntimeError`` carries the message of the error.
+        jax.errors.JaxRuntimeError
+            If the computation raises another package error at the component's
+            own `theta`, for example an `AccuracyError` of
+            `pianistpy.sigma_los_aperture` for the aperture (an inner
+            surface-density slope not below 2). At another `theta` such an
+            error gives NaN. The message of the ``jax.errors.JaxRuntimeError``
+            carries the message of the package error.
 
         See Also
         --------
@@ -725,13 +837,13 @@ class Differentiable:
 
         Notes
         -----
-        The derivative of :math:`\sigma_{\rm ape}` in a parameter
+        The derivative of :math:`\sigma_{\rm ap}` in a parameter
         :math:`\theta_i` (:math:`\beta_{\rm c}` or :math:`R_{\rm a}`) is
 
         .. math::
 
-            \frac{\partial \sigma_{\rm ape}}{\partial \theta_i}
-            = \frac{1}{2\sigma_{\rm ape}}
+            \frac{\partial \sigma_{\rm ap}}{\partial \theta_i}
+            = \frac{1}{2\sigma_{\rm ap}}
             \frac{\int_A \Sigma\, \partial \sigma_{\rm los}^2/\partial
             \theta_i \, {\rm d}A}{\int_A \Sigma \, {\rm d}A},
 
@@ -770,9 +882,12 @@ class Differentiable:
         -------
         losvd : array
             Line-of-sight velocity distribution per unit internal velocity,
-            with the broadcast shape of `r_2d` and `v`. Every value is NaN
-            when rebuilding the model at `theta` raises InputError,
-            UnphysicalModelError, AccuracyError or ResultError.
+            with the broadcast shape of `r_2d` and `v`. Every value is NaN at a
+            `theta` other than the component's own where the computation raises
+            an exception other than WorkerError and MemoryError. The gradient
+            there is zero, a placeholder and not a derivative; a caller that
+            differentiates guards on the value, for example
+            ``jnp.where(jnp.isnan(value), -jnp.inf, log_p)``.
 
         Raises
         ------
@@ -783,13 +898,13 @@ class Differentiable:
             critical branch is not differentiable in the anisotropy. The
             message states the reason.
         jax.errors.JaxRuntimeError
-            If the computation raises a package error other than the four
-            package errors that give NaN, for example
-            `pianistpy.exceptions.WorkerError` when a parallel process ends.
-            The message of the ``jax.errors.JaxRuntimeError`` carries the
-            message of the package error. A projected radius outside the
-            table, for which `pianistpy.losvd` raises a package error, gives
-            a ``jax.errors.JaxRuntimeError``.
+            If the computation raises `pianistpy.exceptions.WorkerError`, when
+            a parallel process ends, or MemoryError, at any `theta`, or raises
+            any exception at the component's own `theta`. The message of the
+            ``jax.errors.JaxRuntimeError`` carries the message of the error. A
+            projected radius outside the table, for which `pianistpy.losvd`
+            raises a package error, gives a ``jax.errors.JaxRuntimeError`` at
+            the component's own `theta` and NaN at another `theta`.
 
         See Also
         --------
@@ -804,7 +919,9 @@ class Differentiable:
         derivative in :math:`\theta_i` at a fixed DF table. The second part
         is the derivative through the values of the DF table, with the
         K values of the DF table held fixed. The method is not
-        differentiable in `r_2d` or `v`.
+        differentiable in `r_2d` or `v`. The gradient of an Osipkov-Merritt
+        component in :math:`\beta_{\rm c}` is NaN, because the DF path takes
+        only :math:`R_{\rm a}` for that family (:doc:`/guide/differentiable`).
 
         References
         ----------
@@ -839,9 +956,12 @@ class Differentiable:
         -------
         pdf_v : array
             Local velocity distribution per unit internal velocity, with the
-            broadcast shape of `r` and `v`. Every value is NaN when rebuilding
-            the model at `theta` raises InputError, UnphysicalModelError,
-            AccuracyError or ResultError.
+            broadcast shape of `r` and `v`. Every value is NaN at a `theta`
+            other than the component's own where the computation raises an
+            exception other than WorkerError and MemoryError. The gradient
+            there is zero, a placeholder and not a derivative; a caller that
+            differentiates guards on the value, for example
+            ``jnp.where(jnp.isnan(value), -jnp.inf, log_p)``.
 
         Raises
         ------
@@ -852,13 +972,13 @@ class Differentiable:
             critical branch is not differentiable in the anisotropy. The
             message states the reason.
         jax.errors.JaxRuntimeError
-            If the computation raises a package error other than the four
-            package errors that give NaN, for example
-            `pianistpy.exceptions.WorkerError` when a parallel process ends.
-            The message of the ``jax.errors.JaxRuntimeError`` carries the
-            message of the package error. A radius outside the radii of the
-            model, for which `pianistpy.pdf_v` raises a package error, gives a
-            ``jax.errors.JaxRuntimeError``.
+            If the computation raises `pianistpy.exceptions.WorkerError`, when
+            a parallel process ends, or MemoryError, at any `theta`, or raises
+            any exception at the component's own `theta`. The message of the
+            ``jax.errors.JaxRuntimeError`` carries the message of the error. A
+            radius outside the radii of the model, for which `pianistpy.pdf_v`
+            raises a package error, gives a ``jax.errors.JaxRuntimeError`` at
+            the component's own `theta` and NaN at another `theta`.
 
         See Also
         --------
@@ -873,7 +993,9 @@ class Differentiable:
         derivative in :math:`\theta_i` at a fixed DF table and at fixed
         velocities. The second part is the derivative through the values of the
         DF table, with the K values of the DF table held fixed. The method is
-        not differentiable in `r` or `v`.
+        not differentiable in `r` or `v`. The gradient of an Osipkov-Merritt
+        component in :math:`\beta_{\rm c}` is NaN, because the DF path takes
+        only :math:`R_{\rm a}` for that family (:doc:`/guide/differentiable`).
 
         References
         ----------
@@ -912,9 +1034,12 @@ class Differentiable:
         -------
         losvd : array
             Line-of-sight velocity distribution in the aperture per unit
-            internal velocity, with the shape of `v`. Every value is NaN when
-            rebuilding the model at `theta` raises InputError,
-            UnphysicalModelError, AccuracyError or ResultError.
+            internal velocity, with the shape of `v`. Every value is NaN at a
+            `theta` other than the component's own where the computation raises
+            an exception other than WorkerError and MemoryError. The gradient
+            there is zero, a placeholder and not a derivative; a caller that
+            differentiates guards on the value, for example
+            ``jnp.where(jnp.isnan(value), -jnp.inf, log_p)``.
 
         Raises
         ------
@@ -926,13 +1051,14 @@ class Differentiable:
         InputError
             If `aperture` is not an `Aperture`.
         jax.errors.JaxRuntimeError
-            If the computation raises a package error other than the four
-            package errors that give NaN, for example
-            `pianistpy.exceptions.WorkerError` when a parallel process ends.
-            The message of the ``jax.errors.JaxRuntimeError`` carries the
-            message of the package error. An aperture that the table does not
-            cover, for which `pianistpy.aperture_losvd` raises a package
-            error, gives a ``jax.errors.JaxRuntimeError``.
+            If the computation raises `pianistpy.exceptions.WorkerError`, when
+            a parallel process ends, or MemoryError, at any `theta`, or raises
+            any exception at the component's own `theta`. The message of the
+            ``jax.errors.JaxRuntimeError`` carries the message of the error. An
+            aperture that the table does not cover, for which
+            `pianistpy.aperture_losvd` raises a package error, gives a
+            ``jax.errors.JaxRuntimeError`` at the component's own `theta` and
+            NaN at another `theta`.
 
         See Also
         --------
@@ -949,7 +1075,9 @@ class Differentiable:
         derivative in :math:`\theta_i` at a fixed DF table. The second part
         is the derivative through the values of the DF table, with the
         K values of the DF table held fixed. The method is not
-        differentiable in `v`.
+        differentiable in `v`. The gradient of an Osipkov-Merritt component
+        in :math:`\beta_{\rm c}` is NaN, because the DF path takes only
+        :math:`R_{\rm a}` for that family (:doc:`/guide/differentiable`).
 
         References
         ----------
@@ -971,15 +1099,52 @@ def _theta(theta: ArrayLike) -> Array:
     return jnp.asarray(theta, dtype=jnp.float64)
 
 
+def _guarded(free: _Free, host: Any, stage: str, fallback: Any) -> Any:
+    """Return the host function `host` of ``(theta, *arrays)`` of a free
+    component, guarded at a trial theta.
+
+    At a theta other than the component's own, an exception other than the
+    errors of `PROPAGATED` gives one line of the log (`_log_invalid`, with
+    `stage`) and the return value of `fallback` for the same arguments. At
+    the component's own theta, every exception propagates: nothing is
+    rebuilt there, so the error comes from the caller's input."""
+
+    def call(theta: np.ndarray, *arrays: np.ndarray) -> np.ndarray:
+        try:
+            return host(theta, *arrays)
+        except PROPAGATED:
+            raise
+        except Exception as error:
+            placed = free.placed(np.asarray(theta))
+            if placed.tobytes() == free._own:
+                raise
+            _log_invalid(free.member.components[0].name, placed, stage, error)
+            return fallback(theta, *arrays)
+
+    return call
+
+
+def _nan_value(theta: np.ndarray, *arrays: np.ndarray) -> np.ndarray:
+    """Return NaN in the shape of the last array."""
+    return np.full(np.shape(arrays[-1]), np.nan)
+
+
 def _radial_function(free: _Free, host: tuple[Any, Any]) -> Any:
     """Return an observable of a free component as a JAX function of
     ``(theta, x)`` with a custom vector-Jacobian product.
 
     The pair `host` holds two host functions of ``(theta, x)``: the value of
     the observable, and the derivative of the observable in theta with shape
-    ``(2,) + x.shape``. The gradient in x is NaN. The argument `free` is not
-    read."""
-    value, slope = host
+    ``(2,) + x.shape``. The gradient in x is NaN. Both host functions are
+    guarded at a trial theta (`_guarded`): an exception there gives NaN for
+    the value and zero for the derivative."""
+    value = _guarded(free, host[0], "computing the value at the anisotropy", _nan_value)
+    slope = _guarded(
+        free,
+        host[1],
+        "computing the derivative at the anisotropy",
+        lambda theta, x: np.zeros((2,) + np.shape(x)),
+    )
 
     @jax.custom_vjp
     def function(theta: Array, x: Array) -> Array:
@@ -1110,17 +1275,18 @@ def _sigma_los_host(free: _Free) -> tuple[Any, Any]:
 
 def _aperture_host(free: _Free, aperture: Aperture) -> tuple[Any, Any]:
     r"""Return the host pair (value, derivative) of the aperture dispersion
-    :math:`\sigma_{\rm ape}` in `aperture`.
+    :math:`\sigma_{\rm ap}` in `aperture`.
 
-    The value function computes :math:`\sigma_{\rm ape}` as the plain call
-    computes :math:`\sigma_{\rm ape}` (`aperture_dispersion` on the projected
+    The value function computes :math:`\sigma_{\rm ap}` as the plain call
+    computes :math:`\sigma_{\rm ap}` (`aperture_dispersion` on the projected
     table at theta). The derivative function integrates the tangent rows of
     :math:`\sigma_{\rm los}^2` over the aperture with the quadrature nodes and
     weights of the plain call, and divides the integral by
-    :math:`2\sigma_{\rm ape}`. The quadrature of the aperture is linear in the
+    :math:`2\sigma_{\rm ap}`. The quadrature of the aperture is linear in the
     integrand, so the quadrature of the tangent rows is the derivative of the
     quadrature of :math:`\sigma_{\rm los}^2`. The derivative is zero where
-    :math:`\sigma_{\rm ape}` is not positive."""
+    :math:`\sigma_{\rm ap}` is not positive."""
+    plain_lengths(aperture, "internal", "A Differentiable")
     observables = free.settings.observables
 
     def mean_square(projected: Any, rows: Array) -> float:
@@ -1133,8 +1299,9 @@ def _aperture_host(free: _Free, aperture: Aperture) -> tuple[Any, Any]:
         )
         return aperture_mean_square(
             surface,
-            # A tangent row can be negative. The reader's raw method reads a
-            # negative row, and the reader's call raises AccuracyError on one.
+            # Interpolate with the method `raw`.
+            # --> A tangent row can be negative, and calling the object returned by
+            #     dispersion_table_reader raises AccuracyError on a negative value.
             dispersion_table_reader(projected.r_2d, np.asarray(rows)).raw,
             aperture,
             int(observables["n_aperture_nodes"]),
@@ -1163,8 +1330,8 @@ def _aperture_host(free: _Free, aperture: Aperture) -> tuple[Any, Any]:
     return value, slope
 
 
-# The numbers of the DF's central form that the derivative of the DF table
-# carries, in the order of the entry "center" of df.gradient.table_jacobian.
+# Name the numbers of the DF's central form whose derivatives in theta are the
+# entry "center" of df.gradient.table_jacobian, in order.
 _CENTER_LEAVES = (
     "central_exponent",
     "central_amplitude",
@@ -1172,13 +1339,12 @@ _CENTER_LEAVES = (
     "central_next_coefficient",
 )
 
-# The reason, carried by an InputError of `_DfPath.served`, why the DF path
-# takes no derivative of an isotropic component (DF_PARAMETERS gives the
-# isotropic family no parameter).
+# State why the DF path takes no derivative of an isotropic component.
+# --> `_DfPath.served` raises InputError with this text.
 ISOTROPIC_DF = (
     "The DF path takes no derivative in beta_c of an isotropic member. At "
     "beta_c = 0, the form of the inversion changes, and the derivatives of the "
-    "child model's DF table from the two sides of beta_c = 0 do not agree to "
+    "member's DF table from the two sides of beta_c = 0 do not agree to "
     "0.000001 (the line-of-sight velocity distributions of an isotropic member "
     "are computed from G alone, with no L factor). sigma_los and "
     "sigma_los_aperture take the derivative in beta_c of an isotropic member by "
@@ -1234,10 +1400,8 @@ class _DfPath:
             refusal = ISOTROPIC_DF
         self.refusal = refusal
         self._kept: dict[bytes, dict[str, Any] | None] = {}
-        # The exponent steps of the DF table's derivative
-        # (df.gradient.table_jacobian). `gradient` measures the steps at the
-        # component's own theta before the first derivative at another theta,
-        # and the derivative at every theta reuses the steps.
+        # Keep the exponent steps of df.gradient.table_jacobian, measured at the
+        # component's own theta, for the derivative at every theta.
         self._steps: dict[tuple, dict[str, Any]] = {}
 
     def served(self) -> None:
@@ -1253,8 +1417,9 @@ class _DfPath:
         """Return the entry at theta: a dict that holds the model at theta,
         in internal units, and the objects built from the model at theta.
 
-        The return value is None when rebuilding the model at theta raises
-        InputError, UnphysicalModelError, AccuracyError or ResultError."""
+        The return value is None when rebuilding the model at theta raises an
+        exception other than the errors of `PROPAGATED`, which propagate. A
+        line of the log gives the class and the message of the exception."""
         free = self.free
         theta = free.placed(np.asarray(theta))
         key = theta.tobytes()
@@ -1275,19 +1440,13 @@ class _DfPath:
                             free.member.settings,
                         )
                     )
-                except (
-                    InputError,
-                    UnphysicalModelError,
-                    AccuracyError,
-                    ResultError,
-                ) as error:
-                    log.info(
-                        "The anisotropy (beta_c, R_a) = (%r, %r) of %r gives an "
-                        "invalid model, because rebuilding the model with the "
-                        "anisotropy raised the error %s",
-                        float(theta[0]),
-                        float(theta[1]),
+                except PROPAGATED:
+                    raise
+                except Exception as error:
+                    _log_invalid(
                         component.name,
+                        theta,
+                        "rebuilding the model with the anisotropy",
                         error,
                     )
                     model = None
@@ -1353,18 +1512,14 @@ class _DfPath:
         NaN in a parameter that the DF path does not take. The gradient is
         zero in a held anisotropy radius."""
         if cotangent is None or _is_zero(cotangent):
-            # A zero cotangent adds nothing through the DF table, so the DF
-            # table's derivative is not built. Each parameter takes 0.0 plus
-            # the explicit part. The general branch below also gives +0.0 for
-            # the DF table's part of a zero cotangent, because the mask on
-            # log_df drops every zero entry of the cotangent.
+            # Return the explicit part only, without building the DF table's derivative.
+            # --> A zero cotangent adds nothing through the DF table.
             out = np.zeros(2)
             for i, name in _each_parameter(self.free, entry, self.names, out):
                 out[i] = 0.0 + float(explicit.get(name, 0.0))
             return out
         if "jac" not in entry and not self._steps:
-            # The exponent steps are measured at the component's own theta
-            # before the derivative at any other theta.
+            # Measure the exponent steps at the component's own theta first.
             own = self.entry(self.free.theta)
             if own is not None and own is not entry:
                 self._jacobian(own)
@@ -1441,14 +1596,24 @@ def _carried(cotangent: Any, values: dict[str, np.ndarray]) -> dict[str, np.ndar
     }
 
 
-def _df_function(value: Any, backward: Any) -> Any:
-    """Return a JAX function of ``(theta, *arrays)`` evaluated on the host by
-    `value`, with a custom vector-Jacobian product.
+def _df_function(free: _Free, value: Any, backward: Any) -> Any:
+    """Return a JAX function of ``(theta, *arrays)`` of the free component
+    `free`, evaluated on the host by `value`, with a custom vector-Jacobian
+    product.
 
     The output has the shape of the last array. The backward pass calls the
     host function `backward` with theta, the arrays and the cotangent on the
     output, and `backward` returns the gradient in theta, shape (2,). The
-    gradient in each array is NaN."""
+    gradient in each array is NaN. Both host functions are guarded at a
+    trial theta (`_guarded`): an exception there gives NaN for the value and
+    a zero gradient."""
+    value = _guarded(free, value, "computing the value at the anisotropy", _nan_value)
+    backward = _guarded(
+        free,
+        backward,
+        "computing the gradient at the anisotropy",
+        lambda theta, *arrays: np.zeros(2),
+    )
 
     @jax.custom_vjp
     def function(theta: Array, *arrays: Array) -> Array:
@@ -1509,8 +1674,7 @@ def _losvd_function(path: _DfPath) -> Any:
             return np.zeros(2)
         c = np.asarray(cotangent, dtype=np.float64).ravel()
         if not np.any(c):
-            # A zero cotangent adds nothing to the gradient, so no reading
-            # and no row is transposed.
+            # Return the gradient of a zero cotangent without transposing a row.
             return path.gradient(entry, None, {})
         part = path.los_table(entry).parts[0]
         rows = losvd_read_vjp(
@@ -1521,7 +1685,7 @@ def _losvd_function(path: _DfPath) -> Any:
         )
         return _rows_gradient(path, entry, part, rows)
 
-    return _df_function(value, backward)
+    return _df_function(path.free, value, backward)
 
 
 def _aperture_function(path: _DfPath, aperture: Aperture) -> Any:
@@ -1543,16 +1707,15 @@ def _aperture_function(path: _DfPath, aperture: Aperture) -> Any:
             return np.zeros(2)
         c = np.asarray(cotangent, dtype=np.float64).ravel()
         if not np.any(c):
-            # A zero cotangent adds nothing to the gradient, so the aperture's
-            # distribution is not computed again, and no reading and no row
-            # is transposed.
+            # Return the gradient of a zero cotangent without computing the aperture's
+            # distribution.
             return path.gradient(entry, None, {})
         table = path.los_table(entry)
         part = table.parts[0]
         settings = part.model.settings
         inside = _internal_aperture(table.model, aperture)
-        # The aperture's distribution is computed once, and `record` collects
-        # the table readings behind each value for the transpose.
+        # Compute the aperture's distribution, and collect in `record` the rows and
+        # weights behind each value for the transpose.
         record: list[Any] = []
         result = stage_aperture_losvd(
             part.model, part.table, part.projected, inside, settings, record=record
@@ -1575,7 +1738,7 @@ def _aperture_function(path: _DfPath, aperture: Aperture) -> Any:
         )
         return _rows_gradient(path, entry, part, rows)
 
-    return _df_function(value, backward)
+    return _df_function(path.free, value, backward)
 
 
 def _pdf_v_function(path: _DfPath) -> Any:
@@ -1605,17 +1768,15 @@ def _pdf_v_function(path: _DfPath) -> Any:
         for radius in np.unique(xs):
             at = xs == radius
             velocities, c = us[at], cs[at]
-            # A radius whose cotangents are all zero adds nothing to the
-            # gradient, so the velocity distribution at the radius is skipped.
+            # Skip a radius whose cotangents are all zero.
             if not np.any(c):
                 continue
             result = velocity_distribution(view, float(radius), view.settings, profile)
             inside = (velocities >= 0.0) & (velocities <= result.v_max) & (c != 0.0)
             if not np.any(inside):
                 continue
-            # The distribution is read at the requested velocities by the rule
-            # that the distribution's record holds (`VelocityDistribution.read`),
-            # and the transpose is taken at the requested velocities.
+            # Evaluate the velocity distribution of `result` at the velocities selected
+            # by `inside`, and transpose the velocity distribution at these velocities.
             asked = replace(
                 result, v_nodes=velocities[inside], pdf=result.read(velocities[inside])
             )
@@ -1626,13 +1787,14 @@ def _pdf_v_function(path: _DfPath) -> Any:
             for name in path.names:
                 explicit[name] += float(part[name])
         if total is None:
-            # No velocity carries a nonzero cotangent. The gradient is zero in
-            # each parameter that the DF path takes and NaN in each other
-            # parameter, as in `_DfPath.gradient`.
+            # Return zero in a held R_a and in each parameter that the DF path takes,
+            # and NaN in each other parameter.
+            # --> No velocity with a nonzero cotangent lies in the range of a velocity
+            #     distribution.
             out = np.zeros(2)
             for i, _ in _each_parameter(path.free, entry, path.names, out):
                 out[i] = 0.0
             return out
         return path.gradient(entry, total, explicit)
 
-    return _df_function(value, backward)
+    return _df_function(path.free, value, backward)

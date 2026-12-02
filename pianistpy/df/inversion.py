@@ -29,12 +29,11 @@ from ..anisotropy import Anisotropy
 from ..exceptions import InputError, UnphysicalModelError
 from ..profiles import DoublePowerLaw
 
-# The 3/2 of the order 3/2 - beta_c of the inversion: an exact constant of
-# the inversion formula.
+# Set the 3/2 of the order 3/2 - beta_c of the inversion formula.
 ORDER_OFFSET = 1.5
-# The largest kernel exponent the inversion uses: a remainder n above 1/2 is
-# replaced by n - 1 with one more derivative, so that every kernel exponent
-# lies in (-1/2, 1/2].
+# Replace a remainder n of the order above this value by n - 1, with one more
+# derivative.
+# --> Every kernel exponent then lies in (-1/2, 1/2].
 KERNEL_EXPONENT_MAX = 0.5
 
 

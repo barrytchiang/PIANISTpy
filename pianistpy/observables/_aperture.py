@@ -37,8 +37,8 @@ from ..exceptions import InputError
 from ..typing import Array
 from .aperture import Aperture
 
-# Cache of the Gauss-Legendre rules on [0, 1] that _core_rule builds when a
-# panel needs more nodes than the passed rule has, keyed by node count.
+# Keep the Gauss-Legendre rules on [0, 1] that _core_rule builds, by number of
+# nodes.
 _CORE_RULES: dict[int, tuple[Array, Array]] = {}
 
 
@@ -52,7 +52,7 @@ def unit_rule(n_nodes: int) -> tuple[Array, Array]:
 def _core_rule(
     span: float, t: Array, w: Array, nodes_per_decade: int
 ) -> tuple[Array, Array]:
-    """Return the Gauss-Legendre rule on [0, 1] of a panel whose span in
+    """Return the Gauss-Legendre rule on [0, 1] of a subinterval whose span in
     ln R is `span`.
 
     The node count n is `nodes_per_decade` per decade of `span`, rounded up
@@ -69,8 +69,8 @@ def _core_rule(
 
 
 def _edge_split(surface: Any) -> float | None:
-    """Return the projected radius above which a panel is integrated in the
-    variable ``v = (R_t^2 - R^2)^(1/2)``.
+    """Return the projected radius above which a subinterval is integrated in
+    the variable ``v = (R_t^2 - R^2)^(1/2)``.
 
     The returned radius is ``R_t / 2^(1/2)``, where the factors R and v of
     the measure ``R dR = -v dv`` are equal. ``R_t`` is ``surface.r_t``, the
@@ -86,11 +86,11 @@ def _v_panel(
     r"""Return the nodes in R and the weights of the integral of
     ``f(R) R dR`` over [`lo`, `hi`], taken in ``v = (R_t^2 - R^2)^(1/2)``.
 
-    The nodes in v follow the same endpoint map as the panels in R,
-    ``v = v_hi + (v_lo - v_hi)(1 - cos(pi t))/2``. For ``f = Sigma g``, the
-    surface density Sigma carries the factor v, so the integrand in v is
-    smooth up to :math:`R_{\rm t}`. The returned weights include the factor
-    v of the measure ``R dR = -v dv``."""
+    The nodes in v follow the endpoint map that `general_aperture_nodes` uses
+    in R, ``v = v_hi + (v_lo - v_hi)(1 - cos(pi t))/2``. For ``f = Sigma g``,
+    the surface density Sigma carries the factor v, so the integrand in v is
+    smooth up to :math:`R_{\rm t}`. The returned weights include the factor v
+    of the measure ``R dR = -v dv``."""
     v_lo = float(np.sqrt(max(r_t * r_t - lo * lo, 0.0)))
     v_hi = float(np.sqrt(max(r_t * r_t - hi * hi, 0.0)))
     th = np.pi * t
@@ -101,15 +101,15 @@ def _v_panel(
     return r, v * dv
 
 
-def _band_arc(r: Array, r_ape: float, r_off: float, x: Array) -> Array:
+def _band_arc(r: Array, r_ap: float, r_off: float, x: Array) -> Array:
     """Return the angle, in radians, of the circle of radius `r` inside an
     offset circular aperture, from the band variable `x`.
 
-    The angle is 2 pi where `r` does not exceed ``r_ape - r_off``.
+    The angle is 2 pi where `r` does not exceed ``r_ap - r_off``.
     Otherwise the angle is ``4 arcsin((x/2)^(1/2))``, with `x` clipped so
     that ``x/2`` lies in [0, 1]."""
     return np.where(
-        r <= r_ape - r_off,
+        r <= r_ap - r_off,
         2.0 * np.pi,
         4.0 * np.arcsin(np.sqrt(np.clip(0.5 * x, 0.0, 1.0))),
     )
@@ -143,8 +143,8 @@ def general_aperture_nodes(
     r"""Return the nodes and weights of :math:`\int f(R)\,{\rm arc}(R)\,R\,{\rm d}R`
     over the tabulated projected radii, and the surface density at the nodes.
 
-    The integral has one panel between each pair of consecutive radii among
-    ``surface.r_min``, the radii of `breaks` inside the table, and the
+    The integral has one subinterval between each pair of consecutive radii
+    among ``surface.r_min``, the radii of `breaks` inside the table, and the
     integral's end radius.
 
     Parameters
@@ -158,14 +158,14 @@ def general_aperture_nodes(
     breaks : sequence of float
         The projected radii at which `arc` is not smooth.
     t : array
-        The nodes of the Gauss-Legendre rule on [0, 1] that each panel uses
-        at least.
+        The nodes of the Gauss-Legendre rule on [0, 1] that a subinterval uses,
+        unless `_core_rule` gives the subinterval more nodes.
     w : array
-        The weights of the Gauss-Legendre rule on [0, 1] that each panel
-        uses at least.
+        The weights of the Gauss-Legendre rule on [0, 1] that a subinterval
+        uses, unless `_core_rule` gives the subinterval more nodes.
     nodes_per_decade : int
-        Nodes per decade of a panel's span in ln R, where this count gives
-        a panel more nodes than `t` has.
+        Nodes per decade of a subinterval's span in ln R, where this count
+        gives a subinterval more nodes than `t` has.
     inner_tolerance : float
         The largest accepted estimated share of the aperture's weight inside
         ``surface.r_min``, the projected radius of the table's first row.
@@ -180,7 +180,7 @@ def general_aperture_nodes(
         The projected radii of the nodes.
     weights : array
         The weights of the nodes, including ``arc(R) R`` and the Jacobian of
-        each panel's map.
+        each subinterval's map.
     surface_density : array
         The surface density at the nodes.
 
@@ -195,13 +195,13 @@ def general_aperture_nodes(
 
     Notes
     -----
-    Each panel's node count follows the panel's own span in ln R
-    (`_core_rule`), so that the panels near the projected cusp at the first
-    row get enough nodes. Each panel maps the rule on [0, 1] to
+    The node count of each subinterval in R follows the subinterval's own span
+    in ln R (`_core_rule`), so that the subintervals near the projected cusp at
+    the first row get enough nodes. Each subinterval maps the rule on [0, 1] to
     ``R = lo + (hi - lo)(1 - cos(pi t))/2``. The map clusters nodes at both
-    ends of the panel and removes the square-root endpoint behavior of
+    ends of the subinterval and removes the square-root endpoint behavior of
     `arc` where a circle becomes tangent to the aperture's edge. Above
-    ``R_t / 2^(1/2)``, a panel is taken in ``v = (R_t^2 - R^2)^(1/2)``
+    ``R_t / 2^(1/2)``, a subinterval is taken in ``v = (R_t^2 - R^2)^(1/2)``
     (`_v_panel`).
     """
     r_min = surface.r_min
@@ -232,8 +232,12 @@ def general_aperture_nodes(
         raise outside_table(r_min, r_edge)
     r_nodes, w_nodes = np.concatenate(r_list), np.concatenate(w_list)
     sigma_nodes = surface(r_nodes)
-    # An aperture whose arc is zero at the first row holds none of the disk
-    # inside the first row, so the disk's estimate is not read there.
+    # Compute the weight of the disk inside the first row: the arc of the aperture
+    # at the first row times the integral surface.inner_disk.
+    # --> The condition on arc_min keeps surface.inner_disk from being evaluated for
+    #     an aperture that does not reach the first row, since surface.inner_disk
+    #     (_projection.py) raises AccuracyError at an inner slope of
+    #     INNER_SLOPE_MAX or more.
     arc_min = float(arc(np.array([r_min]))[0])
     disk = arc_min * surface.inner_disk if arc_min > 0.0 else 0.0
     total = float(np.dot(w_nodes, sigma_nodes))
@@ -250,8 +254,8 @@ def _refuse_inner_disk(
 ) -> None:
     if share > inner_tolerance:
         raise InputError(
-            f"The disk inside the innermost tabulated projected radius "
-            f"{r_min:.4e} carries an estimated fraction {share:.2e} of the "
+            f"The part of the aperture inside the innermost tabulated projected "
+            f"radius {r_min:.4e} carries an estimated fraction {share:.2e} of the "
             f"aperture's weight, more than the tolerance {inner_tolerance:g}; the "
             f"table is not extrapolated inward." + (f" {note}" if note else "")
         )
@@ -259,29 +263,29 @@ def _refuse_inner_disk(
 
 def _centered_nodes(
     surface: Any,
-    r_ape: float,
+    r_ap: float,
     t: Array,
     w: Array,
     nodes_per_decade: int,
     inner_tolerance: float,
 ) -> tuple[Array, Array, Array]:
     """Return the nodes, weights and surface densities of a centered circle
-    of radius `r_ape`.
+    of radius `r_ap`.
 
     The nodes are uniform in ln R from ``surface.r_min`` up to the smaller
-    of `r_ape` and the edge split (`_edge_split`). Between the edge split
-    and `r_ape`, the nodes are taken in ``v = (R_t^2 - R^2)^(1/2)``. The
+    of `r_ap` and the edge split (`_edge_split`). Between the edge split
+    and `r_ap`, the nodes are taken in ``v = (R_t^2 - R^2)^(1/2)``. The
     weights leave out the factor 2 pi that every node of a centered circle
     shares. A centered circle whose radius does not exceed ``surface.r_min``
     raises InputError."""
     r_min = surface.r_min
-    if not (r_ape > r_min):
+    if not (r_ap > r_min):
         raise InputError(
-            f"The aperture's radius {r_ape:.4e} does not exceed the innermost "
+            f"The aperture's radius {r_ap:.4e} does not exceed the innermost "
             f"tabulated projected radius {r_min:.4e}."
         )
     r_s = _edge_split(surface)
-    r_hi = r_ape if (r_s is None or r_ape <= r_s) else max(r_min, r_s)
+    r_hi = r_ap if (r_s is None or r_ap <= r_s) else max(r_min, r_s)
     span = np.log(r_hi / r_min) if r_hi > r_min else 0.0
     t_c, w_c = (
         _core_rule(span, t, w, nodes_per_decade)
@@ -290,8 +294,8 @@ def _centered_nodes(
     )
     r_nodes = r_min * np.exp(span * t_c)
     w_nodes = span * w_c * r_nodes**2
-    if r_ape > r_hi:
-        r_v, w_v = _v_panel(r_hi, r_ape, surface.r_t, t, w)
+    if r_ap > r_hi:
+        r_v, w_v = _v_panel(r_hi, r_ap, surface.r_t, t, w)
         r_nodes, w_nodes = (
             np.concatenate([r_nodes, r_v]),
             np.concatenate([w_nodes, w_v]),
@@ -306,7 +310,7 @@ def _centered_nodes(
 
 def _offset_nodes(
     surface: Any,
-    r_ape: float,
+    r_ap: float,
     r_off: float,
     r_edge: float,
     t: Array,
@@ -317,18 +321,18 @@ def _offset_nodes(
     """Return the nodes, weights and surface densities of an offset circle.
 
     The offset circle has two parts. The core is the range of R up to
-    ``r_ape - r_off``, where the whole circle of radius R lies inside the
+    ``r_ap - r_off``, where the whole circle of radius R lies inside the
     aperture. The core's nodes are uniform in ln R. The band is the range
-    of R from ``|r_off - r_ape|`` to ``r_off + r_ape``, where the circle of
+    of R from ``|r_off - r_ap|`` to ``r_off + r_ap``, where the circle of
     radius R crosses the aperture's edge. The band's nodes follow the
-    endpoint map in ``R - r_off`` where the band is narrow (`r_ape` at most
+    endpoint map in ``R - r_off`` where the band is narrow (`r_ap` at most
     half of `r_off`, and the band inside `r_edge`), and in ln R otherwise.
     Above the edge split (`_edge_split`), the nodes of the core and of a
     wide band are taken in ``v = (R_t^2 - R^2)^(1/2)``."""
     r_min = surface.r_min
     r_list, w_list = [], []
     r_s = _edge_split(surface)
-    r_core = min(r_ape - r_off, r_edge)
+    r_core = min(r_ap - r_off, r_edge)
     if r_core > r_min:
         r_c_hi = r_core if (r_s is None or r_core <= r_s) else max(r_min, r_s)
         if r_c_hi > r_min:
@@ -341,36 +345,37 @@ def _offset_nodes(
             r_v, w_v = _v_panel(r_c_hi, r_core, surface.r_t, t, w)
             r_list.append(r_v)
             w_list.append(2.0 * np.pi * w_v)
-    lo, hi = max(abs(r_off - r_ape), r_min), min(r_off + r_ape, r_edge)
-    narrow = r_ape <= 0.5 * r_off and r_off + r_ape <= r_edge
+    lo, hi = max(abs(r_off - r_ap), r_min), min(r_off + r_ap, r_edge)
+    narrow = r_ap <= 0.5 * r_off and r_off + r_ap <= r_edge
     hi_r = hi if (narrow or r_s is None or hi <= r_s) else max(lo, r_s)
-    # The narrow band's map does not use hi - lo. An r_ape below 1e-16 r_off
-    # rounds hi to lo, and the narrow band still gets its nodes.
+    # Build the nodes of the band where hi_r is above lo, and of every narrow band.
+    # --> The map of the narrow band does not use hi_r - lo, which a rounding
+    #     error can make zero.
     if hi_r > lo or narrow:
         th = np.pi * t
         if narrow:
-            r_b = r_off - r_ape * np.cos(th)
-            dr = r_ape * np.pi * np.sin(th) * w
-            x = (r_ape * np.sin(th)) ** 2 / (2.0 * r_b * r_off)
+            r_b = r_off - r_ap * np.cos(th)
+            dr = r_ap * np.pi * np.sin(th) * w
+            x = (r_ap * np.sin(th)) ** 2 / (2.0 * r_b * r_off)
         else:
             s_lo, s_hi = np.log(lo), np.log(hi_r)
             r_b = np.exp(s_lo + (s_hi - s_lo) * 0.5 * (1.0 - np.cos(th)))
             dr = (s_hi - s_lo) * 0.5 * np.pi * np.sin(th) * w * r_b
             t_b = r_b - r_off
-            x = (r_ape - t_b) * (r_ape + t_b) / (2.0 * r_b * r_off)
+            x = (r_ap - t_b) * (r_ap + t_b) / (2.0 * r_b * r_off)
         r_list.append(r_b)
-        w_list.append(_band_arc(r_b, r_ape, r_off, x) * r_b * dr)
+        w_list.append(_band_arc(r_b, r_ap, r_off, x) * r_b * dr)
     if not narrow and hi > hi_r:
         r_v, w_v = _v_panel(hi_r, hi, surface.r_t, t, w)
         t_v = r_v - r_off
-        x_v = (r_ape - t_v) * (r_ape + t_v) / (2.0 * r_v * r_off)
+        x_v = (r_ap - t_v) * (r_ap + t_v) / (2.0 * r_v * r_off)
         r_list.append(r_v)
-        w_list.append(_band_arc(r_v, r_ape, r_off, x_v) * w_v)
+        w_list.append(_band_arc(r_v, r_ap, r_off, x_v) * w_v)
     if not r_list:
         raise outside_table(r_min, r_edge)
     r_nodes, w_nodes = np.concatenate(r_list), np.concatenate(w_list)
     sigma_nodes = surface(r_nodes)
-    if r_off - r_ape < r_min:
+    if r_off - r_ap < r_min:
         disk = 2.0 * np.pi * surface.inner_disk
         share = disk / (disk + float(np.dot(w_nodes, sigma_nodes)))
         _refuse_inner_disk(share, r_min, inner_tolerance, surface.inner_note)
@@ -392,7 +397,7 @@ def aperture_nodes(
     The nodes depend on the aperture's shape. A centered circle has nodes
     uniform in ln R from the table's first row (`_centered_nodes`). An
     offset circle has a core and a band (`_offset_nodes`). A rectangle has
-    one panel between each pair of consecutive break radii
+    one subinterval between each pair of consecutive break radii
     (`general_aperture_nodes`). The weights of a centered circle leave out
     the factor :math:`2\pi` that all nodes of a centered circle share, so
     the weights of a centered circle integrate :math:`f R\,{\rm d}R`. A
@@ -407,10 +412,10 @@ def aperture_nodes(
     aperture : Aperture
         The aperture, with lengths in internal units.
     n_nodes : int
-        The least number of Gauss-Legendre nodes of each panel.
+        The least number of Gauss-Legendre nodes of each subinterval.
     nodes_per_decade : int
-        Nodes per decade of a panel's span in ln R, where this count gives
-        a panel more nodes than `n_nodes`.
+        Nodes per decade of a subinterval's span in ln R, where this count
+        gives a subinterval more nodes than `n_nodes`.
     inner_tolerance : float
         The largest accepted estimated share of the aperture's weight inside
         ``surface.r_min``, the projected radius of the table's first row. A
@@ -433,7 +438,7 @@ def aperture_nodes(
     if aperture.shape == "circle" and aperture.r_off == 0.0:
         return _centered_nodes(
             surface,
-            float(cast(float, aperture.r_ape)),
+            float(cast(float, aperture.r_ap)),
             t,
             w,
             nodes_per_decade,
@@ -442,7 +447,7 @@ def aperture_nodes(
     if aperture.shape == "circle":
         return _offset_nodes(
             surface,
-            float(cast(float, aperture.r_ape)),
+            float(cast(float, aperture.r_ap)),
             float(aperture.r_off),
             surface.r_max if r_edge is None else r_edge,
             t,

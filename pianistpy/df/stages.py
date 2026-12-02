@@ -29,7 +29,7 @@ The truncation of a model runs the following stages in order:
   report.
 
 A Method II model runs the inversion a second time, on the tabulated
-potential–density pair of a truncated parent model.
+potential–density pair of a truncated Method I model.
 """
 
 __all__ = [
@@ -63,7 +63,7 @@ class PotentialDensityPair:
     A potential–density pair is either analytic or tabulated. An analytic
     pair is given by the components' closed forms, which have exact
     derivatives. A tabulated pair is given by the truncated profile of a
-    parent model, for a Method II model.
+    Method I model, for a Method II model.
 
     Parameters
     ----------
@@ -290,8 +290,8 @@ class DfTable:
         nodes `k_below`. Default: an empty array.
     sign : array of int8, shape (n_components, n)
         Sign of each DF at the nodes `k`, held only where some DF of the
-        table is negative. A DF with negative values is not a valid
-        equilibrium. Where `sign` is not empty, `log_df` holds the logarithm
+        table is negative. A DF with negative values gives no model as it
+        stands. Where `sign` is not empty, `log_df` holds the logarithm
         of the absolute value of the DF. Default: an empty array, which
         means that every DF of the table is non-negative.
     n_below : tuple of int
@@ -497,10 +497,10 @@ class AsymptoticForm:
         exponent :math:`p`. A DF that goes as :math:`\mathcal{K}^p` with
         :math:`-1 < p < 0` as :math:`\mathcal{K} \to 0` is integrable and
         gives a finite density, but such a DF is not monotonic in
-        :math:`\mathcal{K}`. Two examples of such a DF are an untruncated
-        Osipkov-Merritt model with a shallow outer density slope, and a
-        Method II model whose central anisotropy is lower than the central
-        anisotropy of its parent model by more than 1.
+        :math:`\mathcal{K}`. Two examples are the DF of an untruncated
+        Osipkov-Merritt model with a shallow outer density slope, and the DF
+        of a Method II model whose central anisotropy is lower than the
+        central anisotropy of its Method I model by more than 1.
         """
         exponents = (self.exponent_at_zero(i) for i in range(len(self.below_floor)))
         return tuple(p is not None and p < 0.0 for p in exponents)
@@ -562,13 +562,16 @@ class InversionRecord:
         Outer radius of the model, in internal units: the truncation radius
         of a truncated model, and infinity for an untruncated model.
     method2_bands : tuple of dict
-        Band record of a Method II child model: the anchor of the top band,
-        the width of the floor band, whether the floor term is exact, and
-        the number of negative values in each band. Default: ``()``, which
-        is the value for every result other than a Method II child model.
+        Record of the rows of a component on a tabulated pair (Method II):
+        the anchor of the rows at the top, the K at which the rows at the
+        floor end, whether the boundary term at the floor node is exact, and
+        the numbers of negative rows at the top, at the floor and between.
+        Default: ``()``, which is the value for every other component.
     critical_band : tuple of dict
-        Closed-form band of a Method II child model on the critical branch,
-        or the reason the closed-form band was rejected. Default: ``()``,
+        Closed form of the top rows of a Method II model with
+        :math:`\beta_{\rm c} = 1/2` on a Method I model with
+        :math:`\gamma = 1` and :math:`\alpha = 1`, or the reason the closed
+        form was rejected. Default: ``()``,
         which means that the result has no closed-form band.
     continuation : tuple of str
         Auxiliary density that the inversion integrated beyond the edge of
@@ -627,8 +630,9 @@ class InversionRows:
         Total relative potential at the innermost radius of the inversion's
         data, in internal units: at the radius
         :math:`10^{x}`, with :math:`x` the setting
-        ``truncation["log10_r_min"]``, for an analytic pair, and the first
-        potential of the parent model's rows for a Method II child model.
+        ``truncation["log10_r_min"]``, for an analytic pair, and at the first
+        radius of the Method I model's truncated profile for a Method II
+        model.
         The truncation takes the inversion's rows to reach the ceiling of
         the K grid where `data_top` is at or above ``1 - K_FLOOR``,
         with ``K_FLOOR`` the potential floor of `truncation.K_FLOOR`.
@@ -640,12 +644,9 @@ class InversionRows:
     data_top: tuple[float, ...]
 
 
-# The stage results are registered as pytrees so that JAX transforms can pass
-# the stage results through. The fields listed in each register_result call are
-# the pytree's data, and every other field (labels, index bounds, tuples of
-# flags) is static. Every
-# field of an InversionRecord is static, since an InversionRecord only records
-# how a table was made.
+# Declare these five result classes as JAX pytrees, with the listed fields as
+# the data and every other field as static data.
+# --> JAX transforms can then take the results as arguments.
 register_result(
     DfTable,
     (
@@ -681,15 +682,15 @@ register_result(InversionRows, ("k", "f", "ddf"))
 def __getattr__(name: str) -> Any:
     """Return the deprecated alias ``EnergyGrid`` of `KGrid`, with a warning.
 
-    Ver. 1.0.0 named the class `EnergyGrid`. The alias is removed in
-    ver. 1.1.0.
+    Ver. 1.0.0 named the class `EnergyGrid`. The alias is planned to be
+    removed in ver. 1.1.0.
     """
     if name == "EnergyGrid":
         import warnings
 
         warnings.warn(
             "pianistpy.df.stages.EnergyGrid is KGrid since ver. 1.0.1; the alias "
-            "EnergyGrid is removed in ver. 1.1.0.",
+            "EnergyGrid is planned to be removed in ver. 1.1.0.",
             DeprecationWarning,
             stacklevel=2,
         )

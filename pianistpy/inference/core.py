@@ -58,7 +58,7 @@ from ..observables._differentiable import (
     refuse_unless_free,
 )
 from ..observables._projection import dispersion_table_reader
-from ..observables.aperture import Aperture
+from ..observables.aperture import Aperture, plain_lengths
 from ..observables.stages import (
     END_TOLERANCE,
     INNER_DISK_TOLERANCE,
@@ -86,8 +86,8 @@ from . import _binned
 from ._binned import BINNED
 
 RESULT_KIND = "data"
-# The observables h3 and h4 are the Gauss-Hermite moments h_3 and h_4 of the
-# line-of-sight velocity distribution; their values are dimensionless.
+# List the observables that are Gauss-Hermite moments of the line-of-sight
+# velocity distribution: h_3 and h_4, both dimensionless.
 MOMENTS = ("h3", "h4")
 OBSERVABLES = ("sigma_los", "sigma_los_aperture") + BINNED + MOMENTS
 
@@ -132,8 +132,10 @@ class Data:
     apertures : sequence of Aperture, optional
         The apertures, with lengths in the length unit of `unit_system`: one
         aperture per value for ``"sigma_los_aperture"``, ``"h3"`` and
-        ``"h4"``, and one aperture for ``"losvd_aperture"``. Default:
-        ``()``, which means no apertures.
+        ``"h4"``, and one aperture for ``"losvd_aperture"``. In the physical
+        system, a length given as an Astropy quantity is converted to
+        parsecs. In the other systems, a quantity raises `InputError`.
+        Default: ``()``, which means no apertures.
     errors : array-like, shape (n,), optional
         The standard deviation of the error of each value, positive, for
         independent errors. Exactly one of `errors` and `covariance` is
@@ -167,8 +169,9 @@ class Data:
     InputError
         If a field that `observable` requires (`r_2d`, `apertures`,
         `v_edges` or `r`) is missing, has the wrong length or holds a
-        radius that is not positive, or if a field that `observable` does
-        not take is given.
+        radius that is not positive, if an entry of `apertures` is not an
+        `Aperture` or, outside the physical system, holds a length given as
+        a quantity, or if a field that `observable` does not take is given.
     InputError
         If `v_edges` is not increasing, or the first edge of ``"pdf_v"`` is
         negative.
@@ -293,7 +296,14 @@ class Data:
                 )
             if not all(isinstance(a, Aperture) for a in self.apertures):
                 raise InputError("Every entry of apertures must be an Aperture object.")
-            object.__setattr__(self, "apertures", tuple(self.apertures))
+            reader = f"Data in the {self.unit_system} system"
+            object.__setattr__(
+                self,
+                "apertures",
+                tuple(
+                    plain_lengths(a, self.unit_system, reader) for a in self.apertures
+                ),
+            )
         if (self.errors is None) == (self.covariance is None):
             raise InputError(
                 "Data need exactly one of errors and covariance; the values given set "
@@ -379,9 +389,9 @@ def _data_record(data: Data) -> dict[str, Any]:
         "errors": plain(data.errors),
         "covariance": plain(data.covariance),
     }
-    # The fields v_edges and r enter the record only where the data hold
-    # them, so that the identity string of data without bins depends only on
-    # observable, unit_system, apertures, values, r_2d, errors and covariance.
+    # Add the fields v_edges and r to the record only where the Data has them.
+    # --> The identity string of a Data without velocity bins then does not
+    #     depend on v_edges and r.
     for name in ("v_edges", "r"):
         if getattr(data, name) is not None:
             record[name] = plain(getattr(data, name))
@@ -424,15 +434,17 @@ class _Table:
     projected: ProjectedDispersion
     surface: Any
     square: Any
-    # The intrinsic dispersion profile from which `projected` was computed is
-    # kept where `_table` computed the profile, so that the binned
-    # distributions read the profile instead of computing the profile again.
+    # Keep the intrinsic dispersion profile where `_table` computed the profile;
+    # None otherwise.
+    # --> `_binned_blocks` passes the profile on, so that the binned distributions
+    #     do not compute the profile again.
     profile: DispersionProfile | None = None
 
     def read(self, x: Array) -> tuple[Array, Array]:
         """Return the surface density and the squared line-of-sight
         dispersion at the internal projected radii `x`, as JAX arrays. Both
-        readings are zero beyond the outermost tabulated radius, and inside
+        readings are zero beyond the outermost tabulated radius by more than
+        the relative margin `END_TOLERANCE`, and inside
         the innermost tabulated radius both readings continue the cubic of
         the innermost interval. The preparation in `likelihood` rejects or
         moves every radius outside the tabulated radii before `_Table.read`
@@ -446,7 +458,8 @@ def _not_carried(length: Array) -> Array:
     distributions are computed at the model's own length scale and carry
     no gradient in the length scale, so the likelihood adds `_not_carried`
     of the length scale: a caller then reads the gradient in the length
-    scale as NaN instead of as a wrong number."""
+    scale as NaN instead of as a wrong number. Where the log-likelihood is
+    minus infinity the cotangent is zero, and the gradient is zero."""
     return jnp.zeros_like(length)
 
 
@@ -455,21 +468,23 @@ def _not_carried_forward(length: Array) -> Any:
 
 
 def _not_carried_backward(_: Any, cotangent: Array) -> Any:
-    return (jnp.full_like(cotangent, jnp.nan),)
+    # Return a zero gradient for a zero cotangent, and NaN for any other cotangent.
+    # --> The cotangent is zero where the log-likelihood is minus infinity.
+    return (jnp.where(cotangent == 0.0, 0.0, jnp.nan),)
 
 
 _not_carried.defvjp(_not_carried_forward, _not_carried_backward)
 
 
-def _square(breaks: Array, coefficients: Array, x: Array, x_end: float) -> Array:
+def _square(breaks: Array, coefficients: Array, x: Array, r_max: float) -> Array:
     """Return the squared dispersion of a padded spline table at the internal
     radii `x`, read as `DispersionReading.traced` reads a dispersion table.
-    The value is NaN
-    where the spline is negative and zero where the logarithm of `x`
-    exceeds `x_end`, the logarithm of the outermost tabulated radius."""
+    The value is NaN where the spline is negative, and zero where `x` lies
+    beyond the outermost tabulated radius `r_max` by more than the relative
+    margin `END_TOLERANCE`."""
     log_r = jnp.log(jnp.maximum(x, TINY))
     value = spline_value(breaks, coefficients, log_r, jnp)
-    value = jnp.where(log_r > x_end, 0.0, value)
+    value = jnp.where(x > r_max * (1.0 + END_TOLERANCE), 0.0, value)
     return jnp.where(value < 0.0, jnp.nan, value)
 
 
@@ -560,14 +575,15 @@ class _PointMoments:
     likelihood, on a model of one component. The block holds the table of
     the model's moments over projected radius (`gauss_hermite_table`), the
     internal radii `x` of the data at the model's own length scale (a length
-    scale l reads the table at x = R / (L l)), the innermost radius `r_min`
-    of the table, and the Cholesky factor or the errors and the
-    normalization of the Gaussian."""
+    scale l reads the table at x = R / (L l)), the innermost and the
+    outermost radius `r_min` and `r_max` of the table, and the Cholesky
+    factor or the errors and the normalization of the Gaussian."""
 
     key: str
     table: GaussHermiteTable
     x: Array
     r_min: float
+    r_max: float
     values: Array
     chol: Array | None
     errors: Array | None
@@ -581,7 +597,12 @@ class Likelihood:
     `likelihood` builds a `Likelihood`. A call of a `Likelihood` with the
     component weights, the mass and length scales and, for free components,
     the anisotropy parameters returns the Gaussian log-likelihood. JAX can
-    compile the call and differentiate the call in each argument.
+    compile the call and differentiate the call in each argument. With
+    binned distributions in the data, the gradient in the length scale is
+    NaN. With binned distributions or Gauss-Hermite moments in apertures in
+    the data, the length scale must be held fixed at the model's own, since
+    any other length scale gives minus infinity, and the gradient in the
+    length scale there is not a derivative.
 
     Attributes
     ----------
@@ -613,12 +634,14 @@ class Likelihood:
         The model's own (:math:`\beta_{\rm c}`, :math:`R_{\rm a}`) of each
         free component, in internal units.
     members : tuple
-        The free components, each with the tables computed at every
-        anisotropy at which the `Likelihood` has been called.
+        The free components, each with the tables of the component's own
+        anisotropy and of the most recent anisotropies at which the
+        `Likelihood` has been called, at most 8 in all.
     readings : tuple
-        The squared line-of-sight dispersion :math:`\sigma_{\rm los}^2` of
-        each free component, as a JAX function of the component's
-        anisotropy parameters.
+        The spline of the squared line-of-sight dispersion
+        :math:`\sigma_{\rm los}^2` of each free component (breaks,
+        coefficients and a validity flag), as a JAX function of the
+        component's anisotropy parameters.
     binned : tuple
         Each `Data` of ``"losvd"``, ``"losvd_aperture"`` or ``"pdf_v"``,
         prepared.
@@ -679,9 +702,11 @@ class Likelihood:
             The anisotropy parameters (:math:`\beta_{\rm c}`,
             :math:`R_{\rm a}`) of each free component, in the order of
             `free`, in internal units. For an isotropic or constant-anisotropy
-            component, the :math:`R_{\rm a}` column stays at the component's
-            own value, infinity, and the gradient in the :math:`R_{\rm a}`
-            column is zero. Default: ``None``, which means the free
+            component, the model is built with the component's own
+            :math:`R_{\rm a}`, infinity, whatever the :math:`R_{\rm a}`
+            column holds, a value that is not positive still gives minus
+            infinity, and the gradient in the :math:`R_{\rm a}` column is
+            zero. Default: ``None``, which means the free
             components' own anisotropy parameters.
 
         Returns
@@ -693,7 +718,11 @@ class Likelihood:
             - a weight is negative, or the sum of the weights is zero;
             - a scale is not positive;
             - a projected radius of the data, at the given length scale,
-              lies inside the innermost tabulated projected radius;
+              lies inside the innermost tabulated projected radius, or a
+              projected radius of ``"sigma_los"`` data or of Gauss-Hermite
+              moments at projected radii lies beyond the outermost one, by
+              more than the relative margin ``END_TOLERANCE``
+              (:math:`10^{-12}`);
             - the nodes of a measurement carry no surface density;
             - a free component's :math:`\beta_{\rm c}` is not below 1, the
               component's :math:`R_{\rm a}` is not positive, or the
@@ -704,17 +733,23 @@ class Likelihood:
               own length scale, because the distributions of binned data and
               of moments in apertures are computed at the model's own radii.
 
+            The table's last row therefore bounds the length scale a fit can
+            explore: a length scale that moves data at projected radii
+            beyond the last row gives minus infinity.
+
         Raises
         ------
         InputError
             If `theta` is given and the `Likelihood` has no free component.
+        TypeError
+            If `theta` does not hold two values for each free component.
         """
         w = self.weights if weights is None else jnp.asarray(weights, dtype=jnp.float64)
         s = self.scale if scale is None else jnp.asarray(scale, dtype=jnp.float64)
         valid = jnp.all(w >= 0.0) & (jnp.sum(w) > 0.0) & jnp.all(s > 0.0)
-        # Invalid weights and scales are replaced by the model's own before
-        # the weights and scales are used, so that neither the value nor the
-        # gradient of the valid branch of jnp.where meets a NaN.
+        # Replace invalid weights and scales by the model's own weights and scales.
+        # --> The gradient of the branch of jnp.where that is not selected must not
+        #     be NaN.
         w = jnp.where(valid, w, self.weights)
         s = jnp.where(valid, s, self.scale)
         squares: dict[int, tuple[Array, Array]] = {}
@@ -742,22 +777,25 @@ class Likelihood:
         total: Array = 0.0
         for block in self.blocks:
             if isinstance(block, _PointMoments):
-                # Gauss-Hermite moments are dimensionless, so the mass scale
-                # does not change the moments; the length scale moves the
-                # radii at which the moments' table is read.
+                # Scale the radii by the length scale, and make the log-likelihood
+                # minus infinity where a radius lies outside the rows of block.table
+                # by more than END_TOLERANCE.
+                # --> The moments are dimensionless, so the mass scale does not
+                #     change the moments.
                 x = block.x * stretch
-                inside = jnp.all(x >= block.r_min * (1.0 - END_TOLERANCE))
+                inside = jnp.all(x >= block.r_min * (1.0 - END_TOLERANCE)) & jnp.all(
+                    x <= block.r_max * (1.0 + END_TOLERANCE)
+                )
                 valid = valid & inside
                 x = jnp.where(inside, x, block.x)
                 moment = block.table.read_traced(x, jnp)[block.key]
                 total = total - _gaussian(block, block.values - moment)
                 continue
             if isinstance(block, _Moments):
-                # Gauss-Hermite moments are dimensionless, so the mass scale
-                # does not change the moments; the distributions in the
-                # apertures are computed at the model's own length scale, so
-                # any other length scale makes the log-likelihood minus
-                # infinity.
+                # Make the log-likelihood minus infinity at any length scale other
+                # than the model's own.
+                # --> `_moments` computes the velocity distributions in the apertures
+                #     at the model's own length scale.
                 valid = valid & (s[1] == self.scale[1])
                 total = total - _gaussian(block, block.values - block.predict(w))
                 continue
@@ -766,17 +804,18 @@ class Likelihood:
                 inside = jnp.all(x >= self.r_min * (1.0 - END_TOLERANCE))
                 valid = valid & inside
                 x = jnp.where(inside, x, block.x)
-            # A node beyond the outermost tabulated radius is read at the
-            # outermost tabulated radius and set to zero afterwards. Reading
-            # the node at the node's own radius would evaluate the logarithm
-            # of the edge term beyond the table, whose NaN gradient would pass
-            # through jnp.where.
+            # Evaluate a node beyond self.r_max, the outermost tabulated radius, at
+            # self.r_max, and set the node's values to zero in sigma and square
+            # below.
+            # --> Evaluated far enough beyond self.r_max, the surface density takes
+            #     the logarithm of a negative number, and the NaN gradient would
+            #     pass through jnp.where.
             beyond = x > self.r_max * (1.0 + END_TOLERANCE)
             x = jnp.where(beyond, self.r_max, x)
             read = [
                 (
                     table.surface.traced(x, jnp),
-                    _square(*squares[k], x, float(np.log(table.surface.r_max))),
+                    _square(*squares[k], x, float(table.surface.r_max)),
                 )
                 if k in squares
                 else table.read(x)
@@ -798,10 +837,11 @@ class Likelihood:
                 z = solve_triangular(block.chol, residual, lower=True)
             total = total - 0.5 * jnp.dot(z, z) - block.log_norm
         if self.binned:
-            # The binned distributions are computed at the model's own length
-            # scale, so any other length scale makes the log-likelihood minus
-            # infinity, and _not_carried makes the gradient in the length
-            # scale NaN.
+            # Make the log-likelihood minus infinity at any length scale other than
+            # the model's own, and the gradient in the length scale NaN
+            # (`_not_carried`).
+            # --> `_binned_blocks` computes the binned distributions at the model's
+            #     own length scale.
             valid = valid & (s[1] == self.scale[1])
             total = total + _not_carried(s[1])
             velocity = self.velocity * jnp.sqrt(ratio[0])
@@ -815,10 +855,10 @@ class Likelihood:
                     ]
                 )
                 if bin_block.kind != "pdf_v":
-                    # The line-of-sight velocity distribution is even in the
-                    # velocity, so the cumulative distribution from 0 to a
-                    # negative edge u is minus the cumulative distribution
-                    # from 0 to -u.
+                    # Give the cumulative distribution from 0 to an edge u the sign
+                    # of u.
+                    # --> The line-of-sight velocity distribution is even in the
+                    #     velocity, and `_binned.cumulative` is evaluated at |u|.
                     cumulative = jnp.sign(u) * cumulative
                 parts = cumulative[:, 1:] - cumulative[:, :-1]
                 inside = (w * bin_block.share) @ parts
@@ -852,7 +892,7 @@ def _internal(aperture: Aperture, length: float) -> Aperture:
     return replace(
         aperture,
         r_off=aperture.r_off / length,
-        r_ape=None if aperture.r_ape is None else aperture.r_ape / length,
+        r_ap=None if aperture.r_ap is None else aperture.r_ap / length,
         side_x=None if aperture.side_x is None else aperture.side_x / length,
         side_y=None if aperture.side_y is None else aperture.side_y / length,
     )
@@ -918,7 +958,7 @@ def _block(data: Data, surface: Any, length: float, settings: Settings) -> _Bloc
             scaled = replace(
                 aperture,
                 r_off=aperture.r_off / length,
-                r_ape=None if aperture.r_ape is None else aperture.r_ape / length,
+                r_ap=None if aperture.r_ap is None else aperture.r_ap / length,
                 side_x=None if aperture.side_x is None else aperture.side_x / length,
                 side_y=None if aperture.side_y is None else aperture.side_y / length,
             )
@@ -1021,6 +1061,7 @@ def _point_moments(
         table=table,
         x=jnp.asarray(x),
         r_min=r_min,
+        r_max=r_max,
         values=jnp.asarray(data.values),
         chol=chol,
         errors=errors,
@@ -1187,9 +1228,9 @@ def likelihood(
         projected radii of the model's table of moments. A superposition
         takes Gauss-Hermite moments in apertures only.
     InputError
-        If an aperture encloses no tabulated surface density, or if the disk
-        inside the innermost tabulated projected radius carries more than
-        :math:`10^{-6}` of the aperture's weight.
+        If an aperture encloses no tabulated surface density, or if the part
+        of the aperture inside the innermost tabulated projected radius
+        carries more than :math:`10^{-6}` of the aperture's weight.
     InputError
         If the 3D radius of ``"pdf_v"`` data lies outside the profile or,
         for a Type II model, at or beyond the anisotropy radius.
@@ -1231,9 +1272,9 @@ def likelihood(
     superposition, each component's table is the component's own table on
     the shared density, and the component weights mix the numerator and
     the denominator of :math:`\sigma_i^2` (`mixture`), so each measurement
-    is a ratio of two sums linear in the weights. A length scale :math:`l`
-    other than the model's own length scale moves each node to
-    :math:`x_j = R_j / (L\,l)` and keeps the node weights :math:`q_{ij}`:
+    is a ratio of two sums linear in the weights. A length scale other
+    than the model's own, :math:`l` times the model's own, moves each node
+    to :math:`x_j = R_j / (L\,l)` and keeps the node weights :math:`q_{ij}`:
     the move is a change of variable to the projected radius of the data,
     in which the aperture is fixed.
 
@@ -1323,8 +1364,8 @@ def likelihood(
     for k in free:
         refuse_unless_free(views[k], f"Component {k}")
     for k, view in enumerate(views):
-        # A component whose accuracy check exceeds 1e-2 raises AccuracyError
-        # unless the component's settings set write_anyway=True.
+        # Raise AccuracyError for a component with an error above 1e-2 in an accuracy
+        # check, unless the component's settings set write_anyway.
         refuse_unless_asked(f"Component {k}", view.validation, view.settings)
     binned_kinds = sorted(
         {d.observable for d in datasets if d.observable in BINNED + MOMENTS}
@@ -1341,11 +1382,9 @@ def likelihood(
         _table(view, settings, members[k].projected if k in members else None)
         for k, view in enumerate(views)
     )
-    # The members of a superposition share one truncated profile, and the
-    # truncated profile fixes the innermost tabulated radius, the outermost
-    # tabulated radius and the edge radius of every member's projected table;
-    # the members' tables differ only in the radii added between the
-    # innermost and the outermost tabulated radius.
+    # Check that the projected tables of all components share the innermost radius,
+    # the outermost radius and the edge radius.
+    # --> `Likelihood` applies one set of bounds to the tables of all components.
     extents = {(t.surface.r_min, t.surface.r_max, t.surface.r_t) for t in tables}
     if len(extents) != 1:
         raise InputError(
@@ -1353,9 +1392,9 @@ def likelihood(
             "innermost radius, the outermost radius and the edge radius; the "
             f"tables have {sorted(extents)}."
         )
-    # Each component's kept ranges and table of velocity distributions are
-    # computed once and shared by every Data that reads the component's
-    # table, so that no component's table is computed twice.
+    # Share each component's kept ranges and table of velocity distributions among
+    # all the Data.
+    # --> Each of the two is then computed at most once per component.
     shared = _Shared(views, tables, settings)
     blocks = tuple(
         (
@@ -1425,7 +1464,7 @@ def _binned_blocks(
             where: Any = replace(
                 aperture,
                 r_off=aperture.r_off / length,
-                r_ape=None if aperture.r_ape is None else aperture.r_ape / length,
+                r_ap=None if aperture.r_ap is None else aperture.r_ap / length,
                 side_x=None if aperture.side_x is None else aperture.side_x / length,
                 side_y=None if aperture.side_y is None else aperture.side_y / length,
             )
@@ -1451,9 +1490,8 @@ def _binned_blocks(
     for i, d in enumerate(datasets):
         n = BUCKET_FACTOR * max(r[i][0].a.size for r in reads)
         padded = [_binned.padded(r[i][0], n) for r in reads]
-        # The members' Legendre series are padded to one number of
-        # coefficients so that the series stack into one array; a Legendre
-        # series padded with zero coefficients has unchanged values.
+        # Pad the Legendre series of all components with zero coefficients to the
+        # largest number of coefficients, so that the series stack into one array.
         m = max(p[2].shape[1] for p in padded)
         padded = [
             (p[0], p[1], np.pad(p[2], ((0, 0), (0, m - p[2].shape[1])))) for p in padded
@@ -1501,15 +1539,25 @@ def log_likelihood(
     log_likelihood : float
         The Gaussian log-likelihood at the model's own component weights
         and scales, summed over the data. The value is minus infinity where
-        the nodes of a measurement carry no surface density or where a
-        projected radius of the data lies inside the innermost tabulated
-        projected radius.
+        the nodes of a measurement carry no surface density or where the
+        velocity bins of a binned distribution hold none of the model's
+        distribution. At the model's own length scale, a projected radius of
+        ``"sigma_los"`` data or of Gauss-Hermite moments at projected radii
+        outside the model's table raises `InputError` in `likelihood` before
+        any value is formed. In a fit over the length scale (`likelihood`),
+        the table's last row bounds the length scale the fit can explore,
+        since data moved beyond it give minus infinity. With binned
+        distributions or Gauss-Hermite moments in apertures in the data, the
+        length scale must be held fixed at the model's own, since any other
+        length scale gives minus infinity, and the gradient in the length
+        scale there is not a derivative.
 
     Raises
     ------
     InputError
         If `model` and `data` cannot be compared, under each condition the
-        Raises section of `likelihood` lists for `InputError`.
+        Raises section of `likelihood` lists for `InputError`, apart from
+        the conditions on `free`.
     AccuracyError
         If the error of a component's accuracy check exceeds
         :math:`10^{-2}` and the component's settings do not set

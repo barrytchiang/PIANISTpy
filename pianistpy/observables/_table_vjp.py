@@ -65,9 +65,8 @@ from ._kept import WORKER
 from ._losvd_table import new_pool
 from ._velocity import angle_integral, angle_pieces, graded_rule, velocity_model
 
-# The numeric fields of a component's form that the DF lookup reads, apart from
-# the nodes. Each field holds one number per component, except the floor's
-# coefficients and the regular part, which hold one tuple per component.
+# List the fields of a component's form whose numbers enter the parameter
+# vector of the DF lookup.
 FORM_LEAVES = (
     "central_exponent",
     "central_amplitude",
@@ -82,19 +81,18 @@ FORM_LEAVES = (
     "central_anchor_amplitude",
     "central_regular",
 )
-# The largest relative difference allowed between the derived numbers of the
-# forms computed under JAX (`_derived_params`) and the derived numbers that
-# prepare_lookup computes on the host. Both computations evaluate the formulas
-# of prepare_lookup in float64. The value 1e-13 is above the float64 rounding
-# unit, 2.2e-16, and far below the 1e-6 bound that the gradient serves.
+# Set the largest relative difference that `_derived_params` allows between a
+# lookup parameter formed under JAX and the one formed by prepare_lookup.
+# --> The entry R_MINUS_1 has a bound of its own (_R_MINUS_1_ROUNDINGS).
 _DERIVED_TOLERANCE = 1e-13
-# The anisotropy parameters of each family that the DF path takes derivatives
-# in. DF_PARAMETERS equals df.gradient.PARAMETERS except for the isotropic
-# family. The DF path takes no beta_c of an Osipkov-Merritt (OM) model, and the
-# tangent rows of the Jeans path (TANGENT_PARAMETERS) carry the beta_c of an OM
-# model. The DF path takes no parameter of an isotropic model, because the DF
-# table of a model at beta_c = 0 carries no derivative in beta_c, and the LOSVD
-# rows of an isotropic model read G with no L factor.
+# Set the factor of the bound on the difference between the two values of the
+# lookup parameter R_MINUS_1 that `_derived_params` compares.
+# --> R_MINUS_1 is formed from a difference of terms that can cancel, so its
+#     bound is set by the rounding error of these terms.
+_R_MINUS_1_ROUNDINGS = 4.0
+# List the anisotropy parameters of each family in which `_df_parameters`
+# allows a derivative through the DF table.
+# --> An isotropic model has none: see ISOTROPIC_DF in _differentiable.py.
 DF_PARAMETERS = {
     "isotropic": (),
     "constant": ("beta_c",),
@@ -102,8 +100,8 @@ DF_PARAMETERS = {
     "OM_II": ("r_a",),
     "COM_I": ("beta_c", "r_a"),
 }
-# The number of values of K at which one JAX call reads F. The chunk size bounds
-# the memory of the transpose.
+# Set the number of K values in one chunk of `_read_sums`.
+# --> The number bounds the memory of the transpose of one chunk.
 _CHUNK = 262_144
 
 
@@ -197,16 +195,16 @@ def spline_slopes_vjp(x: ArrayLike, cotangent: ArrayLike) -> Array:
     ab[0, 1] = x[2] - x[0]
     ab[1, -1] = dx[-2]
     ab[-1, -2] = x[-1] - x[-3]
-    # The band of A transposed: the upper diagonal of A^T is the lower
-    # diagonal of A, and the lower diagonal of A^T is the upper diagonal of A.
+    # Form the banded storage of the transpose of A: its upper diagonal is the
+    # lower diagonal of A, and its lower diagonal is the upper diagonal of A.
     ab_t = np.zeros((3, n))
     ab_t[1] = ab[1]
     ab_t[0, 1:] = ab[2, :-1]
     ab_t[2, :-1] = ab[0, 1:]
     z = solve_banded((1, 1), ab_t, c, check_finite=False)
     c_chord = np.zeros(n - 1)
-    # Interior rows of b: b_i = 3 (dx_i d_{i-1} + dx_{i-1} d_i), with d the
-    # chords. The first and the last rows of b follow the not-a-knot condition.
+    # Transpose the map from the chord slopes to the right-hand side b of the
+    # spline system: the interior entries of b, then the first and the last.
     c_chord[:-1] += 3.0 * dx[1:] * z[1:-1]
     c_chord[1:] += 3.0 * dx[:-1] * z[1:-1]
     d = x[2] - x[0]
@@ -251,39 +249,58 @@ def _derived_params(
     `_derived_params` evaluates the function at the host's inputs and compares
     the result with the host's parameter vector.
 
+    Where the host's central exponent is NaN, the model's DF has no central
+    form (``center_form`` gives its exponent as NaN, as where the inner
+    slope of the density is twice the central anisotropy and the auxiliary
+    density is analytic at the center). The function then sets no entry of the central
+    form: the central exponent, amplitude, log coefficient, next exponent
+    and next coefficient, the log of the amplitude, `R_MINUS_1`, `NEXT_TOP`
+    and `NEXT_TOP_RELATIVE` keep the host's values and carry no derivative.
+    The value at the top node then enters the parameter vector only as
+    `LOG_DF_TOP`, so a finite cotangent gives a finite derivative there.
+
     Raises ResultError when an entry differs from the host's entry by more
-    than `_DERIVED_TOLERANCE` relative to the larger of the two magnitudes."""
+    than `_DERIVED_TOLERANCE` relative to the larger of the two magnitudes,
+    or, for the entry `R_MINUS_1`, by more than the rounding bound that
+    `_R_MINUS_1_ROUNDINGS` states. Raises ResultError also when an entry is
+    NaN on one side only, or infinite on one side and not equal on the
+    other; an entry that is NaN on both sides, or the same infinity on both
+    sides, agrees."""
     host = np.asarray(arrays.params)
     rule = kinds.below_floor
     n_floor = len(lk.FLOOR_COEFFICIENTS.get(rule, ()))
     has_next = kinds.next_term != "none" and kinds.central != "analytic"
     u_top = float(host[lk.U_TOP])
     positive = float(host[lk.CENTRAL_AMPLITUDE]) > 0.0
+    central = not math.isnan(float(host[lk.CENTRAL_EXPONENT]))
 
     def params_of(y_top: Any, leaves: dict[str, Any]) -> Any:
         p = jnp.asarray(host)
-        s = leaves["central_exponent"]
-        amplitude = leaves["central_amplitude"]
-        log_amplitude = jnp.log10(amplitude) if positive else 0.0
         p = p.at[lk.LOG_DF_TOP].set(y_top)
-        p = p.at[lk.CENTRAL_EXPONENT].set(s)
-        p = p.at[lk.CENTRAL_AMPLITUDE].set(amplitude)
-        p = p.at[lk.LOG_COEFFICIENT].set(leaves["central_log_coefficient"])
-        p = p.at[lk.NEXT_EXPONENT].set(leaves["central_next_exponent"])
-        p = p.at[lk.NEXT_COEFFICIENT].set(leaves["central_next_coefficient"])
-        p = p.at[lk.LOG_AMPLITUDE].set(log_amplitude)
-        p = p.at[lk.R_MINUS_1].set(
-            jnp.expm1(math.log(10.0) * (y_top - log_amplitude - s * math.log10(u_top)))
-        )
-        g_top = (
-            lk._next_term(kinds.next_term, p, jnp.asarray(u_top), jnp)
-            if has_next
-            else 0.0
-        )
-        p = p.at[lk.NEXT_TOP].set(g_top)
-        p = p.at[lk.NEXT_TOP_RELATIVE].set(
-            g_top * 10.0 ** (-(log_amplitude + s * math.log10(u_top)))
-        )
+        if central:
+            s = leaves["central_exponent"]
+            amplitude = leaves["central_amplitude"]
+            log_amplitude = jnp.log10(amplitude) if positive else 0.0
+            p = p.at[lk.CENTRAL_EXPONENT].set(s)
+            p = p.at[lk.CENTRAL_AMPLITUDE].set(amplitude)
+            p = p.at[lk.LOG_COEFFICIENT].set(leaves["central_log_coefficient"])
+            p = p.at[lk.NEXT_EXPONENT].set(leaves["central_next_exponent"])
+            p = p.at[lk.NEXT_COEFFICIENT].set(leaves["central_next_coefficient"])
+            p = p.at[lk.LOG_AMPLITUDE].set(log_amplitude)
+            p = p.at[lk.R_MINUS_1].set(
+                jnp.expm1(
+                    math.log(10.0) * (y_top - log_amplitude - s * math.log10(u_top))
+                )
+            )
+            g_top = (
+                lk._next_term(kinds.next_term, p, jnp.asarray(u_top), jnp)
+                if has_next
+                else 0.0
+            )
+            p = p.at[lk.NEXT_TOP].set(g_top)
+            p = p.at[lk.NEXT_TOP_RELATIVE].set(
+                g_top * 10.0 ** (-(log_amplitude + s * math.log10(u_top)))
+            )
         tail = leaves["tail_amplitude"]
         p = p.at[lk.TAIL_AMPLITUDE].set(tail)
         p = p.at[lk.TAIL_LOG_AMPLITUDE].set(jnp.log10(tail) if rule == "tail" else 0.0)
@@ -305,7 +322,23 @@ def _derived_params(
     with np.errstate(invalid="ignore"):
         scale = np.maximum(np.abs(host), np.abs(formed))
         off = np.abs(formed - host) > _DERIVED_TOLERANCE * scale
+        terms = (
+            abs(host[lk.LOG_DF_TOP])
+            + abs(host[lk.LOG_AMPLITUDE])
+            + abs(host[lk.CENTRAL_EXPONENT] * math.log10(u_top))
+        )
+        off[lk.R_MINUS_1] = abs(formed[lk.R_MINUS_1] - host[lk.R_MINUS_1]) > (
+            _R_MINUS_1_ROUNDINGS
+            * np.finfo(np.float64).eps
+            * math.log(10.0)
+            * terms
+            * (1.0 + abs(host[lk.R_MINUS_1]))
+        )
     off &= ~(np.isnan(formed) & np.isnan(host))
+    # Mark the entries where only one of the two values is NaN, and the entries
+    # where a value is infinite and the two differ.
+    off |= np.isnan(formed) != np.isnan(host)
+    off |= (np.isinf(formed) | np.isinf(host)) & (formed != host)
     if np.any(off):
         raise ResultError(
             "The DF lookup's parameters, formed again for the transpose, differ "
@@ -333,8 +366,9 @@ def _lookup_reader(arrays: LookupArrays, kinds: LookupKinds) -> tuple[Any, Any]:
     """Return the lookup's values, slopes and parameters as JAX arrays and the
     JAX reader of F, built from the prepared lookup alone.
 
-    The reader is the reader of `_lookup_parts`, with one more argument: the
-    shift c, which reads F as :math:`10^{\\log_{10}F - c}`."""
+    The reader is the reader of `_lookup_parts`, with two more arguments: the
+    shift c, which reads F as :math:`10^{\\log_{10}F - c}`, and the depths u,
+    which read F by the depth where u is finite (`evaluate_lookup`)."""
     k_nodes, width, count = (
         jnp.asarray(arrays.k),
         jnp.asarray(arrays.width),
@@ -342,10 +376,16 @@ def _lookup_reader(arrays: LookupArrays, kinds: LookupKinds) -> tuple[Any, Any]:
     )
 
     def read(
-        y: Any, m: Any, params: Any, k: Any, k_c: float, shift: float = 0.0
+        y: Any,
+        m: Any,
+        params: Any,
+        k: Any,
+        k_c: float,
+        shift: float = 0.0,
+        u: Any = None,
     ) -> Any:
         a = LookupArrays(k_nodes, y, m, width, count, params)
-        log_f = evaluate_lookup(a, kinds, k, jnp)
+        log_f = evaluate_lookup(a, kinds, k, jnp, u)
         keep = (k > k_c) & jnp.isfinite(log_f)
         return jnp.where(keep, 10.0 ** jnp.where(keep, log_f - shift, 0.0), 0.0)
 
@@ -369,8 +409,8 @@ def _table_cotangent(
     n = int(arrays.n)
     c_y = np.array(c_y, dtype=np.float64)[:n]
     c_m = np.array(c_m, dtype=np.float64)[:n]
-    # The cotangent on the parameter vector goes to the value at the top node
-    # and to the fields of FORM_LEAVES.
+    # Transpose the parameter vector to the value at the top node and to the
+    # fields of FORM_LEAVES.
     top = jnp.asarray(float(arrays.params[lk.LOG_DF_TOP]))
     _, back = jax.vjp(params_of, top, _form_numbers(form, 0))
     d_top, d_leaves = back(jnp.asarray(c_p, dtype=jnp.float64))
@@ -381,12 +421,12 @@ def _table_cotangent(
         )
         for name, value in d_leaves.items()
     }
-    # The slopes are the DF table's exact slopes, or else the spline's slopes,
-    # which are a linear map of the node values.
+    # Transpose the spline's slopes to the node values, unless the DF table's
+    # slopes are exact.
     if not table.slopes_exact[0]:
         c_y += spline_slopes_vjp(np.log(np.asarray(arrays.k)[:n]), c_m)
         c_m = np.zeros(n)
-    # The lookup's nodes are the kept nodes below the DF table, followed by the
+    # Split the nodes of the lookup: first the nodes below the DF table, then the
     # nodes of the DF table's support.
     first, last = table.i_first[0], table.i_last[0]
     n_kept = n - (last + 1 - first)
@@ -419,7 +459,9 @@ def lookup_vjp(
     k : array-like
         Values of K at which F is read as the observables read F. The DF lookup
         gives :math:`F = 10^{\log_{10}F}`. F is zero at and below `k_c`, and
-        zero where the DF lookup gives minus infinity.
+        zero where the DF lookup's value of :math:`\log_{10}F` is not finite
+        (minus infinity, plus infinity or NaN), with a zero cotangent there,
+        as the forward read of F takes it.
     cotangent : array-like, shape of `k`
         Cotangent on F at `k`.
     k_c : float, optional
@@ -449,6 +491,7 @@ def _read_sums(
     cotangent: ArrayLike,
     k_c: float = 0.0,
     shift: float = 0.0,
+    depth: ArrayLike | None = None,
 ) -> list[Array]:
     """Return the cotangent on the lookup's values, slopes and parameters
     (`leaves`) of a cotangent on F at values of K.
@@ -456,13 +499,18 @@ def _read_sums(
     The function sums the cotangent over chunks of `_CHUNK` values of K. The
     reader `read` gives F as :math:`10^{\\log_{10}F - c}`, with the shift c
     (`shift`) inside the exponent. With the shift, a DF table whose F exceeds
-    the float64 range still gives a finite F."""
+    the float64 range still gives a finite F. With `depth`, F is read by the
+    depth where the depth is finite and by K elsewhere."""
     k = np.asarray(k, dtype=np.float64).ravel()
     c = np.asarray(cotangent, dtype=np.float64).ravel()
+    u = None if depth is None else np.asarray(depth, dtype=np.float64).ravel()
     sums = [np.zeros(np.shape(a)) for a in leaves]
     for start in range(0, k.size, _CHUNK):
         kk = jnp.asarray(k[start : start + _CHUNK])
-        _, back = jax.vjp(lambda y, m, p, kk=kk: read(y, m, p, kk, k_c, shift), *leaves)
+        uu = None if u is None else jnp.asarray(u[start : start + _CHUNK])
+        _, back = jax.vjp(
+            lambda y, m, p, kk=kk, uu=uu: read(y, m, p, kk, k_c, shift, uu), *leaves
+        )
         parts = back(jnp.asarray(c[start : start + _CHUNK]))
         for i, part in enumerate(parts):
             sums[i] += np.asarray(part)
@@ -509,7 +557,7 @@ def velocity_distribution_vjp(
         Velocity distribution from `velocity_distribution`, at the radius
         ``result.r`` and the velocities ``result.v_nodes``. The record of
         `result` holds the angle rule (the numbers of angle nodes and angle
-        panels) that computed the distribution.
+        subintervals) that computed the distribution.
     cotangent : array-like, shape of ``result.pdf``
         Cotangent on the velocity distribution :math:`p(v\,|\,r)` at the velocities
         ``result.v_nodes``.
@@ -585,8 +633,8 @@ def velocity_distribution_vjp(
             "distribution given was not made by the forward computation's rule and "
             "has no transpose."
         )
-    # The pieces of every velocity, with each edge coded by the condition that
-    # sets the edge: 0 and 1 for the fixed ends, 2 for a root of
+    # Collect the pieces of every velocity, with a code for the condition that
+    # sets each edge: 0 and 1 for the fixed ends, 2 for a root of
     # c0 + c2 t^2 = k_c, and 3 for a join where c0 + c2 t^2 = k_w.
     codes = {"0": 0, "1": 1, "root": 2, "join": 3}
     velocity_of, lo_by, hi_by, substituted = [], [], [], []
@@ -610,10 +658,9 @@ def velocity_distribution_vjp(
     sign, k_c, k_w = sm.sign, sm.k_c, sm.k_w
 
     def edge(by: Any, c0: Any, c2: Any) -> Any:
-        # The square root is taken only for an edge set by a root or a join
-        # whose argument lies inside (0, 1), as on the host. Every other
-        # entry takes the square root of 0.25, so the branch that `where`
-        # discards carries no infinite slope.
+        # Compute the edge, with the square root taken at 0.25 for every edge that
+        # is not a root or a join inside (0, 1).
+        # --> The derivative of the square root is then finite for every edge.
         safe = jnp.where(c2 != 0.0, c2, 1.0)
         arg = jnp.where(by == 2, (k_c - c0) / safe, (k_w - c0) / safe)
         moving = (by >= 2) & (arg > 0.0) & (arg < 1.0)
@@ -626,21 +673,18 @@ def velocity_distribution_vjp(
         c2 = 0.5 * sign * x * vv * vv
         a = edge(lo_by_a, c0, c2)
         e = edge(hi_by_a, c0, c2)
-        # A piece without substitution takes the graded rule mapped onto the
-        # piece's interval [a, e].
+        # Integrate with the graded rule mapped onto the interval [a, e].
         t = a[:, None] + (e - a)[:, None] * unit_t[None, :]
         w = (e - a)[:, None] * unit_w[None, :]
         f_plain = read(y, m, p, c0[:, None] + c2[:, None] * t * t, k_c)
-        # A node that the map rounds onto t = 1 gets a zero factor. The nodes
-        # of the forward computation lie inside t < 1. Dropping a node at
-        # t = 1 keeps both (1 - t^2)^(-b) and the slope of (1 - t^2)^(-b)
-        # finite.
+        # Set the factor (1 - t^2)^(-b) to zero at a node that rounds to t = 1.
+        # --> The factor and its derivative are then finite.
         one = 1.0 - t * t
         inner = one > 0.0
         factor = jnp.where(inner, jnp.where(inner, one, 1.0) ** (-b), 0.0)
         plain = jnp.sum(w * factor * f_plain, axis=1)
-        # The substituted last piece: 1 - t = w^p with p = 1/(1 - b), for w on
-        # [0, (1 - a)^(1 - b)].
+        # Integrate the substituted last piece: 1 - t = w^p with p = 1/(1 - b), for
+        # w on [0, (1 - a)^(1 - b)].
         if bool(np.any(substituted)):
             power = 1.0 / (1.0 - b)
             top = jnp.where(substituted_a, 1.0 - a, 1.0) ** (1.0 - b)
@@ -677,11 +721,9 @@ def velocity_distribution_vjp(
     return _table_cotangent(model, arrays, params_of, c_y, c_m, c_p), explicit
 
 
-# The largest difference allowed between G computed by the JAX copy
-# (`_g_twin`) and G computed by the route, relative to the route's G and to
-# the largest absolute value of the route's G. The value 1e-12 is above the
-# float64 rounding unit, 2.2e-16, and far below the 1e-6 bound that the
-# gradient serves.
+# Set the largest difference allowed between G computed by the JAX copy
+# (`_g_twin`) and G computed by the route, relative to the route's G plus the
+# largest absolute value of the route's G.
 _G_TOLERANCE = 1e-12
 
 
@@ -741,8 +783,8 @@ def _cumulative_twin(
     """Return `cumulative_df` at the value q as a JAX expression, at the
     Gauss-Legendre order `order` where the host's doubling converged.
 
-    The JAX expression uses the panels and nodes of `cumulative_df` and reads
-    F by the lookup `a`, whose arrays are JAX inputs."""
+    The JAX expression uses the subintervals and nodes of `cumulative_df` and
+    reads F by the lookup `a`, whose arrays are JAX inputs."""
     k_0 = float(arrays.params[lk.K_0])
     if order == 0:
         return _below_mass(a.params, kinds, q)
@@ -832,7 +874,8 @@ def _g_twin(
     )
     fixed = (jnp.asarray(arrays.k), jnp.asarray(arrays.width), jnp.asarray(arrays.n))
     lq, lb = edf._lq, edf._lb
-    yu = edf._yu[::-1]  # The upper branch's order, from Q_mid toward Q_end.
+    # Reverse the nodes of the upper branch, so that they run from Q_mid to Q_end.
+    yu = edf._yu[::-1]
     scale = edf.scale
 
     def tables(y: Any, m: Any, params: Any) -> tuple[Any, Any, Any, Any]:
@@ -990,9 +1033,10 @@ def _row_transpose(
     losvd: Array,
     c: Array,
     check: bool = False,
-) -> tuple[list[tuple[Array, Array]], list[tuple[Array, Array]]]:
+) -> tuple[list[tuple[Array, Array, Array]], list[tuple[Array, Array, Array]]]:
     """Return the transpose of row `i`: the K values of every reading of F
-    and of G, each with the cotangent that the reading takes.
+    and of G, each with the cotangent that the reading takes and the depth
+    by which the row reads it (NaN where the row reads by K).
 
     Without `check`, the function runs the row's rule once and collects the
     readings (`_row_reads`). With `check`, the function reruns the row and
@@ -1001,14 +1045,15 @@ def _row_transpose(
     (`_row_by_levels`) and requires the row built level by level to equal the
     rerun row bit for bit.
 
-    Raises ResultError when the recomputed panels differ from the stored
-    panels, and, with `check`, when either bit-for-bit comparison fails."""
+    Raises ResultError when the recomputed subintervals differ from the stored
+    subintervals, and, with `check`, when either bit-for-bit comparison
+    fails."""
     rule, _ = route.rule(r2d)
     vp, wp = route.panels(r2d)[:2]
     if vp.tobytes() != v_nodes.tobytes() or wp.tobytes() != v_weights.tobytes():
         raise ResultError(
-            f"At the radius index {i}, the velocity panels recomputed differ from the "
-            "stored velocity panels."
+            f"At the radius index {i}, the velocity subintervals recomputed differ "
+            "from the stored velocity subintervals."
         )
     if not check:
         d, va, inv, collect = _row_reads(route, r2d, vp, wp, rule)
@@ -1033,39 +1078,39 @@ def _row_transpose(
             )
     c_d = (c - 2.0 * wp * float(c @ (d / norm))) / norm
     c_velocity = np.bincount(inv, weights=c_d, minlength=len(va))
-    f_reads: list[tuple[Array, Array]] = []
-    g_reads: list[tuple[Array, Array]] = []
-    for kind, velocity, k, w in collect:
-        if kind == "P":
-            continue
+    f_reads: list[tuple[Array, Array, Array]] = []
+    g_reads: list[tuple[Array, Array, Array]] = []
+    for kind, velocity, ku, w in (e for e in collect if e[0] in ("F", "G")):
         into = f_reads if kind == "F" else g_reads
-        into.append(
-            (np.asarray(k).ravel(), (c_velocity[velocity][:, None] * w).ravel())
-        )
+        cw = (c_velocity[velocity][:, None] * w).ravel()
+        into.append((ku[..., 0].ravel(), cw, ku[..., 1].ravel()))
     return f_reads, g_reads
 
 
 def _row_cotangent(
     route: Any, lookup: tuple[LookupArrays, LookupKinds], shift: float, *args: Any
-) -> tuple[list[Array], list[tuple[Array, Array]]]:
+) -> tuple[list[Array], list[tuple[Array, Array, Array]]]:
     """Return the transpose of one row (`_row_transpose`) with the readings
     of F already carried onto the lookup's arrays.
 
-    The function drops the readings of F with zero cotangent and reads F with
-    the route's shift inside the exponent. The result for F is a list of
-    arrays the size of the lookup's arrays, never the list of readings. The
-    readings of G are returned unchanged."""
+    The function drops the readings of F with zero cotangent and reads F, as
+    the row reads it, by the depth where the depth is finite and by K
+    elsewhere, with the route's shift inside the exponent. The result for F
+    is a list of arrays the size of the lookup's arrays, never the list of
+    readings. The readings of G are returned unchanged."""
     f_reads, g_reads = _row_transpose(route, *args)
     leaves, read = _lookup_reader(*lookup)
-    k = np.concatenate([k for k, _ in f_reads]) if f_reads else np.zeros(0)
-    c = np.concatenate([w for _, w in f_reads]) if f_reads else np.zeros(0)
+    k = np.concatenate([k for k, _, _ in f_reads]) if f_reads else np.zeros(0)
+    c = np.concatenate([w for _, w, _ in f_reads]) if f_reads else np.zeros(0)
+    u = np.concatenate([u for _, _, u in f_reads]) if f_reads else np.zeros(0)
     keep = c != 0.0
-    return _read_sums(leaves, read, k[keep], c[keep], 0.0, shift), g_reads
+    sums = _read_sums(leaves, read, k[keep], c[keep], 0.0, shift, u[keep])
+    return sums, g_reads
 
 
 def _row_cotangent_worker(
     args: tuple[Any, ...],
-) -> tuple[list[Array], list[tuple[Array, Array]]]:
+) -> tuple[list[Array], list[tuple[Array, Array, Array]]]:
     """Run `_row_cotangent` in a pool process, on the process's route, after
     setting the route's kept ranges to the table's kept ranges."""
     route = WORKER["route"]
@@ -1153,7 +1198,8 @@ def losvd_rows_vjp(
     ResultError
         If the route reads the DF without a lookup.
     ResultError
-        If the panels of a row, recomputed, differ from the stored panels.
+        If the subintervals of a row, recomputed, differ from the stored
+        subintervals.
     ResultError
         With ``settings.check_rows``, if a row recomputed by the row's rule
         differs from the stored row in any bit, or if the row computed again
@@ -1183,7 +1229,7 @@ def losvd_rows_vjp(
     The route reads F as :math:`10^{\log_{10}F - c_{\rm s}}`, with the shift
     :math:`c_{\rm s}` held fixed. The shift cancels in a normalized row. The
     transpose also holds fixed: the radii of the rows, the kept ranges, the
-    layouts, the panels and layers of every level, the numbers of angle
+    layouts, the subintervals and layers of every level, the numbers of angle
     nodes, and the map toward K = 0 with the exponent of the boundary form as the
     route computed the map.
 
@@ -1228,35 +1274,39 @@ def losvd_rows_vjp(
             shift,
         )
         for i, row in enumerate(table.rows)
-        # A row whose cotangent is zero adds nothing: every reading of the row
-        # carries a zero weight, and `_row_cotangent` drops zero weights.
+        # Skip a row whose cotangent is None or zero.
+        # --> Such a row adds nothing to the sums.
         if cotangent[i] is not None and np.any(np.asarray(cotangent[i]))
     ]
     n_workers = min(get_cores(), len(args))
     if n_workers > 1:
-        # The pool runs `_row_cotangent` on each row, and `pool.map` returns
-        # the results in row order.
+        # Transpose the rows in parallel processes, with the results in row order.
         with new_pool(n_workers, route) as pool:
             parts = pool.map(_row_cotangent_worker, args, chunksize=1)
     else:
         parts = [_row_cotangent(route, a[8], a[9], *a[:7]) for a in args]
-    # The cotangents of the rows on the lookup's arrays, summed in row order.
+    # Sum the cotangents of the rows on the lookup's arrays, in row order.
     sums = [np.zeros(np.shape(a)) for a in leaves]
     for row_sums, _ in parts:
         for i, part in enumerate(row_sums):
             sums[i] += part
-    g_k = [k for _, g in parts for k, _ in g]
-    g_weights = [w for _, g in parts for _, w in g]
+    g_k = [k for _, g in parts for k, _, _ in g]
+    g_weights = [w for _, g in parts for _, w, _ in g]
+    g_depths = [u for _, g in parts for _, _, u in g]
     out = _table_cotangent(model, arrays, params_of, *sums)
     if g_k:
-        # The rows read G. The transpose of G runs through the JAX copy of G,
-        # after a check that the JAX copy reproduces the route's G.
+        # Transpose G through its JAX copy (`_g_twin`), after a check that the copy
+        # reproduces the route's G.
+        # --> Both evaluations take the depths that the rows used (`held`).
         edf = route._df()
         q = np.concatenate(g_k)
+        held = np.concatenate(g_depths)
         c_g = np.concatenate(g_weights)
         g_tables, g_read = _g_twin(model, edf, shift, basis.lookup)
-        value, back = jax.vjp(lambda y, m, p: g_read(g_tables(y, m, p), q), *leaves)
-        host = edf.G(q)
+        value, back = jax.vjp(
+            lambda y, m, p: g_read(g_tables(y, m, p), q, held), *leaves
+        )
+        host = edf.G(q, held)
         scale_g = float(np.max(np.abs(host))) if host.size else 0.0
         if not np.allclose(
             np.asarray(value), host, rtol=_G_TOLERANCE, atol=_G_TOLERANCE * scale_g
@@ -1277,7 +1327,7 @@ def _row_weights(stencil: Any, i: int, p: Array, xi: Array) -> tuple[Array, Arra
     For each position, the function returns the indices into the table's
     flat values and one weight per index. The value at a position is the sum
     of the weights times the flat values at the indices. A position in a
-    panel that row `i` does not have gets zero weights."""
+    subinterval that row `i` does not have gets zero weights."""
     m = stencil.lattice.rules.vp_nodes
     half0 = int(stencil.off[i]) + (int(stencil.off[i + 1]) - int(stencil.off[i])) // 2
     units = stencil.lattice.panel_units(int(stencil._layout[i]))
@@ -1356,15 +1406,17 @@ def losvd_read_vjp(
     to the normalized values ``row.losvd[0]`` of each row.
 
     The forward reading is `observables.core._read_losvd`, in internal
-    units. The forward reading is linear in the rows. The weights of the
-    forward reading are the stencil's Lagrange weights between rows, the
-    ratio of panel widths, and the barycentric weights of each sub-panel
-    through the sub-panel's nodes. The radii, the velocities and the table's
-    breaks set every weight. The transpose scatters the cotangent back onto
-    the rows with the weights of the forward reading. A row that no pair
-    reads gets zeros. The argument `reader` is the pair (route, stencil) of
-    the forward reading, kept on the table (`observables.core._reader_of`),
-    and the caller passes the pair in.
+    units. The forward reading is linear in the rows. Each weight of the
+    forward reading is the product of three factors: the stencil's Lagrange
+    weight of the row, the ratio of the subinterval's width in the row to the
+    subinterval's width at the radius, and the coefficient of the node in the
+    barycentric interpolation through the nodes of the part of the subinterval
+    that holds the velocity. The rows' radii, the rows' breaks, the pairs'
+    radii and velocities, and the breaks at the pairs' radii set every weight.
+    The transpose scatters the cotangent back onto the rows with the weights of
+    the forward reading. A row that no pair reads gets zeros. The argument
+    `reader` is the pair (route, stencil) of the forward reading, kept on the
+    table (`observables.core._reader_of`), and the caller passes the pair in.
     """
     route, stencil = reader
     return _stencil_read_vjp(
@@ -1397,13 +1449,12 @@ def aperture_losvd_vjp(
     the weights and the breaks of each value. When `record` is given, the
     record comes from the stage run that made `result`, so the record matches
     `result` by construction. When `record` is None, the function recomputes
-    the panels as the stage computed the panels, on the extrema that the
-    table's apertures kept, and requires the recomputed distribution to equal
-    `result` bit for bit. Each value of the result is linear in the table's
-    rows through the recorded readings. The transpose is therefore the
-    transpose of the table reading (`_stencil_read_vjp`), with the cotangent
-    of each velocity node spread over the node's radii by the node's
-    weights.
+    the subintervals as the stage computed the subintervals, on the extrema
+    that the table's apertures kept, and requires the recomputed distribution
+    to equal `result` bit for bit. Each value of the result is linear in the
+    table's rows through the recorded readings. The transpose is therefore the
+    transpose of the table reading (`_stencil_read_vjp`), with the cotangent of
+    each velocity node spread over the node's radii by the node's weights.
 
     Raises
     ------
@@ -1424,8 +1475,8 @@ def aperture_losvd_vjp(
     rules = ellipse_rules(settings)
     route = ellipse_route(model, rules, with_df=False)
     route.vrad_kept, route.vk_kept = table.kept.v_rad, table.kept.v_k
-    # The extrema that earlier apertures on the table computed, kept on the
-    # table.
+    # Share the extrema of `EllipseRoute.f_extrema` among the apertures on this
+    # table, through table.extrema.
     route._fext = table.extrema.setdefault((model.identity, rules), {})
     stencil = table_stencil(route, table)
     if record is not None:

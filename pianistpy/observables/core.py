@@ -57,7 +57,7 @@ from ._ellipse_model import ellipse_route
 from ._losvd_stages import ellipse_rules, panel_table_of, shared_pool
 from ._panels import panels, read_panels
 from ._projection import dispersion_table_reader, surface_density_reader
-from .aperture import Aperture
+from .aperture import Aperture, plain_lengths
 from .stages import (
     INNER_DISK_TOLERANCE,
     DispersionProfile,
@@ -87,11 +87,30 @@ class LosTable:
     therefore projected once. Building a LosTable starts parallel
     processes, one per core set by `set_cores`.
 
+    A LosTable built with ``losvd=False`` holds the intrinsic velocity
+    dispersions and the projected velocity dispersion of each component, and
+    no line-of-sight velocity distribution. `sigma_r`, `sigma_t`,
+    `sigma_los`, `sigma_los_aperture` and `pdf_v` given such a table return
+    the values that they return given the model, bit for bit, with the
+    dispersions built once.
+
     Parameters
     ----------
     model : Model
         The model to project. The model has one component, or the model is
         a superposition of components (`superpose`).
+    losvd : bool, optional
+        Whether the construction builds the table's line-of-sight velocity
+        distributions. With ``True``, every distribution, one per row. With
+        ``False``, the construction builds the intrinsic velocity
+        dispersions and the projected velocity dispersion of each component
+        only, and starts no parallel process. In ver. 1.0.2 the
+        default is ``True``, and a call that reads velocity distributions
+        (`losvd`, `aperture_losvd`, `ProjectedSampler`) refuses a table built
+        with ``losvd=False``; in a later version the default is planned to
+        become ``False``, with such a call building the velocity
+        distributions it reads and keeping them. ``losvd=True`` written out
+        reads the same before and after that change.
 
     Attributes
     ----------
@@ -106,20 +125,28 @@ class LosTable:
         The surface density and the line-of-sight velocity dispersion over
         projected radius. For a superposition, `projected` belongs to the
         first component.
-    kept : KeptRanges
+    kept : KeptRanges or None
         The ranges of projected radius over which the velocity quadrature
         of the table keeps two of the table's break velocities. For a
-        superposition, `kept` belongs to the first component.
-    table : LosvdTable
+        superposition, `kept` belongs to the first component. None for a
+        table built with ``losvd=False``.
+    table : LosvdTable or None
         The line-of-sight velocity distributions over projected radius. For
-        a superposition, `table` belongs to the first component.
+        a superposition, `table` belongs to the first component. None for a
+        table built with ``losvd=False``.
     validation : ValidationReport
-        The checks of the table. Each check holds its relative error and
-        the projected radius where the check's relative error is largest. The
-        report's tier (``validation.tier``) is the band of the worst
-        relative error among the table's checks and the model's own
+        The checks of the table. Each check holds its relative error. The
+        checks ``norm`` and ``second_moment`` hold the projected radius
+        where the check's relative error is largest, the checks ``unjudged``
+        and ``t_converged`` the first projected radius that fails the check,
+        and the checks ``certificate`` and ``layer_floor`` no radius
+        (`validate_table`). The report's tier (``validation.tier``) is the
+        band of the worst relative error among the table's checks and the model's own
         validation report. For a superposition, each check holds its
-        largest relative error over the components.
+        largest relative error over the components. A table built without
+        rows has no check of its own, and its tier is the model's tier; the
+        record of the projection's row placement is
+        ``projected.certificate``.
     parts : tuple of LosTable
         For a superposition, one LosTable per component, each built from
         the component as a model of one component. For a model of one
@@ -132,11 +159,15 @@ class LosTable:
         one potential.
     InputError
         If a setting of the ``observables`` group is outside its valid
-        range: ``n_projection_nodes`` below 20, or ``rows_route`` other than
-        ``"kernel"`` or ``"numpy"``.
+        range: ``n_projection_nodes`` below 20, or, for a table built with
+        ``losvd=True``, ``rows_route`` other than ``"kernel"`` or
+        ``"numpy"``.
     AccuracyError
         If the model's or the table's relative error is above
         :math:`10^{-2}` and the settings do not set ``write_anyway=True``.
+    AccuracyError
+        If the projection gives a negative squared line-of-sight
+        dispersion at a projected radius, whatever the settings.
     ResultError
         If an intermediate result fails a check that the next step of the
         computation needs. Examples are a degenerate model, and a ``losvd``
@@ -178,15 +209,37 @@ class LosTable:
     table: LosvdTable
     validation: ValidationReport
 
-    def __init__(self, model: Model) -> None:
+    def __init__(self, model: Model, losvd: bool = True) -> None:
         if not isinstance(model, Model):
             raise InputError(
                 "A LosTable is built from a Model; the value given is not a Model."
             )
+        self._build(model, None, with_rows=bool(losvd))
+
+    @classmethod
+    def _for_radii(cls, model: Model, r_read: Array) -> "LosTable":
+        """Return the LosTable of `model` whose table holds only the rows of
+        the stretches that a read at the projected radii `r_read`, in
+        internal units, needs (`stages.losvd_table`). Each row equals the
+        row of ``LosTable(model)``; the validation covers the rows built."""
+        self = cls.__new__(cls)
+        self._build(model, r_read)
+        return self
+
+    def _build(
+        self, model: Model, r_read: Array | None, with_rows: bool = True
+    ) -> None:
+        """Build the tables of `model`, all stretches where `r_read` is None,
+        and no row where `with_rows` is False."""
         views = _views(model)
         if len(views) > 1:
             self.model = model
-            self.parts = tuple(LosTable(view) for view in views)
+            self.parts = tuple(
+                LosTable(view, with_rows)
+                if r_read is None
+                else LosTable._for_radii(view, r_read)
+                for view in views
+            )
             first = self.parts[0]
             self.profile, self.projected = first.profile, first.projected
             self.kept, self.table = first.kept, first.table
@@ -197,18 +250,28 @@ class LosTable:
         self.model = model
         self.profile = _held_profile(model)
         self.projected = projected_dispersion(model, self.profile, settings)
-        # kept_ranges and losvd_table read one route. Inside shared_pool,
-        # the route's parallel processes start once for both calls.
+        if not with_rows:
+            # Set the attributes of a table built without rows.
+            # --> The report has no check of its own, so its tier is the model's tier.
+            self.kept = None  # type: ignore[assignment]
+            self.table = None  # type: ignore[assignment]
+            self.validation = ValidationReport(
+                keys=(), checks={}, parents_level=model.validation.level
+            )
+            return
+        # Start the parallel processes once for both kept_ranges and losvd_table.
         with shared_pool():
             self.kept = kept_ranges(model, self.projected, settings)
-            self.table = losvd_table(model, self.kept, self.projected, settings)
+            self.table = losvd_table(
+                model, self.kept, self.projected, settings, r_read=r_read
+            )
         self.validation = _with_parent(
             validate_table(self.table, self.projected), model.validation.level
         )
         what = f"The LosTable of {model.components[0].name!r}"
         _announce(what, self.validation)
-        # A table whose relative error is above 1e-2 raises AccuracyError
-        # unless the settings set write_anyway=True.
+        # Raise AccuracyError for a table whose relative error is above 1e-2, unless
+        # the settings set write_anyway=True.
         refuse_unless_asked(what, self.validation, settings)
 
     def to(self, system: str, **kwargs: Any) -> "LosTable":
@@ -266,12 +329,27 @@ class LosTable:
             aperture.
         """
         for part in self.parts:
-            part.table.close_pools()
+            if part.table is not None:
+                part.table.close_pools()
+
+
+def _refuse_without_rows(parts: tuple[LosTable, ...], caller: str) -> None:
+    """Raise InputError where a part of `parts` was built with
+    ``losvd=False``.
+
+    `caller` names the public function or class that reads the velocity
+    distributions. The message gives the call that builds them."""
+    if any(part.table is None for part in parts):
+        raise InputError(
+            f"{caller} reads the line-of-sight velocity distributions, and this "
+            "LosTable was built with losvd=False. pp.LosTable(model, losvd=True) "
+            "builds the velocity distributions."
+        )
 
 
 def _with_parent(report: ValidationReport, level: int) -> ValidationReport:
-    """Return a copy of `report` whose parents' tier level is the larger of
-    the report's own parents' tier level and `level`."""
+    """Return a copy of `report` whose ``parents_level`` is the larger of the
+    report's own ``parents_level`` and `level`."""
     return ValidationReport(
         keys=report.keys,
         checks=report.checks,
@@ -280,15 +358,15 @@ def _with_parent(report: ValidationReport, level: int) -> ValidationReport:
 
 
 log = logging.getLogger("pianistpy")
-# losvd and aperture_losvd build the LosTable of a Model at every call on a
-# Model. _TABLE_HINT records whether the log message that suggests keeping
-# the LosTable has been written in this process, so that the message is
-# written once per process.
+# Record whether `_table_of` has written its log message in this process.
+# --> The message is then written once per process.
 _TABLE_HINT = {"given": False}
 
 
-def _table_of(model: Model, caller: str) -> LosTable:
-    """Return the `LosTable` of `model` for the public function `caller`.
+def _table_of(model: Model, caller: str, r_read: Array | None = None) -> LosTable:
+    """Return the `LosTable` of `model` for the public function `caller`,
+    with the rows that a read at the projected radii `r_read` needs, or all
+    rows where `r_read` is None (`LosTable._for_radii`).
 
     At the first call in the process, a log message at level WARNING
     suggests keeping the LosTable with ``pp.LosTable(model)`` for further
@@ -301,7 +379,7 @@ def _table_of(model: Model, caller: str) -> LosTable:
             "built once.",
             caller,
         )
-    return LosTable(model)
+    return LosTable(model) if r_read is None else LosTable._for_radii(model, r_read)
 
 
 def _announce(what: str, report: ValidationReport) -> None:
@@ -357,10 +435,8 @@ def _held_profile(view: Model) -> DispersionProfile:
 
 
 def _refuse_unless_asked(model: Model) -> None:
-    # A model whose relative error is above 1e-2 is accepted as an input
-    # only when the model's settings set write_anyway=True. The validation
-    # report of a superposition holds each check at its largest relative
-    # error over the components.
+    # Raise AccuracyError for a model whose relative error is above 1e-2, unless
+    # the model's settings set write_anyway=True.
     refuse_unless_asked(
         f"The model {model.components[0].name!r}", model.validation, model.settings
     )
@@ -370,18 +446,27 @@ def _worst(reports: list[ValidationReport]) -> ValidationReport:
     """Return one report from the reports of the components.
 
     Each check of the returned report is the component check with the
-    largest relative error. The parents' tier level of the returned report
-    is the largest parents' tier level among `reports`."""
+    highest level, and among checks of that level the one with the largest
+    relative error, a NaN error counting as the largest; so the choice does
+    not depend on the order of `reports`. The ``parents_level`` of the returned
+    report is the highest level over the components' own levels and the
+    components' ``parents_level`` values."""
     keys = reports[0].keys
     checks = {}
     for key in keys:
         present = [r.checks[key] for r in reports if key in r.checks]
         if present:
-            checks[key] = max(present, key=lambda check: check.error)
+            checks[key] = max(
+                present,
+                key=lambda check: (
+                    check.level,
+                    np.inf if np.isnan(check.error) else check.error,
+                ),
+            )
     return ValidationReport(
         keys=keys,
         checks=checks,
-        parents_level=max(r.parents_level for r in reports),
+        parents_level=max(max(r.level, r.parents_level) for r in reports),
     )
 
 
@@ -439,20 +524,31 @@ def _length_factor(model: Model) -> float:
     return float(factor)
 
 
-def _internal_length(model: Model, value: Any) -> Array:
+def _internal_length(model: Model, value: Any, name: str) -> Array:
     """Return a length given in the model's unit system in internal units.
 
     In the physical system, `value` is a float in parsecs or an Astropy
-    quantity of any length unit."""
+    quantity of any length unit. In the internal and the model systems, a
+    quantity raises InputError that names the argument `name`, the unit and
+    the system."""
     if hasattr(value, "unit"):
+        if model.units.system != "physical":
+            raise InputError(
+                f"The argument {name} is a quantity in {value.unit}. The model's "
+                f"{model.units.system} system reads lengths in the scale radius "
+                "r_0, which has no physical length there; pass plain floats in r_0."
+            )
         value = value.to_value("pc")
     return np.asarray(value, dtype=np.float64) / _length_factor(model)
 
 
 def _internal_aperture(model: Model, aperture: Aperture) -> Aperture:
     """Return `aperture` with its lengths converted from the model's unit
-    system to internal units. The conversion takes `float` of each length,
-    so in the physical system a length must be a float in parsecs."""
+    system to internal units. In the physical system, a length is a float
+    in parsecs or an Astropy quantity of any length unit. In the internal and
+    the model systems, a quantity raises InputError."""
+    system = model.units.system
+    aperture = plain_lengths(aperture, system, f"A model in the {system} system")
     factor = _length_factor(model)
     if factor == 1.0:
         return aperture
@@ -463,7 +559,7 @@ def _internal_aperture(model: Model, aperture: Aperture) -> Aperture:
     return dataclasses.replace(
         aperture,
         r_off=float(aperture.r_off) / factor,
-        r_ape=scaled(aperture.r_ape),
+        r_ap=scaled(aperture.r_ap),
         side_x=scaled(aperture.side_x),
         side_y=scaled(aperture.side_y),
     )
@@ -516,6 +612,13 @@ def sigma_los(source: Model | LosTable, r_2d: ArrayLike) -> Array:
         If `source` is a `Model` whose relative error is above
         :math:`10^{-2}` and whose settings do not set
         ``write_anyway=True``.
+    AccuracyError
+        If the squared line-of-sight dispersion is negative at a tabulated
+        projected radius or where it is read between two, whatever the
+        settings.
+    InputError
+        If `r_2d` is an Astropy quantity and the model is in the internal
+        or the model system.
     InputError
         If a radius lies inside the innermost or beyond the outermost
         projected radius that the model tabulates. The call does not
@@ -566,7 +669,7 @@ def sigma_los(source: Model | LosTable, r_2d: ArrayLike) -> Array:
             "The source of sigma_los must be a Model or a LosTable; the "
             "source given is neither."
         )
-    x = _internal_length(model, r_2d)
+    x = _internal_length(model, r_2d, "r_2d")
     if len(projected) == 1:
         value = projected[0].read(x.ravel())[1][0].reshape(x.shape)
         return _velocity(model, value)
@@ -582,17 +685,17 @@ def sigma_los(source: Model | LosTable, r_2d: ArrayLike) -> Array:
 def sigma_los_aperture(source: Model | LosTable, aperture: Aperture) -> float:
     r"""Return the line-of-sight velocity dispersion inside an aperture.
 
-    The line-of-sight velocity dispersion :math:`\sigma_{\rm ape}` inside
+    The line-of-sight velocity dispersion :math:`\sigma_{\rm ap}` inside
     an aperture is the square root of the second moment of the
     line-of-sight velocity over the aperture, weighted by the surface
-    density. Given a `Model`, the call computes the projected dispersion
-    only at the projected radii that the aperture covers. Given a
-    `LosTable`, the call computes :math:`\sigma_{\rm ape}` as the square
-    root of the second moment of the distribution that `aperture_losvd`
-    returns. The call then compares the second moment of the aperture
-    distribution with :math:`\sigma_{\rm ape}^2` computed from the
-    projected dispersion. The relative difference enters the validation
-    report of the aperture distribution.
+    density. Given a `Model`, the call computes the model's projected
+    dispersion, the one a `LosTable` holds, and integrates it over the
+    aperture. Given a
+    `LosTable`, the call reads the table's projected dispersion, whether or
+    not the table holds velocity distributions, and returns the value of the
+    call given the model. The second moment of the velocity distribution in
+    the aperture is `aperture_losvd`'s, whose validation compares it with
+    :math:`\sigma_{\rm ap}^2`.
 
     Parameters
     ----------
@@ -602,12 +705,14 @@ def sigma_los_aperture(source: Model | LosTable, aperture: Aperture) -> float:
         The aperture, built by `Aperture.circle` or `Aperture.rectangle`.
         The unit of the aperture's lengths is the scale radius :math:`r_0`
         in the internal and the model systems, and the parsec in the
-        physical system (`Model.to`). Each length is a float.
+        physical system (`Model.to`). Each length is a float; in the
+        physical system, an Astropy quantity of any length unit is also
+        accepted.
 
     Returns
     -------
-    sigma_ape : float or Quantity
-        Line-of-sight velocity dispersion :math:`\sigma_{\rm ape}` inside
+    sigma_ap : float or Quantity
+        Line-of-sight velocity dispersion :math:`\sigma_{\rm ap}` inside
         the aperture. In the internal system, a float in internal units. In
         the model system, a float in units of :math:`(G M_0/r_0)^{1/2}`. In
         the physical system, an Astropy quantity in km/s.
@@ -624,6 +729,15 @@ def sigma_los_aperture(source: Model | LosTable, aperture: Aperture) -> float:
         If `source` is a `Model` whose relative error is above
         :math:`10^{-2}` and whose settings do not set
         ``write_anyway=True``.
+    AccuracyError
+        Whatever the settings, if the projected mass inside the innermost
+        tabulated projected radius must be estimated and the slope of the
+        surface density between the first two tabulated projected radii is
+        not below 2, or if the squared line-of-sight dispersion is negative at
+        a projected radius that the call reads.
+    InputError
+        If a length of the aperture is an Astropy quantity and the model is
+        in the internal or the model system.
     InputError
         If the aperture fails one of four conditions: the aperture lies
         wholly outside the tabulated projected radii; a centered circle's
@@ -632,25 +746,10 @@ def sigma_los_aperture(source: Model | LosTable, aperture: Aperture) -> float:
         radius; or the part of the aperture inside the innermost tabulated
         projected radius carries more than :math:`10^{-6}` of the
         aperture's weight.
-    AccuracyError
-        If `source` is a `LosTable`, the aperture distribution's relative
-        error is above :math:`10^{-2}`, and the settings do not set
-        ``write_anyway=True``.
     ResultError
         If `source` is a `Model` and an intermediate result fails a check
         that the next step of the computation needs, such as values that
         are not finite for a degenerate model.
-    WorkerError
-        If `source` is a `LosTable`, more than one core is set by
-        `set_cores`, and a parallel process of the call ends before
-        finishing its task. The usual cause is a lack of memory.
-
-    Warns
-    -----
-    AccuracyWarning
-        If `source` is a `LosTable` and the relative error of the aperture
-        distribution, or of the `LosTable`, is above :math:`10^{-4}` (tier
-        ``"warned"``).
 
     See Also
     --------
@@ -660,22 +759,18 @@ def sigma_los_aperture(source: Model | LosTable, aperture: Aperture) -> float:
 
     Notes
     -----
-    Given a `Model`, the call evaluates
+    The call evaluates
 
     .. math::
 
-        \sigma_{\rm ape}^2 = \frac{\int_A \Sigma\,\sigma_{\rm los}^2\,{\rm d}A}
+        \sigma_{\rm ap}^2 = \frac{\int_A \Sigma\,\sigma_{\rm los}^2\,{\rm d}A}
         {\int_A \Sigma\,{\rm d}A},
 
     with :math:`A` the aperture, :math:`\Sigma` the surface density and
     :math:`\sigma_{\rm los}` the line-of-sight velocity dispersion. For a
     superposition of components :math:`k` with weights :math:`w_k`, the
     numerator integrates :math:`\sum_k w_k \Sigma_k \sigma_{{\rm los},k}^2`
-    and the denominator integrates :math:`\sum_k w_k \Sigma_k`. Given a
-    `LosTable`, the call sums the second moments of the components'
-    aperture distributions with the weights :math:`w_k M_k`, with
-    :math:`M_k` the projected mass of component :math:`k` inside the
-    aperture.
+    and the denominator integrates :math:`\sum_k w_k \Sigma_k`.
 
     References
     ----------
@@ -690,38 +785,15 @@ def sigma_los_aperture(source: Model | LosTable, aperture: Aperture) -> float:
     >>> bool(sigma > 0.0)
     True
     """
-    if isinstance(source, LosTable):
-        model = source.model
-        inside = _internal_aperture(model, aperture)
-        moments, masses = [], []
-        for part in source.parts:
-            settings = part.model.settings
-            result = _aperture_losvd(
-                part.model, part.table, part.projected, inside, settings
-            )
-            moments.append(
-                float(result.record["m2_file"]) / float(result.record["norm_file"])
-            )
-            masses.append(result.mass[0])
-            reference = aperture_dispersion(part.projected, inside, settings)
-            what = f"The aperture distribution of {part.model.components[0].name!r}"
-            report = _with_parent(
-                validate_aperture(result, reference), part.validation.level
-            )
-            _announce(what, report)
-            refuse_unless_asked(what, report, settings)
-        if len(source.parts) == 1:
-            value = np.sqrt(moments[0])
+    if isinstance(source, (Model, LosTable)):
+        if isinstance(source, Model):
+            model = source
+            projected = [_projected(view) for view in _views(source)]
         else:
-            weights = _weights(model)
-            value = np.sqrt(
-                float(mixture(weights, np.multiply(masses, moments)))
-                / float(mixture(weights, masses))
-            )
-    elif isinstance(source, Model):
-        model, settings = source, source.settings
+            model = source.model
+            projected = [part.projected for part in source.parts]
+        settings = model.settings
         inside = _internal_aperture(model, aperture)
-        projected = [_projected(view) for view in _views(source)]
         if len(projected) == 1:
             value = float(aperture_dispersion(projected[0], inside, settings)[0])
         else:
@@ -743,12 +815,21 @@ def _velocity_factor(model: Model) -> float:
     return float(getattr(one, "value", one))
 
 
-def _internal_velocity(model: Model, value: Any) -> Array:
+def _internal_velocity(model: Model, value: Any, name: str) -> Array:
     """Return a velocity given in the model's unit system in internal units.
 
     In the physical system, `value` is a float in km/s or an Astropy
-    quantity of any velocity unit."""
+    quantity of any velocity unit. In the internal and the model systems, a
+    quantity raises InputError that names the argument `name`, the unit and
+    the system."""
     if hasattr(value, "unit"):
+        if model.units.system != "physical":
+            raise InputError(
+                f"The argument {name} is a quantity in {value.unit}. The model's "
+                f"{model.units.system} system reads velocities in its own unit of "
+                "velocity, which has no physical value there; pass plain floats "
+                "in that unit."
+            )
         value = value.to_value("km / s")
     return np.asarray(value, dtype=np.float64) / _velocity_factor(model)
 
@@ -781,7 +862,7 @@ def _intrinsic(source: Model | LosTable, r: ArrayLike, which: int, what: str) ->
     intrinsic quantity as the surface density weights a projected
     quantity."""
     model, views, profiles = _profiles(source, what)
-    x = _internal_length(model, r)
+    x = _internal_length(model, r, "r")
     flat = x.ravel()
     reads = [np.asarray(profile.read(flat)[which][0]) for profile in profiles]
     if len(reads) == 1:
@@ -836,9 +917,16 @@ def sigma_r(source: Model | LosTable, r: ArrayLike) -> Array:
         :math:`10^{-2}` and whose settings do not set
         ``write_anyway=True``.
     InputError
+        If `r` is an Astropy quantity and the model is in the internal or
+        the model system.
+    InputError
         If a radius lies inside the innermost or beyond the outermost
-        radius that the model tabulates, or beyond the edge of a spatially
-        finite model. The call does not extrapolate.
+        radius that the model tabulates with a positive
+        :math:`\sigma_{\rm r}^2` and a positive auxiliary density, or
+        beyond the edge of a spatially finite model; on a spatially finite
+        model whose DF states no power law at the edge (`edge_limit` NaN),
+        beyond the outermost such radius short of the edge
+        (`DispersionProfile`). The call does not extrapolate.
     ResultError
         If `source` is a `Model` and an intermediate result fails a check
         that the next step of the computation needs, such as values that
@@ -853,8 +941,9 @@ def sigma_r(source: Model | LosTable, r: ArrayLike) -> Array:
     Notes
     -----
     For a superposition of components :math:`k` with weights :math:`w_k`,
-    densities :math:`\rho_k` and radial velocity dispersions
-    :math:`\sigma_{r,k}`,
+    radial velocity dispersions :math:`\sigma_{r,k}`, and densities
+    :math:`\rho_k` of each component's own model of mass 1 (the shared
+    density, not the weighted density of the superposed model),
 
     .. math::
 
@@ -919,9 +1008,16 @@ def sigma_t(source: Model | LosTable, r: ArrayLike) -> Array:
         :math:`10^{-2}` and whose settings do not set
         ``write_anyway=True``.
     InputError
+        If `r` is an Astropy quantity and the model is in the internal or
+        the model system.
+    InputError
         If a radius lies inside the innermost or beyond the outermost
-        radius that the model tabulates, or beyond the edge of a spatially
-        finite model. The call does not extrapolate.
+        radius that the model tabulates with a positive
+        :math:`\sigma_{\rm r}^2` and a positive auxiliary density, or
+        beyond the edge of a spatially finite model; on a spatially finite
+        model whose DF states no power law at the edge (`edge_limit` NaN),
+        beyond the outermost such radius short of the edge
+        (`DispersionProfile`). The call does not extrapolate.
     ResultError
         If `source` is a `Model` and an intermediate result fails a check
         that the next step of the computation needs, such as values that
@@ -935,8 +1031,9 @@ def sigma_t(source: Model | LosTable, r: ArrayLike) -> Array:
     Notes
     -----
     For a superposition of components :math:`k` with weights :math:`w_k`,
-    densities :math:`\rho_k` and tangential velocity dispersions
-    :math:`\sigma_{{\rm t},k}`,
+    tangential velocity dispersions :math:`\sigma_{{\rm t},k}`, and
+    densities :math:`\rho_k` of each component's own model of mass 1 (the
+    shared density, not the weighted density of the superposed model),
 
     .. math::
 
@@ -993,7 +1090,10 @@ def _reader_of(part: LosTable) -> tuple[Any, Any]:
 
 def _stencil_of(part: LosTable) -> tuple[Any, Any]:
     """Return a new route of one component, without the DF, and a new
-    stencil that interpolates the component's table between its rows."""
+    stencil that interpolates the component's table between its rows.
+    A part built without rows raises InputError: the reader that reaches
+    this function without `losvd`'s check is `ProjectedSampler`."""
+    _refuse_without_rows((part,), "ProjectedSampler")
     model, table = part.model, part.table
     rules = ellipse_rules(model.settings)
     route = ellipse_route(model, rules, with_df=False)
@@ -1038,8 +1138,11 @@ def losvd(source: Model | LosTable, r_2d: ArrayLike, v: ArrayLike) -> Any:
     ----------
     source : Model or LosTable
         The model, or the `LosTable` of the model. Given a `Model`, the call
-        builds the model's `LosTable` at every call. For many calls on one
-        model, pass ``pp.LosTable(model)``.
+        builds, at every call, the rows of the model's `LosTable` that the
+        radii `r_2d` read, each equal to the row of the whole table; the
+        table's validation and its intervals that do not meet the tolerance
+        then cover those rows only. For many calls on one model, pass
+        ``pp.LosTable(model)``.
     r_2d : float, array-like or Quantity
         User-specified projected radii :math:`R_{\rm 2D}`. The unit is the
         scale radius :math:`r_0` in the internal and the model systems, and
@@ -1069,6 +1172,8 @@ def losvd(source: Model | LosTable, r_2d: ArrayLike, v: ArrayLike) -> Any:
     InputError
         If `source` is neither a `Model` nor a `LosTable`.
     InputError
+        If `source` is a `LosTable` built with ``losvd=False``.
+    InputError
         If `source` is a `Model` and building the model's `LosTable` raises
         InputError (see `LosTable`).
     AccuracyError
@@ -1081,13 +1186,25 @@ def losvd(source: Model | LosTable, r_2d: ArrayLike, v: ArrayLike) -> Any:
         If `source` is a `Model` and building the model's `LosTable` raises
         WorkerError (see `LosTable`).
     InputError
-        If a radius lies inside the innermost or beyond the outermost
-        projected radius of the table. The call does not extrapolate.
+        If `r_2d` or `v` is an Astropy quantity and the model is in the
+        internal or the model system.
+    InputError
+        If a radius lies inside the innermost projected radius of the
+        table, or beyond its outermost projected radius; a table of a
+        spatially finite model whose rows are not cut at the outer end
+        (``losvd.outer_mass_share``) is read up to the edge. The call does
+        not extrapolate.
     ResultError
         If a radius lies inside an interval of projected radius where the
         table does not meet its tolerance
-        (the attribute ``r_uncertified`` of ``LosTable.table``). The message gives the
-        interval and the reason.
+        (the attribute ``r_uncertified`` of ``LosTable.table``, and for a
+        superposition of each ``LosTable.parts[k].table``). The message
+        gives the interval and the reason.
+    ResultError
+        If the stored table is inconsistent at a radius: the stretch
+        between two break radii that holds the radius has no tabulated
+        radius, or the subinterval layout at the radius differs from the one
+        stored for its stretch.
 
     See Also
     --------
@@ -1124,9 +1241,14 @@ def losvd(source: Model | LosTable, r_2d: ArrayLike, v: ArrayLike) -> Any:
     (5,)
     """
     if isinstance(source, LosTable):
+        _refuse_without_rows(source.parts, "losvd")
         table = source
     elif isinstance(source, Model):
-        table = _table_of(source, "losvd")
+        # Build only the rows of the table that the interpolation at the projected
+        # radii r_2d needs.
+        r_read = np.asarray(_internal_length(source, r_2d, "r_2d"), dtype=np.float64)
+        _internal_velocity(source, v, "v")
+        table = _table_of(source, "losvd", r_read)
     else:
         raise InputError(
             "The source of losvd must be a Model or a LosTable; the "
@@ -1134,7 +1256,7 @@ def losvd(source: Model | LosTable, r_2d: ArrayLike, v: ArrayLike) -> Any:
         )
     model = table.model
     x, u = np.broadcast_arrays(
-        _internal_length(model, r_2d), _internal_velocity(model, v)
+        _internal_length(model, r_2d, "r_2d"), _internal_velocity(model, v, "v")
     )
     flat_x, flat_u = x.ravel(), u.ravel()
     if len(table.parts) == 1:
@@ -1147,10 +1269,8 @@ def losvd(source: Model | LosTable, r_2d: ArrayLike, v: ArrayLike) -> Any:
         surface = mixture(weights, surfaces)
         with np.errstate(invalid="ignore", divide="ignore"):
             value = np.where(surface > 0.0, moment / surface, 0.0)
-    # Each row's distribution is a probability density over all line-of-sight
-    # velocities, negative and positive, with unit integral. Dividing by one
-    # internal unit of velocity in the model's system gives the density per
-    # unit velocity of the model's system.
+    # Convert the density per internal unit of velocity to the density per unit
+    # velocity of the model's unit system.
     density = np.asarray(value, dtype=np.float64).reshape(x.shape)
     one = model.units.convert("velocity", 1.0, model.components[0].unit_profile)
     return density / one
@@ -1167,7 +1287,8 @@ def aperture_losvd(source: Model | LosTable, aperture: Aperture, v: ArrayLike) -
     with the squared
     aperture dispersion computed from the projected dispersion, without the
     distribution. The relative difference enters the validation report of
-    the aperture distribution.
+    the aperture distribution, with the difference of the distribution's
+    integral from one (the checks ``second_moment`` and ``norm``).
 
     Parameters
     ----------
@@ -1179,7 +1300,9 @@ def aperture_losvd(source: Model | LosTable, aperture: Aperture, v: ArrayLike) -
         The aperture, built by `Aperture.circle` or `Aperture.rectangle`.
         The unit of the aperture's lengths is the scale radius :math:`r_0`
         in the internal and the model systems, and the parsec in the
-        physical system (`Model.to`). Each length is a float.
+        physical system (`Model.to`). Each length is a float; in the
+        physical system, an Astropy quantity of any length unit is also
+        accepted.
     v : float, array-like or Quantity
         Line-of-sight velocity :math:`v`. The unit is the internal unit in
         the internal system, :math:`(G M_0/r_0)^{1/2}` in the model system,
@@ -1202,6 +1325,8 @@ def aperture_losvd(source: Model | LosTable, aperture: Aperture, v: ArrayLike) -
     InputError
         If `source` is neither a `Model` nor a `LosTable`.
     InputError
+        If `source` is a `LosTable` built with ``losvd=False``.
+    InputError
         If `source` is a `Model` and building the model's `LosTable` raises
         InputError (see `LosTable`).
     AccuracyError
@@ -1221,9 +1346,17 @@ def aperture_losvd(source: Model | LosTable, aperture: Aperture, v: ArrayLike) -
         radius; or the part of the aperture inside the innermost tabulated
         projected radius carries more than :math:`10^{-6}` of the
         aperture's weight.
+    InputError
+        If a length of the aperture, or `v`, is an Astropy quantity and the
+        model is in the internal or the model system.
     AccuracyError
         If the aperture distribution's relative error is above
         :math:`10^{-2}` and the settings do not set ``write_anyway=True``.
+    AccuracyError
+        Whatever the settings, if the projected mass inside the innermost
+        tabulated projected radius must be estimated and the slope of the
+        surface density between the first two tabulated projected radii is
+        not below 2.
     WorkerError
         If more than one core is set by `set_cores` and a parallel process
         of the call ends before finishing its task. The usual cause is a
@@ -1269,8 +1402,11 @@ def aperture_losvd(source: Model | LosTable, aperture: Aperture, v: ArrayLike) -
     (3,)
     """
     if isinstance(source, LosTable):
+        _refuse_without_rows(source.parts, "aperture_losvd")
         table = source
     elif isinstance(source, Model):
+        _internal_aperture(source, aperture)
+        _internal_velocity(source, v, "v")
         table = _table_of(source, "aperture_losvd")
     else:
         raise InputError(
@@ -1279,7 +1415,7 @@ def aperture_losvd(source: Model | LosTable, aperture: Aperture, v: ArrayLike) -
         )
     model = table.model
     inside = _internal_aperture(model, aperture)
-    u = np.abs(np.asarray(_internal_velocity(model, v), dtype=np.float64))
+    u = np.abs(np.asarray(_internal_velocity(model, v, "v"), dtype=np.float64))
     reads, masses = [], []
     for part in table.parts:
         settings = part.model.settings
@@ -1317,6 +1453,8 @@ def pdf_v(source: Model | LosTable, r: ArrayLike, v: ArrayLike) -> Any:
     second moment of the distribution against the velocity dispersion from
     the dispersion integral; and the change of the distribution when the angular
     quadrature is refined (`pianistpy.observables.stages.velocity_distribution`).
+    The tier of the distribution at a radius is the worse of the tier of
+    these checks and the tier of the model (`Model.validation`).
 
     Parameters
     ----------
@@ -1342,11 +1480,14 @@ def pdf_v(source: Model | LosTable, r: ArrayLike, v: ArrayLike) -> Any:
         :math:`(r, V)`, with the broadcast shape of `r` and `v`. The
         density integrates to one over :math:`V \geq 0`. The density is zero
         beyond the end of the support of the distribution function (DF).
-        For a Type II model, the support ends at
-        :math:`V_{\rm esc}/\sqrt{1 - r^2/r_{\rm a}^2}`, with
-        :math:`V_{\rm esc}` the escape velocity and :math:`r_{\rm a}` the
-        anisotropy radius. For every other model, the support ends at the
-        escape velocity :math:`V_{\rm esc}`. In the internal and the model
+        With :math:`P` the relative potential and :math:`K_{\rm c}` the
+        DF's floor value (0 where the DF has no floor), the support ends at
+        :math:`\sqrt{2(P - K_{\rm c})/(1 - r^2/r_{\rm a}^2)}` for a Type II
+        model, with :math:`r_{\rm a}` the anisotropy radius, and at
+        :math:`\sqrt{2(P - K_{\rm c})}` for every other model
+        (`VelocityDistribution`). For a DF without a floor, these are
+        :math:`V_{\rm esc}/\sqrt{1 - r^2/r_{\rm a}^2}` and the escape
+        velocity :math:`V_{\rm esc} = \sqrt{2P}`. In the internal and the model
         systems, a plain array per unit velocity of the system. In the
         physical system, an Astropy quantity in s/km.
 
@@ -1379,7 +1520,9 @@ def pdf_v(source: Model | LosTable, r: ArrayLike, v: ArrayLike) -> Any:
     -----
     AccuracyWarning
         If the relative error of the distribution at a radius is above
-        :math:`10^{-4}` (tier ``"warned"``).
+        :math:`10^{-4}` (tier ``"warned"``), or if the model's tier is
+        ``"warned"``, or ``"refused"`` with ``write_anyway=True``; the
+        distribution then carries the model's tier.
 
     See Also
     --------
@@ -1408,13 +1551,14 @@ def pdf_v(source: Model | LosTable, r: ArrayLike, v: ArrayLike) -> Any:
     (3,)
     """
     model, views, profiles = _profiles(source, "pdf_v")
-    x, u = np.broadcast_arrays(_internal_length(model, r), _internal_velocity(model, v))
+    x, u = np.broadcast_arrays(
+        _internal_length(model, r, "r"), _internal_velocity(model, v, "v")
+    )
     flat_x, flat_u = x.ravel(), u.ravel()
     value = np.zeros(flat_x.shape)
     weights = _weights(model)
-    # The loop computes each distinct radius once. One stable sort groups the
-    # indices of the pairs at each distinct radius, so the loop does not scan
-    # every pair for every radius. Each group keeps the pairs in input order.
+    # Group the indices of the pairs by distinct radius, each group in input order,
+    # and compute each distinct radius once.
     radii, inverse, counts = np.unique(flat_x, return_inverse=True, return_counts=True)
     groups = np.split(np.argsort(inverse, kind="stable"), np.cumsum(counts)[:-1])
     for radius, at in zip(radii, groups, strict=True):
@@ -1426,7 +1570,9 @@ def pdf_v(source: Model | LosTable, r: ArrayLike, v: ArrayLike) -> Any:
             densities.append(
                 float(np.atleast_2d(view.profile.density(np.array([radius])))[0, 0])
             )
-        report = _worst(reports)
+        # Set parents_level of the local velocity distribution's report to the larger
+        # of its own parents_level and the model's level.
+        report = _with_parent(_worst(reports), model.validation.level)
         name = f"The velocity distribution of {model.components[0].name!r}"
         if report.level >= 3 and not model.settings.write_anyway:
             raise AccuracyError(

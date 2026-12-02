@@ -76,8 +76,9 @@ __all__ = [
     "truncate",
 ]
 
-# Importing the subpackage inference registers the reader of data files, so
-# that read() opens a data file.
+# Import the subpackage inference.
+# --> The import registers the function that rebuilds a `Data` from a result file, so
+#     that a later call of `read` can open such a file.
 from . import inference as inference
 from ._version import __version__
 from .anisotropy import Anisotropy

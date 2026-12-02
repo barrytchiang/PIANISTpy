@@ -13,6 +13,7 @@ on:
 
 jobs:
   coverage:
+    if: github.repository == 'barrytchiang/PIANISTpy'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:

@@ -13,12 +13,12 @@ with :math:`D(R, V)` the line-of-sight velocity distribution of the table
 of rows at projected radius :math:`R`, :math:`\Sigma` the surface density
 and :math:`{\rm arc}(R)` the angle of the circle of radius :math:`R` inside
 the aperture (`Aperture.arc`). The aperture distribution has its own
-velocity panels, with breaks at the extreme values of the rows' break
-velocities over the aperture. The panels are bisected until the norm and
-the second moment of the aperture distribution agree with the norm and
-the second moment from the rows' own velocity rules to a relative
-:math:`10^{-8}`. The distribution in an aperture is the subject of Notes
-Section T:6.6.
+velocity subintervals, with breaks at the extreme values of the rows' break
+velocities over the aperture. The parts that the subintervals are divided into
+are bisected until the norm and the second moment of the aperture distribution
+agree with the norm and the second moment from the rows' own velocity rules to
+a relative :math:`10^{-8}`. The distribution in an aperture is the subject of
+Notes Section T:6.6.
 """
 
 __all__ = [
@@ -43,7 +43,7 @@ from ._panel_table import PanelTable
 from ._projection import _refuse_below
 from .aperture import Aperture
 
-# The names of the five break velocities of a row, in the column order of
+# Name the five break velocities of a row, in the column order of
 # BreakCurves.val.
 CURVE_KEYS = ("V_k", "V_end", "V_rad", "V_edge", "V_c")
 
@@ -236,17 +236,18 @@ def curve_radii(
 def aperture_output_rule(
     route: EllipseRoute, curves: dict[str, Array], v_top: float
 ) -> tuple[Array, Array, Array, Array]:
-    """Return the velocity rule of the aperture distribution's own panels.
+    """Return the velocity rule of the aperture distribution's own
+    subintervals.
 
-    The returned tuple holds the ``V >= 0`` nodes, the weights, the panel
-    breaks, and the edges of the sub-panels. The candidate breaks are 0,
-    the least and the largest value over the aperture of each break curve
-    in `curves` inside (0, `v_top`), and `v_top`. A candidate break is kept
-    where the candidate exceeds the last kept break by more than
-    ``BREAK_TOL * v_top``. A least or largest value of ``V_k`` is kept
-    wherever the value exceeds the last kept break. The last break is set
-    to `v_top`. Each panel is split into sub-panels as a row's panels are
-    (``route.lattice.panel_edges_unit``). Each sub-panel carries a
+    The returned tuple holds the ``V >= 0`` nodes, the weights, the subinterval
+    breaks, and the edges of the parts that the subintervals are divided into.
+    The candidate breaks are 0, the least and the largest value over the
+    aperture of each break curve in `curves` inside (0, `v_top`), and `v_top`.
+    A candidate break is kept where the candidate exceeds the last kept break
+    by more than ``BREAK_TOL * v_top``. A least or largest value of ``V_k`` is
+    kept wherever the value exceeds the last kept break. The last break is set
+    to `v_top`. Each subinterval is divided into parts as a row's subintervals
+    are (``route.lattice.panel_edges_unit``). Each part carries a
     Gauss-Legendre rule of ``route.rules.vp_nodes`` nodes."""
     ends = sorted(
         {
@@ -289,11 +290,11 @@ def rows_rule_moments(
 
     At each radial node, the stencil combines rows of the table with the
     stencil's weights. Each row is integrated on the row's own ``V >= 0``
-    nodes and weights. Each node of the row is moved to the velocity with the
-    same panel and the same relative position xi in the panel, among the
-    breaks at the radial node. The radial weights `w_nodes` weight the
-    radial nodes. The factor 2 adds the ``V < 0`` half of the even
-    distribution."""
+    nodes and weights. Each node of the row is moved from its relative position
+    xi between two neighboring breaks of the row to the same relative position
+    xi between the same two breaks at the radial node. The radial weights
+    `w_nodes` weight the radial nodes. The factor 2 adds the ``V < 0`` half of
+    the even distribution."""
     m = table.lattice.rules.vp_nodes
     table._prep_key = None
     table.at(route, r_nodes, 0.0)
@@ -333,7 +334,7 @@ def aperture_losvd_panels(
     extrema: Callable[[Array], None] | None = None,
 ) -> tuple[Array, Array, Array, Array, dict[str, Any], Array | None, Array | None]:
     r"""Return the aperture distribution on the distribution's own velocity
-    panels.
+    subintervals.
 
     The base radial rule over the aperture is `general_aperture_nodes`, up
     to the smaller of ``surface.r_max`` and the table's last radius
@@ -341,17 +342,17 @@ def aperture_losvd_panels(
     normalized to unit sum. A velocity V that equals no break curve inside
     the aperture uses the base radial rule. Every other velocity V uses a
     radial rule of its own, with the projected radii where a break curve
-    equals V (`curve_radii`) as extra panel breaks.
+    equals V (`curve_radii`) as extra subinterval breaks.
 
     The velocity rule starts from `aperture_output_rule`. The velocity rule
-    is refined in rounds. Each round bisects every sub-panel wider than
-    half of the widest sub-panel. The refinement ends at the first of three
-    conditions: the relative differences of the norm and of the second
+    is refined in rounds. Each round bisects every part whose width exceeds
+    half of the width of the widest part. The refinement ends at the first of
+    three conditions: the relative differences of the norm and of the second
     moment from the rows' own rules (`rows_rule_moments`) are both at most
-    :math:`10^{-8}`; the widest sub-panel is no wider than the narrowest
-    sub-panel of the starting rule; or a round changes the norm and the
-    second moment by at most :math:`10^{-8}` relative while the difference
-    from the rows' own rules is still above :math:`10^{-8}`.
+    :math:`10^{-8}`; the widest part is no wider than the narrowest part of the
+    starting rule; or a round changes the norm and the second moment by at most
+    :math:`10^{-8}` relative while the difference from the rows' own rules is
+    still above :math:`10^{-8}`.
 
     Parameters
     ----------
@@ -364,10 +365,10 @@ def aperture_losvd_panels(
     aperture : Aperture
         The aperture, with lengths in internal units.
     n_nodes : int
-        The least number of Gauss-Legendre nodes of each radial panel.
+        The least number of Gauss-Legendre nodes of each radial subinterval.
     nodes_per_decade : int
-        Radial nodes per decade of a panel's span in ln R, where this count
-        gives a panel more nodes than `n_nodes`.
+        Radial nodes per decade of a subinterval's span in ln R, where this
+        count gives a subinterval more nodes than `n_nodes`.
     inner_tolerance : float
         The largest accepted estimated share of the aperture's weight inside
         the table's first row.
@@ -401,7 +402,7 @@ def aperture_losvd_panels(
     d : array
         The aperture distribution D at the nodes.
     breaks : array
-        The panel breaks of the velocity rule.
+        The subinterval breaks of the velocity rule.
     info : dict
         The norm and second moment by the velocity rule (``norm_file``,
         ``m2_file``) and by the rows' own rules (``norm_rows``,
@@ -541,8 +542,7 @@ def aperture_losvd_panels(
 
     n_file, m2_file, gap0 = gap_of(vp, wp, dp)
     gap, rounds, end = gap0, 0, "tolerance"
-    # The refinement tolerance 1e-2 * TIER_BOUNDS[0] = 1e-8 lies two decades
-    # below the 1e-6 bound of the aperture distribution's checks.
+    # Refine while the gap is above a hundredth of TIER_BOUNDS[0].
     while gap > 1e-2 * TIER_BOUNDS[0]:
         wid = sub[:, 1] - sub[:, 0]
         if not float(wid.max()) > w_floor:

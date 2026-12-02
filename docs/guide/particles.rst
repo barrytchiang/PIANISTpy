@@ -6,8 +6,9 @@ Particle sampling
 ``Sampler(model)`` builds the sampling tables of a model once. ``sampler.sample(n, seed)`` then returns ``n``
 equal-mass particles in memory, as a ``Particles`` object that holds positions, velocities, masses and component
 labels in the model's unit system. The draw is reproducible particle by particle. Each particle depends only on the
-seed, the particle's component and the particle's index, not on the hardware or on ``n``. One call of ``sample``
-returns at most :math:`2^{31} - 1` particles. A larger number of particles is drawn in several calls with distinct
+seed, the particle's component and the particle's index, not on ``n``. The random numbers are equal to the bit on
+every backend, and the positions and velocities computed from them round differently on different backends. One
+call of ``sample`` returns at most :math:`2^{31} - 1` particles. A larger number of particles is drawn in several calls with distinct
 seeds.
 
 .. code-block:: python
@@ -26,8 +27,8 @@ The layouts are:
 - ``"gadget"``: an HDF5 initial condition in the Gadget snapshot format 3;
 - ``"text"``: fixed-width text, with the units in its header.
 
-Every writer reads the file back before returning, and raises :class:`~pianistpy.ResultError` if the file differs
-from the particles written. A layout for another simulation code is added by one function decorated with
+Each of the four writers above reads the file back before returning, and raises :class:`~pianistpy.ResultError`
+if the file differs from the particles written. A layout for another simulation code is added by one function decorated with
 ``pianistpy.particles.register_particle_writer``.
 
 A model that is not spatially finite needs an explicit sampling radius, ``Sampler(model, r_sample=...)``, in
@@ -71,7 +72,8 @@ A model whose distribution function is non-negative cannot always be sampled to 
 of a ``Sampler`` is refined until the table's error is below the setting ``sampling["row_error_goal"]``
 (:math:`10^{-6}` with the default settings, :math:`10^{-4}` with the quick settings) or until the table holds
 ``sampling["n_rows_max"]`` potential values. The validation report ``Sampler.validation`` records the velocity table's
-error, and a velocity-table error above :math:`10^{-2}` raises :class:`~pianistpy.AccuracyError` (:doc:`accuracy`).
+error, and a velocity-table error above :math:`10^{-2}` raises :class:`~pianistpy.AccuracyError` unless the
+settings set ``write_anyway=True`` (:doc:`accuracy`).
 
 Let :math:`R_{\rm a,min}` be the smallest anisotropy radius at which an Osipkov-Merritt (OM) or
 Cuddeford-Osipkov-Merritt (COM) Type I distribution function is non-negative. Close to :math:`R_{\rm a,min}`, the
@@ -96,7 +98,8 @@ COM I        +0.45                  above 1.23                                  
 
 Above the ratio for :math:`10^{-4}`, the velocity table's error is below :math:`10^{-4}`. Between the ratio for
 :math:`10^{-4}` and the ratio for :math:`10^{-2}`, ``Sampler`` issues an :class:`~pianistpy.AccuracyWarning`. Below
-the ratio for :math:`10^{-2}`, ``Sampler`` raises :class:`~pianistpy.AccuracyError`. At :math:`\beta_{\rm c} = 1/2`
+the ratio for :math:`10^{-2}`, ``Sampler`` raises :class:`~pianistpy.AccuracyError` unless the settings set
+``write_anyway=True``. At :math:`\beta_{\rm c} = 1/2`
 the distribution function is non-negative at every :math:`R_{\rm a}`, but the velocity table's error is above
 :math:`10^{-2}` at every :math:`R_{\rm a}` up to 0.32 scale radii. The velocity table of a constant-anisotropy model has an error below
 :math:`10^{-4}` up to :math:`\beta_{\rm c} = 0.4` :math:`(6 \times 10^{-5})` and above :math:`10^{-4}` at

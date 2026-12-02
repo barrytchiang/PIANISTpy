@@ -17,9 +17,9 @@ import numpy as np
 
 from ..exceptions import InputError, ResultError
 
-# A float is written in exponent form with 14 digits after the decimal point,
-# the precision of the particle text layout, left-aligned in a field of 25
-# characters so that the columns line up.
+# Set the text format of a float: exponent form with 14 digits after the decimal
+# point, left-aligned in a field of 25 characters.
+# --> The fixed width aligns the columns.
 TEXT_FIELD = "{:<25.14e}"
 INTEGER_FIELD = "{:<25d}"
 

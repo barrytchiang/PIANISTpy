@@ -47,19 +47,18 @@ from scipy.special import gammaln, gammasgn
 from ..anisotropy import Anisotropy
 from ..profiles import DoublePowerLaw
 
-# The largest difference at which two numbers of the branch choice count as
-# equal: gamma against 2 beta_c, a power s against the nearest integer, and
-# two powers of the series against each other.
+# Count two numbers as equal in the choice of the central form where they
+# differ by at most this value (for example gamma and 2 beta_c, or a power of
+# the series and an integer).
 TOL_EXACT_BRANCH = 1e-10
-# The base-10 logarithm of the largest DF value a table holds. The DF
-# values of a table stay at or below 10^LOG10_DF_CEILING (`ceiling_limit`),
-# 8 decades below the largest double (about 1.8e308), so that the
-# inversion's arithmetic on the DF stays within the range of doubles. The
-# inversion (`invert.py`) and the table checks (`checks.py`) also read
-# LOG10_DF_CEILING.
+# Cut the rows of a table where its DF's central form exceeds
+# 10^LOG10_DF_CEILING (`ceiling_limit`).
+# --> The ceiling is 8 decades below the largest double-precision number, for
+#     the arithmetic on the DF.
 LOG10_DF_CEILING = 300.0
-# The central branches whose closed form the inversion carries above the
-# table's last row, through the anchor and the top patch (`top.py`).
+# List the central branches whose closed form replaces the rows above the
+# K that `top.anchor` returns, and continues the table above its last row
+# (`top.top_patch`).
 PATCHED_BRANCHES = ("regular", "critical_divergent")
 
 
@@ -162,8 +161,8 @@ def _rho_aux_series(alpha, beta_r, gamma, bc, m_typ, Ra, C, x_max, tol):
         return out
 
     def pow1p(S, p):
-        # The binomial series of (1 + S)^p, for S a series of positive powers
-        # only, truncated at the power xm.
+        # Expand (1 + S)^p in its binomial series, truncated at the power xm, for a
+        # series S of positive powers only.
         out, term, coef = {0.0: 1.0}, {0.0: 1.0}, 1.0
         xmin = min((x for x, c in S.items() if c != 0.0), default=None)
         if xmin is None:
@@ -187,9 +186,9 @@ def _rho_aux_series(alpha, beta_r, gamma, bc, m_typ, Ra, C, x_max, tol):
         for k in range(1, K + 1)
         if k * a <= xm + eps_x
     }
-    # The inverse R = t (1 + S) satisfies
-    # S = (1 + D(t (1 + S)))^(-1 / (2 - gamma)) - 1. Each pass of the fixed
-    # point iteration makes S exact to one more order of t^alpha.
+    # Iterate S = (1 + D(t (1 + S)))^(-1 / (2 - gamma)) - 1, with R = t (1 + S)
+    # the inverse series.
+    # --> Each pass makes S exact to one more order of t^alpha.
     S: dict[float, float] = {}
     for _ in range(K + 1):
         Dt: dict[float, float] = {}
@@ -386,8 +385,9 @@ def _central_next_term(res, alpha, beta_r, gamma, bc, m_typ, Ra, C, tol=None):
                 f"leading form's {float(res['coef_rho']):.10e}"
             ),
         )
-    # A non-negative integer power of u is analytic and has no singular part
-    # in the DF; a negative integer power is singular and stays a candidate.
+    # Skip a power of u that is a non-negative integer.
+    # --> Such a power is analytic and has no singular part in the DF; a negative
+    #     integer power is singular and stays a candidate.
     cand = [
         (s, c)
         for s, c in ser

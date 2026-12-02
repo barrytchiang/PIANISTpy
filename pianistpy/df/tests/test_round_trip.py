@@ -97,6 +97,37 @@ def test_evaluate_in_the_physical_system_is_a_quantity(plummer_function):
     assert value.unit.is_equivalent(expected)
 
 
+@pytest.mark.parametrize("system", ["internal", "model"])
+def test_a_quantity_outside_the_physical_system_is_refused(plummer_function, system):
+    u = pytest.importorskip("astropy.units")
+    df = plummer_function
+    if system == "model":
+        df = df.to("model", concentration=10.0)
+    with pytest.raises(InputError, match=f"quantity in kpc. A DF in the {system}"):
+        round_trip(df, radii=[0.5, 2.0] * u.kpc, settings=COARSE)
+    potential = u.km**2 / u.s**2
+    with pytest.raises(InputError, match=f"k of evaluate.*the {system} system"):
+        df.evaluate(0.5 * potential)
+    assert np.isfinite(float(df.evaluate(0.5)))
+
+
+def test_a_quantity_in_the_physical_system_is_converted(plummer_function):
+    u = pytest.importorskip("astropy.units")
+    df = plummer_function.to("physical", concentration=10.0, mass_0=1e9, r_0=1e3)
+    given = round_trip(df, radii=[0.5, 2.0] * u.kpc, settings=COARSE)
+    plain = round_trip(df, radii=[500.0, 2000.0], settings=COARSE)
+    assert np.array_equal(given.error, plain.error)
+    k = 0.5 * df.units.convert("potential", 1.0, PLUMMER.unit_profile)
+    value = df.evaluate(k)
+    assert np.array_equal(value.value, df.evaluate(float(k.value)).value)
+    assert np.isclose(
+        float(df.evaluate(k.to(u.m**2 / u.s**2)).value),
+        float(value.value),
+        rtol=1e-12,
+        atol=0.0,
+    )
+
+
 def test_the_plummer_closed_form_reproduces_its_density(plummer_trip):
     trip = plummer_trip
     # The coarse tables bound the error; the closed form has no error of its own.
@@ -175,6 +206,31 @@ def test_a_negative_df_is_refused_by_name():
         round_trip(df, settings=COARSE)
 
 
+def test_a_df_whose_mass_residual_passes_through_zero_returns():
+    # A DF that is not self-consistent returns its round
+    # trip: the Plummer closed form tilted by 1e-5, more density inside and
+    # less outside, so that the mass residual Y = M_ref - M changes sign
+    # near R = 1.3, where the residual of the potential puts the shift of
+    # the radius on its Newton branch (|delta / u| above 1e-6). There the
+    # source must keep its relative digits: with the logarithm of a ratio of
+    # two depths, known to an absolute rounding, the solve, whose tolerance
+    # is relative to the residuals, cannot pass the zero of Y.
+    def tilted(k, depth):
+        return plummer(k, depth) * (1.0 + 1e-5 * np.tanh(8.0 * (k - 0.3)))
+
+    df = DistributionFunction.from_function(PLUMMER, tilted)
+    trip = round_trip(df, settings=COARSE)
+    profile = PLUMMER.unit_profile
+    y = np.asarray(profile.mass(trip.r)) - trip.mass
+    assert np.all(np.isfinite(y))
+    crossing = np.nonzero(np.sign(y[1:]) * np.sign(y[:-1]) < 0)[0]
+    assert crossing.size == 1
+    r_0 = trip.r[crossing[0]]
+    u_0 = 1.0 - float(profile.p(r_0))
+    assert abs(trip.delta[crossing[0]]) / u_0 > 1e-6
+    assert np.all(np.isfinite(trip.error))
+
+
 @pytest.mark.slow
 def test_the_closed_forms_at_the_default_settings():
     for component, function, floor in (
@@ -211,3 +267,15 @@ def test_the_packages_nfw_df_meets_the_papers_numbers():
     assert _max_abs(trip, -8, 8) < 1e-8
     assert _max_abs(trip, -8, 4) < 3e-10
     assert trip.r_floor == np.inf
+
+
+@pytest.mark.slow
+def test_the_infinite_r_trust_of_an_untruncated_model():
+    # `Model.r_trust` is infinite on an untruncated model of an analytic
+    # profile because the density, mass and potential are the closed forms.
+    # The closure, the density of the DF at the closed-form potential, stays
+    # within the silent bound over log R from -10 to 9.
+    df = compute_df(HERNQUIST)
+    assert pp.truncate(df).r_trust == {"silent": np.inf, "recorded": np.inf}
+    trip = round_trip(df, radii=np.logspace(-10.0, 9.0, 381))
+    assert float(np.max(np.abs(trip.closure))) <= 1e-6

@@ -185,6 +185,60 @@ def test_the_round_trip_reads_the_depth_column_whatever_the_rounded_sum(hernquis
     assert round_trip(missed, *rest) == round_trip(profile, *rest)
 
 
+def test_the_round_trip_gives_a_rows_depth_only_above_half_the_central_potential(
+    hernquist_df,
+):
+    # The depth column keeps the digits that the potential
+    # loses near the center; below P_0 / 2 it is the depth that has lost them
+    # (near the edge, P_0 - u differs from a potential of 1e-10 by half an ulp
+    # of P_0). The check therefore gives a row's depth only where the row's
+    # potential is at least P_0 / 2, and reads the DF by the potential below.
+    import dataclasses
+
+    import pianistpy.df.profile_checks as checks
+
+    model = truncate(hernquist_df, Truncation(k_t=0.05))
+    profile = model.profile
+    rest = (model.table, model.form, model.components[0].anisotropy)
+    p_0 = float(model.form.p_0)
+    radii = checks._check_radii(profile, 0.0)
+    phi = np.asarray(profile.potential(radii), dtype=np.float64)
+    rho = np.sum(np.atleast_2d(profile.density(radii)), axis=0)
+    n = checks._interior(profile)
+    rows = np.asarray(profile.r[:n], dtype=np.float64)
+    i = np.searchsorted(rows, radii)
+    assert np.array_equal(rows[i], radii)  # Every radius read is a row.
+    u = np.asarray(profile.u_trunc, dtype=np.float64)[i]
+    low = phi < 0.5 * p_0
+    assert low.any() and (~low).any()
+
+    def error(depth):
+        log_rho = checks._log_density_from_df(radii, phi, *rest, depth)
+        return np.abs(np.expm1(log_rho - np.log(rho)))
+
+    by_rule = error(np.where(low, np.nan, u))
+    by_depth = error(u)
+    by_potential = error(None)
+    # The check's value is the largest read under the rule.
+    assert checks.round_trip(profile, *rest).error == float(np.nanmax(by_rule))
+    # Below P_0 / 2, the read is the read at the row's potential, to the bit.
+    assert np.array_equal(by_rule[low], by_potential[low])
+    # At and above P_0 / 2, the read is the read by the depth column, to the
+    # bit: the rule changes nothing near the center.
+    assert np.array_equal(by_rule[~low], by_depth[~low])
+    # The check does not read the depth column below P_0 / 2: other depths
+    # there leave the check's result unchanged.
+    u_all = np.array(profile.u_trunc, dtype=np.float64)
+    below = np.asarray(profile.p_trunc, dtype=np.float64) < 0.5 * p_0
+    u_all[below] *= 1.0 + 1e-3
+    other = dataclasses.replace(profile, u_trunc=u_all)
+    assert checks.round_trip(other, *rest) == checks.round_trip(profile, *rest)
+    # The defect that the rule removes: read by the depth, the rows below
+    # P_0 / 2 give an error set by the rounding of P_0 - u, not by the DF
+    # (4.9e-08 against 7.6e-09 on this model, measured 2026-11-25).
+    assert np.nanmax(by_depth[low]) > 3.0 * np.nanmax(by_potential[low])
+
+
 def test_a_check_that_forms_the_depth_by_subtraction_says_so(hernquist_df):
     import dataclasses
 

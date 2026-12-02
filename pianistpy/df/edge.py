@@ -29,8 +29,8 @@ from scipy.special import beta as beta_function
 from ..exceptions import InputError, UnphysicalModelError
 from .inversion import forward_prefactor
 
-# ORDER_OFFSET is the 3/2 of the exponent relation p = q - 3/2 + beta_c, an
-# exact constant of the density integral over the DF.
+# Set the 3/2 of the exponent relation p = q - 3/2 + beta_c of the density
+# integral over the DF.
 ORDER_OFFSET = 1.5
 
 

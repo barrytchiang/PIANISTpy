@@ -1,6 +1,7 @@
 """Tests of the switches of the session."""
 
 import logging
+import pickle
 
 import pytest
 
@@ -200,3 +201,71 @@ def test_the_workers_run_xla_on_one_thread(monkeypatch):
     with runtime.worker_environment():
         assert os.environ["XLA_FLAGS"].split() == list(runtime.WORKER_XLA_FLAGS)
     assert "XLA_FLAGS" not in os.environ
+
+
+def test_a_log_file_at_an_unknown_verbosity_is_refused(tmp_path):
+    with pytest.raises(InputError, match="verbosity must be one of"):
+        with runtime.log_to_file(tmp_path / "run.log", "loud"):
+            pass
+
+
+def test_allowed_cores_without_an_affinity_call(monkeypatch):
+    # macOS and Windows have no os.sched_getaffinity: the count is the
+    # machine's, and 1 where the machine does not state its count.
+    import os
+
+    for name in runtime.SCHEDULER_CORE_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.delattr(os, "sched_getaffinity", raising=False)
+    monkeypatch.setattr(os, "cpu_count", lambda: 5)
+    assert runtime.allowed_cores() == 5
+    monkeypatch.setattr(os, "cpu_count", lambda: None)
+    assert runtime.allowed_cores() == 1
+
+
+def test_a_spilled_object_reads_back_and_its_folder_drops():
+    import os
+
+    path, folder = runtime.spill({"rows": [1.0, 2.0]}, "rows")
+    assert os.path.dirname(path) == folder
+    assert runtime.unspill(path) == {"rows": [1.0, 2.0]}
+    runtime.drop_spill(folder)
+    assert not os.path.exists(folder)
+    runtime.drop_spill(folder)  # A folder already gone is not an error.
+
+
+def test_a_spill_that_fails_leaves_no_folder(monkeypatch, tmp_path):
+    import tempfile
+
+    folder = tmp_path / "spill"
+
+    def made(prefix):
+        folder.mkdir()
+        return str(folder)
+
+    monkeypatch.setattr(tempfile, "mkdtemp", made)
+    # A function defined inside a function cannot be pickled. Python 3.11 to
+    # 3.13 raise AttributeError, with a message whose words differ between
+    # versions, and an object that pickle cannot find by name raises
+    # PicklingError; the test reads the type alone.
+    with pytest.raises((AttributeError, pickle.PicklingError)):
+        runtime.spill(lambda: None, "unpicklable")
+    assert not folder.exists()
+
+
+def test_the_default_cache_folder_follows_the_variable(monkeypatch, tmp_path):
+    monkeypatch.setenv(runtime.COMPILATION_CACHE_VARIABLE, str(tmp_path / "jax"))
+    assert runtime.default_compilation_cache() == str(tmp_path / "jax")
+    monkeypatch.delenv(runtime.COMPILATION_CACHE_VARIABLE)
+    assert runtime.default_compilation_cache() == runtime._package_cache_folder()
+
+
+def test_a_cached_text_that_cannot_be_written_is_skipped(monkeypatch, tmp_path):
+    monkeypatch.setenv(runtime.COMPILATION_CACHE_VARIABLE, str(tmp_path / "jax"))
+    runtime.write_cache("forms", "a.txt", "kept")
+    assert runtime.read_cache("forms", "a.txt") == "kept"
+    # A file stands where the folder of the texts would be: the text is not
+    # kept, and neither the write nor the read raises.
+    (tmp_path / "blocked").write_text("")
+    runtime.write_cache("blocked", "a.txt", "lost")
+    assert runtime.read_cache("blocked", "a.txt") is None

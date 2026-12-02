@@ -23,35 +23,35 @@ from scipy.special import gamma as gamma_function
 from ..exceptions import InputError
 from ..typing import Array, ArrayLike
 
-# The admissible slopes: rho_alpha >= RHO_ALPHA_MIN, rho_beta > RHO_BETA_MIN
-# (a finite potential at large radii) and rho_gamma < RHO_GAMMA_MAX (a finite
-# central potential).
+# Bound the admissible slopes: rho_alpha >= RHO_ALPHA_MIN,
+# rho_beta > RHO_BETA_MIN and rho_gamma < RHO_GAMMA_MAX.
+# --> The bounds on rho_beta and rho_gamma make the integral of the density times R
+#     finite at large and at small R, and with it the central potential.
 RHO_ALPHA_MIN = 0.5
 RHO_BETA_MIN = 2.0
 RHO_GAMMA_MAX = 2.0
-# The total mass is finite for an outer slope rho_beta above
-# RHO_BETA_FINITE_MASS and infinite otherwise.
+# Separate the outer slopes: the total mass is finite for rho_beta above this
+# value and infinite otherwise.
 RHO_BETA_FINITE_MASS = 3.0
-# Below the radius SERIES_R_MAX, the closed forms of the profiles with names lose
-# digits to cancellation in double precision, and the power series are used.
-# At R = SERIES_R_MAX the first omitted term of each potential series and of
-# the NFW mass series is below 1e-21 of the series' leading term, so the
-# series hold double precision and serve the 1e-6 bound.
+# Replace the closed forms of these named profiles below this radius: by power
+# series for the potentials of NFW, the cored NFW and Widrow V and the mass of NFW,
+# and in arbitrary precision for the potentials of Widrow II and Widrow IV.
+# --> The closed forms are subject to cancellation at small radii.
 SERIES_R_MAX = 1e-2
-# Working precision, in decimal digits, of the arbitrary-precision mass and
-# potential. Thirty digits, against the 16 of double precision, leave 14
-# digits for the cancellation between the two large terms of opposite sign
-# at an outer slope below 3; the values serve as references for the 1e-6
-# bound.
+# Set the working precision, in decimal digits, of the arbitrary-precision mass and
+# potential (`_mp_point`).
+# --> The precision exceeds float64 because, at an outer slope below 3, the mass
+#     at large radii is the difference of two large terms.
 MP_DIGITS = 30
-# Where the complement 1 / (1 + R**rho_alpha) is below MP_COMPLEMENT_MIN, the
-# arbitrary-precision mass is evaluated from the incomplete Beta function in
-# the complement instead of the incomplete Beta function in z.
+# Evaluate the arbitrary-precision mass from the incomplete Beta function in the
+# complement 1 / (1 + R**rho_alpha), instead of in z, where the complement is below
+# this value.
 MP_COMPLEMENT_MIN = "1e-10"
-# Number of (profile, quantity, radius) values the cache of `_mp_point` keeps.
+# Limit the number of values that the cache of `_mp_point` keeps; each value is one
+# quantity of one profile at one radius.
 MP_MEMO_SIZE = 1 << 18
 
-# The names of the parameter sets (rho_alpha, rho_beta, rho_gamma).
+# Name the profiles with these slopes (rho_alpha, rho_beta, rho_gamma).
 NAMES = {
     (1.0, 3.0, 1.0): "NFW",
     (1.0, 3.0, 0.0): "cored NFW",
@@ -470,9 +470,9 @@ class DoublePowerLaw:
         r = np.asarray(r, dtype=np.float64)
         g, a = self.rho_gamma, self.rho_alpha
         e = (g - self.rho_beta) / a
-        # The series in R**alpha converges for R < 1 only. At R >= 1 the
-        # series is evaluated at the placeholder radius 0.5, and both the
-        # returned depth and the returned bound are set to infinity.
+        # Evaluate the series at the placeholder radius 0.5 where R >= 1, and set
+        # both the returned depth and the returned bound to infinity there.
+        # --> The series in R**alpha converges only for R < 1.
         inside = r < 1.0
         r = np.where(inside, r, 0.5)
         acc = np.zeros_like(r)
@@ -641,11 +641,10 @@ def _mass_beta3(profile: DoublePowerLaw, r: Array) -> Array:
             coefficient *= (a_1 - k) / k
             series = series + coefficient * (-e) ** k / k
             coefficient_next = coefficient * (a_1 - k - 1) / (k + 1)
-            # The coefficient binomial(a_1 - 1, k) does not grow in magnitude
-            # for k >= a_1 - 1, so the sum of the terms after term k is at most
-            # the magnitude of term k + 1 divided by 1 - e. The series stops
-            # where that bound is below 1e-17 of the result, under the
-            # double-precision rounding of 1.1e-16.
+            # Stop the series once a bound on the sum of the omitted terms is below
+            # 1e-17 of the result.
+            # --> For k >= a_1 - 1 the coefficients do not grow in magnitude, so the
+            #     sum is at most the magnitude of term k + 1 divided by 1 - e.
             bound = abs(coefficient_next) * e ** (k + 1) / ((k + 1) * (1.0 - e))
             if k >= a_1 - 1.0 and np.all(bound <= 1e-17 * np.abs(base - series)):
                 break
@@ -668,12 +667,11 @@ def _p_general(profile: DoublePowerLaw, r: Array) -> Array:
         _, _, a_2, b_2 = _exponents(profile)
         z, complement, outer = _z_and_complement(profile, r)
         mass_term = _mass_general(profile, r) / r
-        # The complemented function 1 - I_z(a_2, b_2) is evaluated by a SciPy
-        # function on both sides of R**alpha = 1, never as a difference:
-        # 1 - I_z would cancel at large radii, where I_z is close to 1, and
-        # forming the complement 1 - z would cancel there as well. Where
-        # R**alpha > 1 the function is I_e(b_2, a_2) in the complement e, and
-        # where R**alpha <= 1 it is betaincc(a_2, b_2, z).
+        # Evaluate the complemented function 1 - I_z(a_2, b_2) as I_e(b_2, a_2) in
+        # the complement e where R**alpha > 1, and as betaincc(a_2, b_2, z)
+        # elsewhere.
+        # --> At large radii z and I_z are close to 1, and forming 1 - z or 1 - I_z
+        #     is subject to cancellation.
         outer_term = (
             (profile.rho_norm / profile.rho_alpha)
             * beta_function(a_2, b_2)
@@ -740,20 +738,18 @@ def _mp_point(key: tuple[float, float, float], what: str, r_float: float) -> flo
         if complement >= mp.mpf(MP_COMPLEMENT_MIN):
             mass = (norm / alpha) * mp.betainc(a_1, b_1, 0, z, regularized=False)
         elif b_1 != 0:
-            # This branch holds for b_1 > 0 and b_1 < 0. For an outer slope
-            # below 3 (b_1 < 0) the Beta functions are their analytic
-            # continuations, and the two terms are large and of opposite
-            # sign; MP_DIGITS digits keep double precision in their
-            # difference.
+            # Form the mass as the Beta function less the incomplete Beta function
+            # in the complement; for b_1 < 0 both are the analytic continuations.
+            # --> For b_1 < 0 the two terms can cancel; see MP_DIGITS.
             mass = (norm / alpha) * (
                 mp.beta(a_1, b_1)
                 - mp.betainc(b_1, a_1, 0, complement, regularized=False)
             )
         else:
-            # Outer slope 3 (b_1 = 0): the logarithm and the first three
-            # terms of its series in the complement. The complement is below
-            # MP_COMPLEMENT_MIN = 1e-10 on this branch, so the omitted term is
-            # of order complement**4, below about 1e-40.
+            # Evaluate the mass at an outer slope of 3 (b_1 = 0) from the logarithm
+            # and the first three terms of the series in the complement.
+            # --> The complement is below MP_COMPLEMENT_MIN in this branch, so the
+            #     omitted terms are of order complement**4.
             mass = (norm / alpha) * (
                 -mp.log(complement)
                 - mp.digamma(a_1)
@@ -778,8 +774,8 @@ def _p_closed(profile: DoublePowerLaw, r: Array) -> Array | None:
     """
     alpha, beta, gamma = key = profile._key
     small = r < SERIES_R_MAX
-    # The series are evaluated at R = 0 outside R < SERIES_R_MAX, where
-    # np.where discards them, so no large power overflows.
+    # Set the argument rs of the power series to 0 where R >= SERIES_R_MAX.
+    # --> np.where discards the series there, and rs = 0 avoids overflow.
     rs = np.where(small, r, 0.0)
     with np.errstate(divide="ignore", invalid="ignore"):
         if key == (1.0, 3.0, 1.0):
@@ -791,9 +787,9 @@ def _p_closed(profile: DoublePowerLaw, r: Array) -> Array | None:
             ) - 1.0 / (1.0 + rs)
             return np.where(small, series, 2.0 * np.log1p(r) / r - 1.0 / (1.0 + r))
         if key in ((1.0, 3.0, 0.5), (1.0, 3.0, 1.5)):
-            # The closed forms of Widrow II and Widrow IV lose digits to
-            # cancellation at R < SERIES_R_MAX and at R > 1e3, and those radii
-            # are evaluated in arbitrary precision.
+            # Evaluate the potentials of Widrow II and Widrow IV in closed form, and
+            # in arbitrary precision at R < SERIES_R_MAX and R > 1e3.
+            # --> The closed forms are subject to cancellation at both ends.
             s = 1.0 + 2.0 * r + 2.0 * np.sqrt(r + r * r)
             if gamma == 0.5:
                 value = (
@@ -818,8 +814,9 @@ def _p_closed(profile: DoublePowerLaw, r: Array) -> Array | None:
         if key == (2.0, 3.0, 1.0):
             return 2.0 / np.pi * np.arctan(1.0 / r) + np.log1p(r * r) / (np.pi * r)
         if alpha == 1.0 and beta == 4.0:
-            # The potential 1 - (R / (1 + R))**(2 - gamma), written with
-            # expm1 and log1p so that no cancellation occurs at large R.
+            # Evaluate the potential 1 - (R / (1 + R))**(2 - gamma) with expm1 and
+            # log1p.
+            # --> This form has no cancellation at large R.
             return -np.expm1(-(2.0 - gamma) * np.log1p(1.0 / r))
         if key == (2.0, 5.0, 0.0):
             return 1.0 / np.sqrt(1.0 + r * r)
@@ -836,14 +833,14 @@ def _mass_closed(profile: DoublePowerLaw, r: Array) -> Array | None:
     small = r < SERIES_R_MAX
     with np.errstate(divide="ignore", invalid="ignore"):
         if key == (1.0, 3.0, 1.0):
-            # The series is evaluated at R = 0 outside R < SERIES_R_MAX,
-            # where np.where discards it.
+            # Set the argument rs of the power series to 0 where R >= SERIES_R_MAX,
+            # where np.where discards the series.
             rs = np.where(small, r, 0.0)
             series = sum((-1.0) ** k * (k - 1.0) * rs**k / k for k in range(2, 22))
             return np.where(small, series, np.log1p(r) - r / (1.0 + r))
         if key == (1.0, 3.0, 0.0):
-            # The series of the cored NFW mass, used at R < 0.02, where its
-            # first omitted term is below 1e-17 of its leading term.
+            # Evaluate the mass of the cored NFW profile from its power series at
+            # R < 0.02 and from its closed form elsewhere.
             # fmt: off
             coefficients = [0, 0, 0, 2/3, -3/2, 12/5, -10/3, 30/7, -21/4, 56/9,
                             -36/5, 90/11, -55/6, 132/13]
@@ -853,8 +850,8 @@ def _mass_closed(profile: DoublePowerLaw, r: Array) -> Array | None:
             closed = 2.0 * (np.log1p(r) + 2.0 / (1.0 + r) - 0.5 / (1.0 + r) ** 2 - 1.5)
             return np.where(r < 0.02, series, closed)
         if key == (2.0, 3.0, 0.0):
-            # The series of the Widrow V mass, used at R < 0.05, where its
-            # first omitted term is below 2e-16 of its leading term.
+            # Evaluate the mass of Widrow V from its power series at R < 0.05 and
+            # from its closed form elsewhere.
             # fmt: off
             coefficients = [0, 0, 0, 1/3, 0, -3/10, 0, 15/56, 0, -35/144, 0,
                             315/1408, 0, -693/3328]
@@ -872,9 +869,9 @@ def _mass_closed(profile: DoublePowerLaw, r: Array) -> Array | None:
                 )
             else:
                 value = np.arccosh(np.sqrt(1.0 + r)) - np.sqrt(r / (1.0 + r))
-            # The closed forms of the Widrow II and Widrow IV masses lose
-            # digits to cancellation at R < 0.05, and those radii are
-            # evaluated in arbitrary precision.
+            # Evaluate the masses of Widrow II and Widrow IV in arbitrary precision
+            # at R < 0.05.
+            # --> The closed forms are subject to cancellation at small radii.
             bad = r < 5e-2
             if bad.any():
                 value = value.copy()

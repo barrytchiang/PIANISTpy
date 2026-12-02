@@ -210,9 +210,10 @@ def _low_psi_fill(
     rho_fill = np.exp(log_rho_fill)
     psi_fill = psi_grid
     if edge is not None:
-        # Below the Taylor switch the truncated DF is F1 K + F2 K^2 / 2, so the
-        # density below the switch is the closed form of rho_aux divided by
-        # the anisotropy factor h(r) of inverse_factor.
+        # Replace the density below the Taylor switch by the closed form for
+        # the truncated DF F = F_1 Q + F_2 Q^2 / 2: `cuddeford_prefactor` times
+        # pcl, the integral of F (2 (Psi - Q))^n_e over Q in [0, Psi], divided
+        # by gf, the factor of `inverse_factor`.
         f1, f2, ksw, b_e, mt_e, ra_e = edge
         n_e = 0.5 - b_e
         mf = psi_fill < ksw
@@ -222,8 +223,9 @@ def _low_psi_fill(
                 f1 * _sbeta(2.0, n_e + 1.0) * pf ** (n_e + 2.0)
                 + 0.5 * f2 * _sbeta(3.0, n_e + 1.0) * pf ** (n_e + 3.0)
             )
-            # inverse_factor raises InputError for a Type II row at or beyond
-            # R_a, where the anisotropy factor is not defined.
+            # Compute the factor gf.
+            # --> `inverse_factor` raises InputError for a Type II row at or
+            #     beyond R_a.
             gf = inverse_factor(rf, mt_e, b_e, ra_e)[0]
             rho_cl = cuddeford_prefactor(b_e) * pcl / gf
             rho_fill = np.array(rho_fill, dtype=np.float64)
@@ -311,10 +313,11 @@ def _high_psi_fill(
             np.isfinite(step) & (np.abs(step) < 0.5 * r_sr1), r_sr1 - step, r_sr1
         )
     if delta > 0.0:
-        # A lowered center shifts each row's depth by du (du_at). The radii
-        # are moved so that each row's depth after the shift equals the
-        # row's grid depth, which keeps every depth bin full up to the
-        # threshold depth.
+        # Subtract from the radii r_sr1, at most 50 times, the step
+        # (p_cur - (p_0 - u1_grid)) / dpdr, where the step is finite and its
+        # magnitude is below half the radius.
+        # --> p_cur contains the depth shift of a center with a positive
+        #     deficit (`du_at`), so that the shifted depths approach u1_grid.
         lc = center.lowered
 
         def du_at(r):
@@ -512,9 +515,11 @@ def fill_profile(
     psi_saved = psi_saved[np.isfinite(psi_saved)]
     u_vals = p_0 - psi_saved
     u_vals = u_vals[(u_vals > 0) & (u_vals <= ROW_BINS_TOP * p_0)]
-    # The fill and the check profile_checks.row_density both take the
-    # row-count bins from row_bin_edges, so that the fill and the check count
-    # rows in identical bins.
+    # Build the row-count bins from P_0, the settings and the largest depth in
+    # u_vals, or 0 where u_vals is empty.
+    # --> The check `profile_checks.row_density` also takes its bins from
+    #     `row_bin_edges`, so that the fill and the check count rows in bins
+    #     with the same edges, each up to its own largest depth.
     row_bins = row_bin_edges(
         p_0, settings, float(np.max(u_vals)) if len(u_vals) else 0.0
     )
@@ -547,16 +552,21 @@ def fill_profile(
                 u_hi_threshold = float(u_edges[i + 1])
                 break
 
-    # The join tolerance, 1e-7, is a tenth of the 1e-6 bound TIER_BOUNDS[0].
+    # Compute the join depth at a tenth of the bound TIER_BOUNDS[0].
     u_join = float(join_depth(c_t, g_p, a_p, b_p, TIER_BOUNDS[0] / 10.0)[0])
     lc = center.lowered if float(center.delta) > 0.0 else None
     if lc is not None:
-        # On a lowered center, the series rows and the solve's rows are
-        # compared in half-decades of depth; a half-decade agrees where every
-        # row in the half-decade agrees within 1e-7 relative in density and
-        # in depth. The join moves to the largest row depth in the longest
-        # run of consecutive agreeing half-decades, where that row depth is
-        # smaller than the series' own join depth.
+        # Compare the rows of the lowered center with the rows of the solve in
+        # `sel`, if at least 10 are selected, in half-decades of depth; raise
+        # AccuracyError where no half-decade agrees, and otherwise lower u_join
+        # to u_seam, the largest depth of the selected rows in bins[best[0]],
+        # if u_seam is smaller. `bins` lists the selected half-decades from
+        # the largest depth to the smallest; best[0] is the index where the
+        # first of the longest runs of at least two consecutive agreeing
+        # half-decades starts, or 0 where no run has two, also if bins[0]
+        # does not agree.
+        # --> A half-decade agrees where each of its selected rows agrees
+        #     within `tol` in density and in depth.
         tol = 0.1 * TIER_BOUNDS[0]
         ro, uo, rho_o = r_save, float(p_0) - p_save, rho_save
         sel = (
@@ -789,7 +799,7 @@ def _mass(r, rho, center, profile, p_0, r_ceil, bc):
     return mass, zone
 
 
-_ZONE_LEVELS = 6  # Most levels of _zone_mass: at most 2^6 sub-steps per row gap.
+_ZONE_LEVELS = 6  # Limit the level of `_zone_mass` to this value.
 
 
 def _zone_mass(r_aug, rho_aug, m_b, tol):
@@ -808,7 +818,7 @@ def _zone_mass(r_aug, rho_aug, m_b, tol):
     """
     full_log_r = np.log(r_aug)
     distinct = np.concatenate([[True], np.diff(full_log_r) > 0.0])
-    at = np.cumsum(distinct) - 1  # Index of each row's distinct node.
+    at = np.cumsum(distinct) - 1  # Map each row to its distinct radius.
     r_aug, rho_aug, log_r = r_aug[distinct], rho_aug[distinct], full_log_r[distinct]
     spline = CubicSpline(log_r, np.log(rho_aug))
     previous, change, level = None, float("nan"), 0
@@ -903,8 +913,7 @@ def profile_rows(
     )
     u_ceil, set_by = u_rule, "rule"
     if filled.threshold is not None and float(filled.threshold) < u_ceil:
-        # The inner series gives the rows only where the inner fill laid
-        # series rows, so the ceiling depth is at most the fill's threshold.
+        # Limit the ceiling depth to the threshold depth of the inner fill.
         u_ceil, set_by = float(filled.threshold), "fill_threshold"
     r_ceil = float(
         np.exp(

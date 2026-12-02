@@ -11,10 +11,9 @@ counts from the anisotropy :math:`\beta_{\rm c}`.
 Every tolerance of the route's sub-steps is :math:`10^{-6}` or a fixed fraction
 of :math:`10^{-6}`, the lowest bound that splits the tiers of a validation
 report.
-The route integrates end-point powers :math:`x^\gamma` on Gauss-Legendre panels
-graded toward the end point.
-The layer count toward each end point follows from :math:`\beta_{\rm c}` alone
-(Notes Section T:6.4).
+The route integrates end-point powers :math:`x^\gamma` on Gauss-Legendre
+subintervals graded toward the end point. The layer count toward each end point
+follows from :math:`\beta_{\rm c}` alone (Notes Section T:6.4).
 """
 
 __all__ = [
@@ -53,66 +52,62 @@ from ..exceptions import ResultError
 from ..typing import Array
 from ..validation import TIER_BOUNDS
 
-# The tolerances of the route's sub-steps. Each tolerance is 1e-6 or a fixed
-# fraction of 1e-6, and each serves the bound 1e-6 on a row.
-# ANGLE_TOL (1e-8) bounds the Gauss-Legendre convergence estimate rho^(-2n) of
-# each half of the angle rule. A node takes the least listed count n whose
-# estimate is at or below ANGLE_TOL (`_angle._need`).
+# Set the largest convergence estimate rho^(-2n) at which the angle rule takes
+# n Gauss-Legendre nodes on each of its halves, with rho the sum of the
+# semi-axes of the ellipse of convergence (`_angle._need`).
 ANGLE_TOL = 1e-2 * TIER_BOUNDS[0]
-# T_TOL (1e-6) bounds the change of a row when the panels of its line-of-sight
-# rule double. The doubling stops once the change in the row's L1 norm and the
-# pointwise change are both at or below T_TOL.
+# Set the largest relative change of a row, summed over the velocities (the L1
+# test) and at each velocity (the pointwise test), at which the doubling of
+# the subintervals of the row's line-of-sight rule stops.
 T_TOL = TIER_BOUNDS[0]
-# ROW_TOL_M2 (1e-8) and ROW_TOL_PW (1e-7) bound the difference between the
-# stencil's reading between two stored rows and a row computed at the radius
-# of the reading.
-# ROW_TOL_M2 bounds the difference in the second moment. ROW_TOL_PW bounds the
-# pointwise difference.
+# Set the tolerances of the difference, at one R_2D, between a row interpolated
+# from other rows and a row computed at that R_2D: ROW_TOL_M2 in the second
+# moment, ROW_TOL_PW pointwise.
 ROW_TOL_M2 = 1e-2 * TIER_BOUNDS[0]
 ROW_TOL_PW = 1e-1 * TIER_BOUNDS[0]
-# VRAD_KEEP (1e-8) bounds the estimate B of the share of a row's norm or second
-# moment that the panels next to a break carry (`_kept.vrad_kept_ranges`,
-# `_kept.vk_kept_ranges`). The breaks V_rad and V_k are kept at the projected
-# radii where B exceeds VRAD_KEEP.
+# Set the bound on the estimate B of `_kept.py` above which a velocity break V_rad
+# or V_k (both defined in _layout.py, as is the end velocity V_end) is kept: B of the
+# interval [V_rad, V_end] for V_rad (`_kept.vrad_kept_ranges`), and the smaller B of
+# the intervals [0, V_k] and [V_k, V_end] for V_k (`_kept.vk_kept_ranges`).
 VRAD_KEEP = 1e-2 * TIER_BOUNDS[0]
 
-# The geometric guards of the velocity breaks and of the rows.
-# A break whose distance below V_end is at most BREAK_TOL times V_end coincides
-# with V_end and is no interior break of the row.
+# Set the distance to the end velocity V_end of a row (defined in _layout.py),
+# relative to V_end, at or below which a velocity break is not an interior
+# break of the row.
 BREAK_TOL = 1e-9
-# The break V_k enters a row where V_end - V_k first exceeds BIRTH_TOL times
-# V_end. The search for the entry radius runs over BIRTH_SPAN in ln R_2D below the
-# radius where the layout without kept ranges first carries V_k.
+# Set the distance from the velocity break V_k to the end velocity V_end (both
+# defined in _layout.py), relative to V_end, above which the search in
+# `EllipseRoute.rows_with_r_breaks` counts V_k as present, and the range in
+# ln R_2D that the search covers below a layout change.
 BIRTH_TOL = 1e-12
 BIRTH_SPAN = 0.05
-# Two radii where the layout changes (R-breaks) whose ln R_2D differ by at
-# most RB_SAME are merged into one R-break.
+# Set the distance in ln R_2D at or below which two radii where the layout
+# changes (R-breaks) are merged.
 RB_SAME = 1e-10
-# A stretch between two neighboring R-breaks that holds fewer than RB_FILL
-# candidate rows receives RB_FILL more rows.
+# Set the number of rows below which a stretch between two R-breaks receives
+# RB_FILL more rows.
 RB_FILL = 6
-# A row is stored only where every gap between neighboring velocity nodes is
-# at least RB_MIN_GAP times the value of the upper node.
+# Set the smallest gap between neighboring velocity nodes of a stored row,
+# relative to the upper node.
 RB_MIN_GAP = 1e-12
-# A row is of the cusp class where the table's top value Q_top exceeds the
-# potential at the row's R_2D by less than CUSP_FRAC times Q_top.
+# Set the largest difference between the DF table's highest K (EllipseDF.Qtop)
+# and the potential at the R_2D of a row of the cusp class, relative to
+# EllipseDF.Qtop.
 CUSP_FRAC = 1e-3
-# The scan for the zero of the angular momentum (L = 0) starts at sinh t equal
-# to L_BELOW times V / (2 P(R_2D))^(1/2), the estimate of the first L = 0
-# crossing at the least nonzero velocity V of the row.
+# Set the factor in the smallest value of t at which `EllipseRoute.l0_split`
+# scans for a crossing of L = 0.
 L_BELOW = 1e-6
-# A layout code plus DEEP_K marks a row whose kept V_k lies inside the first
-# sub-panel of the grading toward V = 0.
+# Set the number added to the layout code of a row (a key of
+# _layout.LAYOUT_SEQ) where the velocity break V_k (defined in _layout.py) lies below
+# 0.5 vp_ratio^vp_layers_zero V_end.
 DEEP_K = 100
 
-# Two markers written into the messages of a ResultError. The code that
-# catches a ResultError matches a marker in the message to tell the two cases
-# apart from every other ResultError.
-# BREAK_PAST_END marks a row whose layout puts a break on or above the row's
-# own V_end.
+# Mark the message of a ResultError for a velocity break on or above the end
+# velocity V_end of the row (defined in _layout.py).
+# --> The code that catches the ResultError searches the message for the mark.
 BREAK_PAST_END = "[BREAK PAST V_END]"
-# PANEL_REFUSAL marks a row, a stretch of rows or a requested radius that the
-# panel table cannot read.
+# Mark the message of a ResultError for a row, a stretch of rows or a radius at
+# which PanelTable cannot interpolate.
 PANEL_REFUSAL = "[PANEL TABLE REFUSAL]"
 
 
@@ -133,14 +128,14 @@ class EllipseRules:
         count toward the split of the integral over K. ``kq`` is the layer
         count toward s = Q_c, where the DF's argument K = Q_c - s is 0.
         ``m`` is the number of
-        Gauss-Legendre nodes of each panel of the integral over K. ``n_phi``
-        is the largest number of Gauss-Legendre nodes of the angle rule of a
-        node.
+        Gauss-Legendre nodes of each subinterval of the integral over K.
+        ``n_phi`` is the largest number of Gauss-Legendre nodes of the angle
+        rule of a node.
     rule_cusp : tuple of int
         The rule of a row of the cusp class (`CUSP_FRAC`), in the form of
         `rule_regular`.
     s_ratio : float
-        Ratio of the widths of successive graded panels of the
+        Ratio of the widths of successive graded subintervals of the
         integral in s.
     angle_counts : tuple of int
         The Gauss-Legendre node counts per half of the angle rule that a node
@@ -154,29 +149,32 @@ class EllipseRules:
         The largest number of elements of one block of node pairs, K
         nodes and angle nodes, which bounds the memory of a row.
     t_nodes : int
-        Gauss-Legendre nodes of each panel of the line-of-sight integral in t.
+        Gauss-Legendre nodes of each subinterval of the line-of-sight integral
+        in t.
     t_panels : int
-        Panels of each support interval in t at the first level of a row.
+        Subintervals of each support interval in t at the first level of a row.
     t_levels : int
-        The largest number of doublings of the panels in t of a row.
+        The largest number of doublings of the subintervals in t of a row.
     t_ratio : float
-        Ratio of the widths of successive panels in t graded toward the lower
-        end of each support interval.
+        Ratio of the widths of successive subintervals in t graded toward the
+        lower end of each support interval.
     t_layers : int
-        Graded panels in t added at each doubling.
+        Graded subintervals in t added at each doubling.
     l_scan : int
         Points of the scan for the L = 0 crossings of a support interval.
     g_nodes : int
         Nodes of each of the three branches of the table of
         :math:`G(Q) = \int_0^Q F\,{\rm d}K` (`EllipseDF`).
     vp_ratio : float
-        Ratio of the widths of successive graded velocity sub-panels.
+        Ratio of the widths of successive graded parts of a velocity
+        subinterval.
     vp_layers_zero : int
-        Velocity sub-panels graded toward V = 0.
+        Layers of the graded parts of a velocity subinterval toward V = 0.
     vp_layers_kink : int
-        Velocity sub-panels graded toward each velocity break.
+        Layers of the graded parts of a velocity subinterval toward each end
+        that takes no other layer count (`Lattice.panel_layers`).
     vp_nodes : int
-        Gauss-Legendre nodes of each velocity sub-panel.
+        Gauss-Legendre nodes of each part of a velocity subinterval.
     brk_scan : int
         Points of the coarse scan in t for V_rad.
     brk_zoom : int
@@ -258,8 +256,8 @@ class EllipseModel:
     k_end_v0_floor : float or None
         The error floor of `k_end_v0`, in the form of `k_end_floor`.
     k_map : int
-        Layers toward the split that the map of the first panel of piece b
-        needs (`k_map`).
+        Layers toward the split that the map of the first subinterval of piece
+        b needs (`k_map`).
     edge_alive : bool
         True where the profile is not spatially finite and the potential at
         the profile's last row of support is above 0. V_edge is then a
@@ -269,7 +267,8 @@ class EllipseModel:
         last row of support (`_ellipse_model._edge_gamma`); NaN where
         `edge_alive` is False.
     vp_layers_edge : int
-        Velocity sub-panels graded toward V_edge from below.
+        Layers of the graded parts of a velocity subinterval toward V_edge from
+        below.
     p0_top : float
         The DF's top value :math:`P_0`; NaN where the DF's form states none.
     kappa_top : float
@@ -281,7 +280,8 @@ class EllipseModel:
     vc_alive : bool
         True where V_c is a velocity break.
     vp_layers_c : int
-        Velocity sub-panels graded toward V_c from above.
+        Layers of the graded parts of a velocity subinterval toward V_c from
+        above.
     """
 
     family: str
@@ -316,14 +316,15 @@ def gl01(m: int) -> tuple[Array, Array]:
 
 
 def l_max(wv: float, rules: EllipseRules) -> int:
-    """Return the most layers L that a graded side of a velocity panel resolves.
+    """Return the most layers L that a graded side of a velocity subinterval
+    resolves.
 
-    The panel has width w and the graded side ends at the break V. The
-    argument `wv` is the ratio w / V. The innermost sub-panel of a side with L
+    The subinterval has width w and the graded side ends at the break V. The
+    argument `wv` is the ratio w / V. The innermost part of a side with L
     layers has width ``0.5 r^L w``, with r = ``rules.vp_ratio``. A layer count L
-    is resolved where the first Gauss-Legendre node of the innermost
-    sub-panel lies at least the spacing of doubles at V away from V. The
-    function returns -1 where `wv` is not positive.
+    is resolved where the first Gauss-Legendre node of the innermost part lies
+    at least the spacing of doubles at V away from V. The function returns -1
+    where `wv` is not positive.
     """
     if not float(wv) > 0.0:
         return -1
@@ -337,7 +338,8 @@ def l_max(wv: float, rules: EllipseRules) -> int:
 
 
 def seg_unit(ka: int, kb: int, r: float) -> Array:
-    """Return the panel edges on [0, 1] of a rule graded toward both ends.
+    """Return the subinterval edges on [0, 1] of a rule graded toward both
+    ends.
 
     The edges on [0, 1/2] are 0 and ``0.5 r^j`` for j from `ka` down to 0. The
     edges on [1/2, 1] mirror the edges of `kb` layers toward 1, ending at 1.
@@ -357,11 +359,11 @@ def k_end(
     r"""Return the layers that integrate an end-point power, and the error floor.
 
     The test rule on [0, 1] has K layers of ratio ``rules.s_ratio`` on
-    [0, 1/2], graded toward 0, and one panel on [1/2, 1]. Each panel takes
-    ``m = rules.rule_regular[4]`` Gauss-Legendre nodes. The integrand is
-    :math:`x^\gamma` with :math:`\gamma` = `gam`, or :math:`x^\gamma \ln x`
-    where `log` is True. The error is the relative error of the test rule
-    against the exact integral over [0, 1].
+    [0, 1/2], graded toward 0, and one subinterval on [1/2, 1]. Each
+    subinterval takes ``m = rules.rule_regular[4]`` Gauss-Legendre nodes. The
+    integrand is :math:`x^\gamma` with :math:`\gamma` = `gam`, or
+    :math:`x^\gamma \ln x` where `log` is True. The error is the relative error
+    of the test rule against the exact integral over [0, 1].
 
     Returns
     -------
@@ -400,13 +402,15 @@ def k_end(
 
 
 def k_map(p: float, rules: EllipseRules, tol: float = 1e-2 * TIER_BOUNDS[0]) -> int:
-    """Return the layers toward the split that the map of piece b's first panel needs.
+    """Return the layers toward the split that the map of piece b's first
+    subinterval needs.
 
-    The first panel of piece b, of width d, is mapped by ``s - split = d w^p``
-    with w on [0, 1]. The jacobian of the map is ``p w^(p - 1)``. The
-    `m`-node Gauss-Legendre rule, with ``m = rules.rule_regular[4]``, has the
-    relative error eps on the jacobian over [0, 1]. The function returns the
-    least K from 0 to 60 for which ``0.5 s_ratio^K eps`` is at or below `tol`.
+    The first subinterval of piece b, of width d, is mapped by
+    ``s - split = d w^p`` with w on [0, 1]. The jacobian of the map is
+    ``p w^(p - 1)``. The `m`-node Gauss-Legendre rule, with
+    ``m = rules.rule_regular[4]``, has the relative error eps on the jacobian
+    over [0, 1]. The function returns the least K from 0 to 60 for which
+    ``0.5 s_ratio^K eps`` is at or below `tol`.
 
     Raises
     ------
@@ -420,7 +424,7 @@ def k_map(p: float, rules: EllipseRules, tol: float = 1e-2 * TIER_BOUNDS[0]) -> 
             return k
     raise ResultError(
         f"No layer count up to 60 brings the relative error of the mapped first "
-        f"panel (p = {p:g}) to the tolerance {tol:g} or below."
+        f"subinterval (p = {p:g}) to the tolerance {tol:g} or below."
     )
 
 
@@ -441,12 +445,13 @@ def layer_counts(
     The count k_end is 0 where :math:`\beta_{\rm c} = 0` or
     :math:`\beta_{\rm c} \ge 1`.
 
-    At V = 0 the L = 0 point is s = 0, and :math:`\Lambda \propto
-    s^{-\beta_{\rm c}}`. The map of the first panel of piece b carries the
-    power :math:`s^{-\beta_{\rm c}}` where :math:`0 < \beta_{\rm c} < 1`.
-    The power :math:`s^{-\beta_{\rm c}}` is analytic where
-    :math:`\beta_{\rm c}` is an integer. The count k_end_v0 is 0 in both
-    cases, and the `k_end` count of :math:`x^{-\beta_{\rm c}}` otherwise.
+    At V = 0 the L = 0 point is s = 0, and
+    :math:`\Lambda \propto s^{-\beta_{\rm c}}`. The map of the first
+    subinterval of piece b carries the power :math:`s^{-\beta_{\rm c}}` where
+    :math:`0 < \beta_{\rm c} < 1`. The power :math:`s^{-\beta_{\rm c}}` is
+    analytic where :math:`\beta_{\rm c}` is an integer. The count k_end_v0 is 0
+    in both cases, and the `k_end` count of :math:`x^{-\beta_{\rm c}}`
+    otherwise.
 
     The count k_map is the `k_map` count of the map's exponent
     :math:`p = 1/(1 - \beta_{\rm c})` where :math:`0 < \beta_{\rm c} < 1`,

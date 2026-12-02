@@ -17,7 +17,8 @@ shows one of three outcomes:
   cell without a tier is silent. The tier comes from every check of the result, so a tier can be higher than the
   cell's error alone gives.
 - **error** and the exception's class, where the package raises an exception instead of returning a result:
-  :class:`~pianistpy.UnphysicalModelError` where no physical equilibrium exists for the model's parameters,
+  :class:`~pianistpy.UnphysicalModelError` where no model with a non-negative, monotonic distribution function
+  exists for the parameters,
   :class:`~pianistpy.InputError` where the parameters are outside what the package supports, and
   :class:`~pianistpy.AccuracyError` where the package cannot compute the model to the required accuracy. The
   exception's full message is in the cell's tooltip and in the CSV.

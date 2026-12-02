@@ -142,10 +142,10 @@ html_theme_options = {
 # |paper| (the linked short form), |paper-full| (the linked full form and its status) or
 # |paper-name| (the short form as plain text, for headings); the landing page's
 # @PAPER...@ fields are set by assemble_site from these lines. The link is the arXiv
-# entry until the journal DOI exists.
+# entry until the article is published; then PAPER_URL becomes the journal's page.
 PAPER = "Chiang+(2026d)"
 PAPER_FULL = "Chiang, van den Bosch and Schive (2026d), MNRAS"
-PAPER_STATUS = "submitted, arXiv:2610.28758"
+PAPER_STATUS = "in press, arXiv:2610.28758"
 PAPER_URL = "https://arxiv.org/abs/2610.28758"
 rst_epilog = (
     f".. |paper| replace:: `{PAPER} <{PAPER_URL}>`__\n"

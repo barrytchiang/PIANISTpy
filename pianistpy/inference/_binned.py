@@ -37,9 +37,9 @@ from ..observables.stages import (
 from ..settings import Settings
 from ..typing import Array
 
-# The three binned observables: the line-of-sight velocity distribution at a
-# projected radius, the line-of-sight velocity distribution in an aperture,
-# and the local velocity distribution at a 3D radius.
+# List the binned observables: the line-of-sight velocity distribution at a
+# projected radius, the line-of-sight velocity distribution in an aperture, and the
+# local velocity distribution at a 3D radius.
 BINNED = ("losvd", "losvd_aperture", "pdf_v")
 
 
@@ -49,7 +49,7 @@ def padded(p: Panels, n: int) -> tuple[Array, Array, Array]:
     last interval of `p`, has unit width and carries a series of zeros, so
     the padding adds nothing to the cumulative distribution."""
     if p.a.size > n:
-        raise ValueError(f"{p.a.size} sub-panels, more than the {n} padded to.")
+        raise ValueError(f"{p.a.size} intervals, more than the padded number {n}.")
     k = n - p.a.size
     end = float(p.b[-1])
     a = np.concatenate([p.a, end + 1.0 + np.arange(k)])
@@ -64,9 +64,8 @@ def cumulative(a: Array, b: Array, series: Array, u: Array) -> Array:
     interval's antiderivative at `u` clipped into the interval."""
     half = 0.5 * (b - a)
     y = jnp.clip((u[:, None] - 0.5 * (a + b)[None, :]) / half[None, :], -1.0, 1.0)
-    # The three-term recurrence of the Legendre polynomials,
-    # (k + 1) P_{k+1} = (2k + 1) y P_k - k P_{k-1}, evaluates the series
-    # degree by degree without a table of the polynomials.
+    # Sum the Legendre series degree by degree, with the polynomials from the
+    # recurrence (k + 1) P_{k+1} = (2k + 1) y P_k - k P_{k-1}.
     p_prev, p_k = jnp.ones_like(y), y
     total = series[None, :, 0] * p_prev
     for k in range(1, series.shape[1]):

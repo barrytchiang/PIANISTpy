@@ -41,17 +41,17 @@ from ..settings import Settings
 from ..typing import Array
 from .truncation import CEILING_GAP, K_FLOOR
 
-# The lowest K of the inversion's table equals the grid's floor
-# K_FLOOR, so `hybrid_grid` adds no nodes below K_FLOOR for the inversion.
+# Set the lowest K of the inversion's table to the grid's floor K_FLOOR.
+# --> `hybrid_grid` then adds no nodes below K_FLOOR for the inversion.
 TABLE_FLOOR = K_FLOOR
-# The written DF table starts at the first grid node at or above
-# OUTPUT_FLOOR_FACTOR times K_FLOOR.
+# Start the DF table that `inversion_df` returns at the first grid node at or
+# above this factor times K_FLOOR.
 OUTPUT_FLOOR_FACTOR = 2.0
-# The node spacing in the band around a COM Type II interior point is the
-# largest local grid spacing divided by BAND_REFINE.
+# Space the nodes in the band around a COM Type II interior point by the
+# largest local grid spacing divided by this number.
 BAND_REFINE = 5.0
-# The band around a COM Type II interior point P(R_a) spans P(R_a) plus or
-# minus BAND_HALFWIDTH times P(R_a).
+# Place the band around a COM Type II interior point P(R_a) within this
+# fraction of P(R_a) on either side, inside the grid.
 BAND_HALFWIDTH = 0.5
 
 
@@ -276,7 +276,8 @@ def hybrid_grid(
     keep = np.ones(len(raw_merge), dtype=bool)
     for zb in zone_bounds:
         near = np.abs(raw_merge - zb) < dedup_tol
-        near[np.argmin(np.abs(raw_merge - zb))] = False  # The closest node stays.
+        # Keep the node closest to the zone boundary.
+        near[np.argmin(np.abs(raw_merge - zb))] = False
         keep &= ~near
     grid_all = np.unique(np.concatenate([raw_merge[keep], zone_bounds]))
     grid_all = grid_all[(grid_all >= q_lo) & (grid_all <= P0 - psi_anchor_low)]
@@ -361,24 +362,28 @@ def inversion_grid(
         int(group["table_nodes_per_decade"]),
         CEILING_GAP,
     )
-    # The derivative of a COM Type II model's auxiliary density is not smooth
-    # at the interior point P(R_a), unless 1 - beta_c is an odd integer. The
-    # grid gets nodes at P(R_a) plus and minus P(R_a) 10^-k, for k from 6 to 0
-    # in steps of 0.25 and offsets no larger than twice the largest of the
-    # three grid spacings nearest P(R_a), and a band of evenly spaced nodes
-    # around P(R_a) (BAND_REFINE, BAND_HALFWIDTH). Both node sets are added
-    # only where at least three grid nodes lie below P(R_a) and at least four
-    # lie at or above P(R_a).
+    # Add nodes around the interior point P(R_a) of a COM Type II model, unless
+    # 1 - beta_c is an odd integer.
+    # --> With u = 1 - R^2 / R_a^2, the auxiliary density that the inversion
+    #     integrates has the factor sgn(u) |u|^(1 - beta_c). The factor is smooth
+    #     at P(R_a) only where 1 - beta_c is an odd integer.
     power = 1.0 - float(anisotropy.beta_c)
     if family == "COM_II" and not (float(power).is_integer() and int(power) % 2 == 1):
         p_s = float(profile.p(np.array([float(anisotropy.r_a)]))[0])
         i = int(np.searchsorted(q, p_s))
+        # Add both node sets only where at least three grid nodes lie below P(R_a) and
+        # at least four lie at or above P(R_a).
         if 2 < i < len(q) - 3:
             gap = float(max(q[i - 1] - q[i - 2], q[i] - q[i - 1], q[i + 1] - q[i]))
+            # Add nodes at P(R_a) plus and minus P(R_a) 10^-k, for k from 6 to 0 in
+            # steps of 0.25, at offsets of at most twice the largest of the three grid
+            # spacings nearest P(R_a).
             d = p_s * 10.0 ** -np.arange(6.0, -0.01, -0.25)
             d = d[d <= 2.0 * gap]
             if d.size:
                 q = np.unique(np.concatenate([q, p_s - d, p_s + d]))
+            # Add evenly spaced nodes, with the spacing hb, on both sides of P(R_a),
+            # without P(R_a) itself.
             refine = BAND_REFINE
             halfwidth = BAND_HALFWIDTH
             if refine > 1.0 and halfwidth > 0.0:

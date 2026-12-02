@@ -101,11 +101,9 @@ class CenterAmplitude:
     deficit_degree: int = 0
 
 
-# The degrees of the Chebyshev interpolant of the deficit D(u), tried in
-# increasing order. The first degree whose largest residual at the midpoints
-# between its nodes is at most 1e-7 of the largest absolute deficit at its
-# nodes is kept, where 1e-7 is one tenth of the bound 1e-6. A deficit that no
-# listed degree fits raises AccuracyError.
+# Set the degrees that `center_amplitude` tries, in increasing order, for the
+# Chebyshev interpolant of the deficit D(u), until the relative residual `res`
+# is at most a tenth of TIER_BOUNDS[0].
 DEFICIT_DEGREES = (8, 12, 16, 24, 32, 48, 64)
 
 
@@ -302,11 +300,12 @@ def _deficit_reader(q, df, k_t, bc, f_at_k_t=None):
 
     def at(p_0, terms=5):
         ph = float(p_0) - float(k_t)
-        # The coefficient D_k is (-1)^k / k! times the k-th u-derivative at
-        # u = 0. The kernel (2 (P_0 - u - Q))^n contributes
-        # 2^k binom(n, k) (2 (P_0 - Q))^(n - k) to D_k. The closed-form term
-        # (P_0 - K_t - u)^(n + 1) contributes
-        # binom(n + 1, k) (P_0 - K_t)^(n + 1 - k) to D_k.
+        # Compute D_k, (-1)^k / k! times the k-th u derivative of the deficit
+        # at u = 0.
+        # --> The kernel (2 (P_0 - u - Q))^n gives
+        #     2^k binom(n, k) (2 (P_0 - Q))^(n - k), and the closed-form term
+        #     (P_0 - K_t - u)^(n + 1) gives
+        #     binom(n + 1, k) (P_0 - K_t)^(n + 1 - k).
         out = []
         b_n = b_n1 = 1.0
         for k in range(terms):
@@ -624,9 +623,9 @@ def lowered_center(
         with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
             dm_r = dm / r**w3
         if not np.all(np.isfinite(dm_r)):
-            # The quotient dm / r^w3 is not finite where r^w3 underflows or dm
-            # overflows at the grid's inner nodes, so the Poisson depth's
-            # integrand cannot be formed at the grid's inner nodes.
+            # Reject a dm / r^w3 that is not finite.
+            # --> The integrand of the Poisson depth cannot be formed where
+            #     r^w3 underflows or dm overflows.
             i = int(np.flatnonzero(~np.isfinite(dm_r))[0])
             refuse(
                 f"dm / r^{w3:g} is not finite at r = {r[i]:.6e} (dm = {dm[i]:.3e}, "
@@ -635,8 +634,8 @@ def lowered_center(
             )
         du = du0 + _cum_power(t, dm_r, w3 - 1.0)
         uh = u_n - du
-        # Six Newton steps in l solve U_N(r e^l) - U_N(r) = -du for the radius
-        # r' = r e^l, starting from the linear step log1p(-du r / M_N(r)).
+        # Solve U_N(r e^l) - U_N(r) = -du for l by six Newton steps, from the
+        # linear step l = log1p(-du r / M_N(r)).
         start = r - du * r**2 / m_n
         with np.errstate(invalid="ignore", divide="ignore"):
             lg = np.log1p(-du * r / m_n)
@@ -648,9 +647,9 @@ def lowered_center(
         cause = None
         off = ~(start > 0.0)
         if off.any():
-            # At the nodes in `off` the linear step lies outside (0, r], so the root
-            # r' of the depth series at u_hat is found by safeguarded Newton
-            # steps inside the bracket (0, r].
+            # Solve for the radius r' by safeguarded Newton steps in the
+            # bracket (0, r] (`_map_bracketed`) where the linear step for r' is
+            # not positive.
             lg = lg.copy()
             try:
                 lg[off] = np.log(
@@ -673,10 +672,9 @@ def lowered_center(
         iters = it + 1
         if err < tol:
             break
-    # The update forms G(r') - G(r) = g_n expm1(Lambda), whose rounding error
-    # is of order eps (|G(r')| + |G(r)|). An iteration that misses tol is
-    # therefore at its rounding floor when the last change at every node is
-    # at most eps (|G(r')| + |G(r)|) at the node.
+    # Set `floor_stopped` where the last error `err` is not below `tol` but the
+    # last change is at most eps (|G(r')| + |G(r)|) at every node, with eps the
+    # machine epsilon, G(r) the array g_n and G(r') the sum g_n + step.
     floor_stopped = False
     floor_node_r = floor_size = float("nan")
     if not err < tol:

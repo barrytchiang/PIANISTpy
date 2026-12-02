@@ -189,11 +189,10 @@ class ExactDerivs:
             if abs(c_norm - round(c_norm * 8) / 8) < 1e-12
             else sp.Float(c_norm, 30)
         )
-        # An exponent whose exact binary value is a fraction with denominator
-        # at most 1000 enters the expressions as that fraction. Any other
-        # exponent enters as a symbol whose float value is given at
-        # evaluation. No exponent is rounded to a nearby fraction, so the
-        # closed form is the closed form of the requested model.
+        # Keep an exponent as an exact fraction in the expressions where its
+        # denominator is at most 1000, and as a symbol otherwise.
+        # --> No exponent is rounded to a nearby fraction, so that the closed form is
+        #     that of the requested model.
         syms: list[Any] = []
         vals: list[float] = []
 
@@ -212,18 +211,23 @@ class ExactDerivs:
         bc_s = exponent(bc, "beta_c", real=True)
         rho = C * R ** (-eg) * (1 + R**ea) ** ((eg - eb) / ea)
         ra_s = sp.Rational(str(r_a))
-        # The inversion of an untruncated Type II model reads rho_aux beyond
-        # R_a, so the factor takes its continuation beyond R_a
-        # (continuation=True).
+        # Continue the anisotropy factor beyond R_a (continuation=True).
+        # --> The inversion of an untruncated Type II model evaluates rho_aux beyond
+        #     R_a.
         h_factor = inverse_factor_expr(R, model, bc_s, ra_s, continuation=True)
         rho_aux = rho * h_factor
         m_sym = sp.Function("M")(R)
         dpdr = -m_sym / R**2
         sub = {sp.Derivative(m_sym, R): R**2 * rho}
-        a_mp, b_mp, g_mp, c_mp = map(mp.mpf, (a, b, g, c_norm))
-        a1, b1 = (3 - g_mp) / a_mp, (b_mp - 3) / a_mp
+        # Convert the parameters to mpmath numbers; `m_mp` forms their quotients at
+        # each evaluation.
+        # --> No quotient is then rounded to mpmath's working precision at the time
+        #     when the ExactDerivs object is made.
+        with mp.workdps(30):
+            a_mp, b_mp, g_mp, c_mp = map(mp.mpf, (a, b, g, c_norm))
 
         def m_mp(rv):
+            a1, b1 = (3 - g_mp) / a_mp, (b_mp - 3) / a_mp
             rv = mp.mpf(rv)
             ra = rv**a_mp
             eps = 1 / (1 + ra)
@@ -260,7 +264,8 @@ class ExactDerivs:
             return float(np.atleast_1d(profile.mass(rv))[0])
 
         mv = sp.Symbol("Mv")
-        vals_mp = [mp.mpf(v) for v in vals]
+        with mp.workdps(30):
+            vals_mp = [mp.mpf(v) for v in vals]
         f0 = sp.lambdify((R, *syms), rho_aux, "numpy")
         f0_mp = sp.lambdify((R, *syms), rho_aux, "mpmath")
         self.funcs: list[Any] = [lambda rv: f0(rv, *vals)]
@@ -275,14 +280,15 @@ class ExactDerivs:
                 expr = expr.replace(sp.DiracDelta, lambda *args: sp.Integer(0))
                 exprs.append(expr.xreplace({m_sym: mv}))
             _save_construction(key, exprs)
-        # The mpmath functions of all orders are one joint lambdify with common
-        # subexpressions, evaluated once per radius and precision and memoized.
-        # Where sympy cannot build the joint function, each order gets its
-        # own mpmath function.
+        # Build one mpmath function of the orders 1 to max_order (with common
+        # subexpressions), or one function per order where sympy cannot build the
+        # joint function.
         try:
             joint = sp.lambdify((R, mv, *syms), exprs, "mpmath", cse=True)
         except (TypeError, RecursionError):
             joint = None
+        # Keep the values of the joint function by radius and working precision.
+        # --> `_eval` calls `joint_once` once per order at the same radius.
         memo_joint: dict[Any, Any] = {}
 
         def joint_once(rv):
@@ -314,9 +320,10 @@ class ExactDerivs:
 
     def _eval(self, n: int, rv: Any) -> Array:
         rv = np.atleast_1d(rv)
-        # The radii in ``bad`` always go to mpmath. The float64 expression is
-        # evaluated on the other radii only, so that the float64 expression
-        # never overflows at a radius whose float64 value would be discarded.
+        # Select in ``bad`` the radii that are evaluated with mpmath only; mpmath also
+        # evaluates the other radii whose float64 value is not finite.
+        # --> The float64 expression is then not evaluated where its value would be
+        #     discarded in any case.
         bad = (rv < self.R_SMALL) | ((n >= 3) & (rv > 1e2)) | ((n >= 1) & (rv > 1e6))
         if self._typeII and n >= 2:
             bad = bad | (np.abs(1.0 - (rv / self._ra) ** 2) < self.TYPEII_MP_BAND)
@@ -326,18 +333,16 @@ class ExactDerivs:
         bad = bad | ~np.isfinite(out)
         if bad.any():
             res = []
-            try:
-                for r in rv[bad]:
-                    self._mp.mp.dps = int(
-                        30 + 1.5 * max(0.0, np.log10(max(float(r), 1.0)))
-                    )
-                    if self._typeII and n >= 2:
-                        u = abs(1.0 - (float(r) / self._ra) ** 2)
-                        if u < self.TYPEII_MP_BAND:
-                            self._mp.mp.dps += (
-                                int(np.ceil(3 * n * np.log10(1.0 / max(u, 1e-30))))
-                                + 2 * n
-                            )
+            for r in rv[bad]:
+                dps = int(30 + 1.5 * max(0.0, np.log10(max(float(r), 1.0))))
+                if self._typeII and n >= 2:
+                    u = abs(1.0 - (float(r) / self._ra) ** 2)
+                    if u < self.TYPEII_MP_BAND:
+                        dps += (
+                            int(np.ceil(3 * n * np.log10(1.0 / max(u, 1e-30)))) + 2 * n
+                        )
+                # Set mpmath's working precision for the evaluation at this radius only.
+                with self._mp.workdps(dps):
                     v = self.funcs_mp[n](self._mp.mpf(float(r)))
                     if isinstance(v, self._mp.mpc):
                         if abs(v.imag) <= 1e-20 * max(abs(v.real), 1e-300):
@@ -348,8 +353,6 @@ class ExactDerivs:
                                 f"(N={n}) at R = {float(r)}"
                             )
                     res.append(float(v))
-            finally:
-                self._mp.mp.dps = 30
             out[bad] = res
         if not np.all(np.isfinite(out)):
             raise FloatingPointError(
@@ -532,10 +535,8 @@ def aux_derivatives(
     k = np.asarray(grid.k, dtype=np.float64)[0]
 
     def every_order(p: Array) -> Array:
-        # R(P) is solved once for the values p, and each order is evaluated
-        # once at the solved radii. An order is 0 at p outside (0, 1),
-        # as in AuxDerivatives.at. The floor gets its own call because the
-        # bisection bracket of r_of_p depends on the values requested.
+        # Solve for R(P) once for the values p, and evaluate each order once at these
+        # radii; an order is 0 at p outside (0, 1), as in `AuxDerivatives.at`.
         out = np.zeros((len(orders), p.size))
         ok = (p > 0.0) & (p < 1.0)
         if ok.any():
@@ -545,6 +546,10 @@ def aux_derivatives(
         return out
 
     values = every_order(k)[None, :, :]
+    # Solve again for the floor k[0] alone.
+    # --> `r_of_p` takes its bisection bracket from the largest and the smallest p
+    #     that it is given. Solved alone, the values at k[0] do not depend on the
+    #     other K of the grid.
     try:
         at_floor = every_order(k[:1])[:, 0][None, :]
     except FloatingPointError as err:
@@ -667,10 +672,13 @@ class ParameterDerivs(ExactDerivs):
                 expr = expr.replace(sp.DiracDelta, lambda *args: sp.Integer(0))
                 exprs.append(sp.diff(expr.xreplace({m_sym: mv}), theta))
             _save_construction(key, exprs)
-        a_mp, b_mp, g_mp, c_mp = map(mp.mpf, (a, b, g, c_norm))
-        a1, b1 = (3 - g_mp) / a_mp, (b_mp - 3) / a_mp
+        # Convert the parameters to mpmath numbers.
+        # --> See the same conversion in `ExactDerivs`.
+        with mp.workdps(30):
+            a_mp, b_mp, g_mp, c_mp = map(mp.mpf, (a, b, g, c_norm))
 
         def m_mp(rv):
+            a1, b1 = (3 - g_mp) / a_mp, (b_mp - 3) / a_mp
             rv = mp.mpf(rv)
             ra_ = rv**a_mp
             eps = 1 / (1 + ra_)
@@ -698,7 +706,8 @@ class ParameterDerivs(ExactDerivs):
                 )
             return float(np.atleast_1d(profile.mass(rv))[0])
 
-        vals_mp = [mp.mpf(v) for v in vals]
+        with mp.workdps(30):
+            vals_mp = [mp.mpf(v) for v in vals]
         d0 = sp.diff(rho_aux, theta)
         f0 = sp.lambdify((R, *syms), d0, "numpy")
         f0_mp = sp.lambdify((R, *syms), d0, "mpmath")

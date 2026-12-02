@@ -9,8 +9,8 @@ readme = "README.md"
 requires-python = ">=3.11"
 # Lower bounds: the oldest version of each dependency that passes the full test
 # suite, measured one package at a time with the others at their newest, and
-# then all of them together as one environment on Python 3.11 (jax 0.6.0 brings
-# equinox 0.13.8 and lineax 0.0.8 through diffrax), which passes. Python 3.11
+# then all of them together as one environment on Python 3.11 (pip adds
+# equinox 0.13.8 and lineax 0.1.0 through diffrax), which passes. Python 3.11
 # is the oldest numpy 2.3 supports; CI runs the suite on 3.11 (the standard
 # list), 3.12 and 3.13.
 dependencies = [
@@ -19,9 +19,9 @@ dependencies = [
     "h5py>=3.11.0",
     "astropy>=6.1.0",
     "mpmath>=1.1.0",
-    "sympy>=1.2",
+    "sympy>=1.3",
     # one test of the suite fails on jax 0.10.2, so the newest supported is below it
-    "jax>=0.6.0,<0.10.2",
+    "jax>=0.7.2,<0.10.2",
     "diffrax>=0.7.1",
     "optimistix>=0.1.0",
 ]
@@ -58,13 +58,18 @@ version = {attr = "pianistpy._version.__version__"}
 include = ["pianistpy*"]
 
 [tool.setuptools.package-data]
-pianistpy = ["py.typed"]
+# the data files the tests of an installed package read
+pianistpy = ["py.typed", "tests/published_101.json", "df/tests/m3_main_truncated.json"]
 
 [tool.ruff]
 line-length = 88
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "A", "B", "PLW", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# A notebook imports in the cell that first uses a module.
+"*.ipynb" = ["E402"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["pianistpy"]
@@ -73,7 +78,7 @@ known-first-party = ["pianistpy"]
 testpaths = ["pianistpy"]
 addopts = "--doctest-modules"
 markers = [
-    "slow: a module longer than the public workflow allows on two cores; the full suite runs it on a cluster",
+    "slow: a module longer than the public workflow allows; the full suite runs it on a cluster",
 ]
 
 [tool.mypy]
@@ -87,10 +92,3 @@ check_untyped_defs = true
 [[tool.mypy.overrides]]
 module = ["scipy.*", "h5py.*", "mpmath.*", "sympy.*", "astropy.*", "jax.*"]
 ignore_missing_imports = true
-
-[tool.coverage.run]
-source = ["pianistpy"]
-omit = ["*/tests/*"]
-
-[tool.coverage.report]
-exclude_also = ["raise NotImplementedError"]

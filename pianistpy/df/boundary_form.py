@@ -1,32 +1,34 @@
-r"""Edge expansion of a Method II child's augmented density.
+r"""Edge expansion of a Method II model's augmented density.
 
-A Method II child is a DF inverted from the self-consistent profile of a
-truncated parent model. Near the parent's edge, the child's augmented
-density is a sum of two powers of the potential. This module returns the
-two-term expansion (`edge_expansion`, `edge_expansion_at_node`,
-`edge_expansion_of_parent`), the child's closed-form DF below the parent's
-switch value (`boundary_form`), and the terms the child's inversion reads at
-the floor of its table (`floor_value`, `floor_tail`).
+The DF of a Method II model is inverted from the self-consistent profile of a
+truncated Method I model. Near the edge of the Method I model, the Method II
+model's augmented density is a sum of two powers of the potential. This module
+returns the two-term expansion (`edge_expansion`, `edge_expansion_at_node`,
+`edge_expansion_of_parent`), the Method II model's closed-form DF below the
+Method I model's switch value (`boundary_form`), and the terms the Method II
+model's inversion reads at the floor of its table (`floor_value`, `floor_tail`).
 
-Below the parent's switch value, the parent's DF is the Taylor form
+Below the switch value, the DF of the Method I model is the Taylor form
 :math:`F = F_1 \mathcal{K} + F_2 \mathcal{K}^2/2` (`AsymptoticForm`, rule
 ``"taylor"``), with :math:`\mathcal{K}` measured from the edge.
-To the order kept, the parent's density near the edge is
+To the order kept, the density of an isotropic Method I model near the edge is
 
 .. math::
 
     \varrho(P) = 4\pi\sqrt{2}\,\Big[\tfrac{4}{15} F_1 P^{5/2}
                  + \tfrac{8}{105} F_2 P^{7/2}\Big],
 
-with :math:`P` the potential measured from the edge. The child's augmented
+with :math:`P` the potential measured from the edge. The Method II model's augmented
 density is :math:`\varrho_{\rm aug} = h(R)\,\varrho`, with :math:`h = 1/g`
-the inverse of the child's anisotropy factor :math:`g`
+the inverse of the Method II model's anisotropy factor :math:`g`
 (`Anisotropy.factor`). The expansion takes :math:`h` as linear in
-:math:`P` at the edge, :math:`h = h_{\rm t} + H_1 P`, with
+:math:`P` at the edge, :math:`h = h_{\rm t} + H_1 P`. `edge_expansion` takes
 :math:`h_{\rm t} = h(R_{\rm t})`, :math:`H_1 = h'(R_{\rm t})\,R'(P)` and
 :math:`R'(P) = -R_{\rm t}^2/M_{\rm t}` from the Poisson equation, where
-:math:`R_{\rm t}` is the parent's truncation radius and :math:`M_{\rm t}`
-the parent's total mass. The augmented density is then
+:math:`R_{\rm t}` is the Method I model's truncation radius and :math:`M_{\rm t}`
+the Method I model's total mass. `edge_expansion_at_node` takes
+:math:`h_{\rm t}` and :math:`H_1` from the value and the slope of :math:`h` at
+a node of the Method II model's table. The augmented density is then
 
 .. math::
 
@@ -34,11 +36,11 @@ the parent's total mass. The augmented density is then
 
 Each power of :math:`P` in :math:`\varrho_{\rm aug}` inverts to a power of
 :math:`\mathcal{K}` in the DF (`edge.df_edge_amplitude`). Below the
-switch value, the child's DF is therefore the boundary form (the form of
+switch value, the Method II model's DF is therefore the boundary form (the form of
 the DF at the truncation boundary)
 :math:`F = \mathcal{K}^p (C_0 + C_1 \mathcal{K})` with
 :math:`p = 1 + \beta_{\rm c}` (`AsymptoticForm`, rule ``"boundary_form"``).
-The coefficients :math:`a_{5/2}` and :math:`a_{7/2}` also give the child's
+The coefficients :math:`a_{5/2}` and :math:`a_{7/2}` also give the Method II model's
 inversion two exact terms at the floor of its table: the value of the
 derivative :math:`\varrho_{\rm aug}^{(m_{\rm f})}` that enters the kernel's
 boundary term, and the input of `rows.method2_floor_tail`, the exact
@@ -67,14 +69,14 @@ from ..exceptions import InputError
 from .edge import df_edge_amplitude, df_edge_exponent
 from .inversion import inversion_prefactor, order_pair
 
-# The constant 4 pi sqrt(2) is the isotropic forward prefactor 4 pi times the
-# factor sqrt(2) of the kernel (2 (P - K))^(1/2) of the density integral.
+# Set 4 pi sqrt(2): the isotropic forward prefactor 4 pi times the factor
+# sqrt(2) of the kernel (2 (P - K))^(1/2) of the density integral.
 _A = 4.0 * np.pi * np.sqrt(2.0)
 
 
 @dataclass(frozen=True)
 class EdgeExpansion:
-    r"""The two-term expansion of a Method II child's augmented density.
+    r"""The two-term expansion of a Method II model's augmented density.
 
     Parameters
     ----------
@@ -82,12 +84,12 @@ class EdgeExpansion:
         Coefficients :math:`a_q` keyed by the powers :math:`q = 5/2` and
         :math:`q = 7/2`, with
         :math:`\varrho_{\rm aug}(P) = \sum_q a_q P^q` and :math:`P` the
-        potential measured from the parent's edge.
+        potential measured from the Method I model's edge.
     beta_c : float
-        Central anisotropy :math:`\beta_{\rm c}` of the child. The value is 0
-        for an OM child.
+        Central anisotropy :math:`\beta_{\rm c}` of the Method II model.
+        The value is 0 for an OM model.
     k_switch : float
-        Switch value of the parent. The expansion holds for potentials from
+        Switch value of the Method I model. The expansion holds for potentials from
         0 to `k_switch`.
     h_t : float
         Constant term :math:`h_{\rm t}` of the inverse anisotropy factor
@@ -113,7 +115,7 @@ def _inverse_factor_and_slope(
 ) -> tuple[float, float]:
     """Return the inverse factor h = 1/g and its slope dh/dR at the radius ``r_t``.
 
-    An isotropic child has h = 1 and dh/dR = 0. For every other family, the
+    An isotropic Method II model has h = 1 and dh/dR = 0. For every other family, the
     function returns the values of `inverse_factor` at ``r_t``.
     """
     if anisotropy.family == "isotropic":
@@ -136,32 +138,32 @@ def edge_expansion(
     m_t: float,
     anisotropy: Anisotropy,
 ) -> EdgeExpansion:
-    r"""Return the edge expansion of a Method II child's augmented density.
+    r"""Return the edge expansion of a Method II model's augmented density.
 
     Parameters
     ----------
     f_1 : float
-        Linear Taylor coefficient :math:`F_1` of the parent's DF,
+        Linear Taylor coefficient :math:`F_1` of the Method I model's DF,
         :math:`F = F_1 \mathcal{K} + F_2 \mathcal{K}^2 / 2` below
         `k_switch`.
     f_2 : float
-        Quadratic Taylor coefficient :math:`F_2` of the parent's DF.
+        Quadratic Taylor coefficient :math:`F_2` of the Method I model's DF.
     k_switch : float
-        Switch value of the parent, in internal units. Must be positive.
+        Switch value of the Method I model, in internal units. Must be positive.
     r_t : float
-        Truncation radius :math:`R_{\rm t}` of the parent, in internal
+        Truncation radius :math:`R_{\rm t}` of the Method I model, in internal
         units. Must be positive.
     m_t : float
-        Total mass :math:`M_{\rm t}` of the parent, in the unit of
+        Total mass :math:`M_{\rm t}` of the Method I model, in the unit of
         `DoublePowerLaw.mass`, the unit in which
         :math:`\mathrm{d}P/\mathrm{d}R = -M/R^2`. Must be positive.
     anisotropy : Anisotropy
-        Anisotropy model of the child.
+        Anisotropy model of the Method II model.
 
     Returns
     -------
     expansion : EdgeExpansion
-        The coefficients :math:`a_{5/2}` and :math:`a_{7/2}`, the child's
+        The coefficients :math:`a_{5/2}` and :math:`a_{7/2}`, the Method II model's
         central anisotropy, `k_switch`, :math:`h_{\rm t} = h(R_{\rm t})`
         and :math:`H_1 = h'(R_{\rm t}) R'(P)`.
 
@@ -172,9 +174,9 @@ def edge_expansion(
     InputError
         If `k_switch` is not positive.
     InputError
-        If the child is a Type II model and `r_t` is at or beyond the
-        child's anisotropy radius :math:`R_{\rm a}`, where `inverse_factor`
-        does not define the factor.
+        If the Method II model is of Type II and `r_t` is at or beyond the
+        Method II model's anisotropy radius :math:`R_{\rm a}`, where
+        `inverse_factor` does not define the factor.
     """
     r_t, m_t = float(r_t), float(m_t)
     if not (r_t > 0.0 and m_t > 0.0):
@@ -203,8 +205,8 @@ def edge_expansion_at_node(
 ) -> EdgeExpansion:
     r"""Return the edge expansion with the inverse factor read at a node.
 
-    The child's inversion calls `edge_expansion_at_node` at the floor node
-    of the child's table. The inverse factor is taken as linear in
+    The Method II model's inversion calls `edge_expansion_at_node` at the floor node
+    of the Method II model's table. The inverse factor is taken as linear in
     :math:`P` between the edge and the node, :math:`h = h_{\rm t} + H_1 P`,
     with :math:`H_1` the
     slope of :math:`h` at the node and
@@ -213,12 +215,13 @@ def edge_expansion_at_node(
     `h_slope` equal to :math:`h(R_{\rm t})` and :math:`H_1` of
     `edge_expansion`, the result equals the result of `edge_expansion`.
 
-    For an Osipkov-Merritt Type I parent, the density integral over the
-    parent's DF gives the parent's own augmented density
-    :math:`h_{\rm p}\,\hat\varrho`, with :math:`\hat\varrho` the parent's
-    density, :math:`h_{\rm p} = 1 + R^2/r_{\rm a,p}^2` and
-    :math:`r_{\rm a,p}` the parent's anisotropy radius. The factor applied to
-    the density integral of the parent's Taylor form is then
+    For a Method I model of the Osipkov-Merritt Type I family, the density
+    integral over the Method I model's DF gives the Method I model's own
+    augmented density :math:`h_{\rm p}\,\hat\varrho`, with
+    :math:`\hat\varrho` the Method I model's density,
+    :math:`h_{\rm p} = 1 + R^2/r_{\rm a,p}^2` and :math:`r_{\rm a,p}` the
+    Method I model's anisotropy radius. The factor applied to the density
+    integral of the Method I model's Taylor form is then
     :math:`h / h_{\rm p}`, with slope
     :math:`(H_1 h_{\rm p} - h\,H_{\rm p,1}) / h_{\rm p}^2` and
     :math:`H_{\rm p,1}` the slope of :math:`h_{\rm p}` in :math:`P`.
@@ -226,24 +229,24 @@ def edge_expansion_at_node(
     Parameters
     ----------
     f_1 : float
-        Linear Taylor coefficient :math:`F_1` of the parent's DF.
+        Linear Taylor coefficient :math:`F_1` of the Method I model's DF.
     f_2 : float
-        Quadratic Taylor coefficient :math:`F_2` of the parent's DF.
+        Quadratic Taylor coefficient :math:`F_2` of the Method I model's DF.
     k_switch : float
-        Switch value of the parent, in internal units.
+        Switch value of the Method I model, in internal units.
     p_node : float
         Potential :math:`P_{\rm node}` of the node, measured from the edge.
     h_node : float
-        The child's inverse factor :math:`h` at the node.
+        The Method II model's inverse factor :math:`h` at the node.
     h_slope : float
-        Slope :math:`H_1` of the child's inverse factor in :math:`P` at the
+        Slope :math:`H_1` of the Method II model's inverse factor in :math:`P` at the
         node.
     anisotropy : Anisotropy
-        Anisotropy model of the child.
+        Anisotropy model of the Method II model.
     parent_h : tuple of float, optional
         The pair (:math:`h_{\rm p}`, :math:`H_{\rm p,1}`) of an OM Type I
-        parent at the node. Default: ``None``, which means an isotropic
-        parent.
+        Method I model at the node. Default: ``None``, which means an
+        isotropic Method I model.
 
     Returns
     -------
@@ -268,47 +271,47 @@ def edge_expansion_at_node(
 def edge_expansion_of_parent(
     parent: Any, anisotropy: Anisotropy, component: int = 0
 ) -> EdgeExpansion:
-    """Return the edge expansion of a Method II child from its parent model.
+    """Return the edge expansion of a Method II model from its Method I model.
 
-    The parent's `AsymptoticForm` must state the ``"taylor"`` rule below
-    the parent's table. A truncated Method I solve writes the ``"taylor"``
-    rule. For a parent whose form states any other rule,
-    `edge_expansion_of_parent` raises InputError, because the Taylor
-    coefficients are the only input the expansion is derived from.
+    The Method I model's `AsymptoticForm` must state the ``"taylor"`` rule below
+    the Method I model's table. A truncated Method I solve writes the ``"taylor"``
+    rule. For a Method I model whose form states any other rule,
+    `edge_expansion_of_parent` raises InputError, because the
+    expansion cannot be formed without the Taylor coefficients.
 
     Parameters
     ----------
     parent : Model
-        The truncated parent model. The call reads the Taylor coefficients
+        The truncated Method I model. The call reads the Taylor coefficients
         and the switch value from ``parent.form``, and ``r_t`` and
         ``mass_t`` from ``parent.profile``.
     anisotropy : Anisotropy
-        Anisotropy model of the child.
+        Anisotropy model of the Method II model.
     component : int, optional
-        Index of the parent's component the child is built on. Default:
-        ``0``, which means the first component.
+        Index of the Method I model's component that the Method II model
+        is built on. Default: ``0``, which means the first component.
 
     Returns
     -------
     expansion : EdgeExpansion
-        The result of `edge_expansion` for the parent's coefficients, switch
-        value, truncation radius and total mass.
+        The result of `edge_expansion` for the Method I model's
+        coefficients, switch value, truncation radius and total mass.
 
     Raises
     ------
     InputError
-        If the parent's form states a rule other than ``"taylor"`` below
-        the parent's table.
+        If the Method I model's form states a rule other than ``"taylor"``
+        below the Method I model's table.
     InputError
-        If `edge_expansion` raises InputError for the parent's values.
+        If `edge_expansion` raises InputError for the Method I model's values.
     """
     form = parent.form
     rule = form.below_floor[component]
     if rule != "taylor":
         raise InputError(
-            f"The parent's DF states the rule {rule!r} below its table, not the "
-            "Taylor form of a truncated DF: the child's edge expansion needs a "
-            "truncated parent."
+            f"The Method I model's DF states the rule {rule!r} below its table, "
+            "not the Taylor form of a truncated DF: the Method II model's edge "
+            "expansion needs a truncated Method I model."
         )
     f_1, f_2, k_switch = (float(c) for c in form.below_floor_coefficients[component])
     profile = parent.profile
@@ -316,7 +319,7 @@ def edge_expansion_of_parent(
 
 
 def boundary_form(expansion: EdgeExpansion) -> tuple[float, float, float]:
-    r"""Return the exponent and the two amplitudes of a child's boundary form.
+    r"""Return the exponent and the two amplitudes of a Method II model's boundary form.
 
     The boundary form is the ``"boundary_form"`` rule of `AsymptoticForm`,
     :math:`F(\mathcal{K}) = \mathcal{K}^p (C_0 + C_1 \mathcal{K})` with
@@ -328,7 +331,7 @@ def boundary_form(expansion: EdgeExpansion) -> tuple[float, float, float]:
     Parameters
     ----------
     expansion : EdgeExpansion
-        The child's edge expansion.
+        The Method II model's edge expansion.
 
     Returns
     -------
@@ -338,8 +341,8 @@ def boundary_form(expansion: EdgeExpansion) -> tuple[float, float, float]:
     Raises
     ------
     UnphysicalModelError
-        If the child's central anisotropy is not above :math:`-2`, the
-        bound below which a density ending as :math:`P^{5/2}` has no DF
+        If the Method II model's central anisotropy is at or below :math:`-2`,
+        where a density ending as :math:`P^{5/2}` has no DF
         (`edge.check_edge_existence`).
     """
     bc = expansion.beta_c
@@ -354,7 +357,7 @@ def floor_tail(expansion: EdgeExpansion) -> dict[str, Any]:
     The returned dict holds four keys: ``"a_q"``, the expansion's
     coefficients keyed by power; ``"m_f"`` and ``"n_f"``, the integer part
     and the remainder of the order :math:`3/2 - \beta_{\rm c}`, with
-    :math:`\beta_{\rm c}` the child's central anisotropy (`order_pair`); and
+    :math:`\beta_{\rm c}` the Method II model's central anisotropy (`order_pair`); and
     ``"pref"``, the inversion prefactor :math:`C(n_{\rm f})`
     (`inversion_prefactor`).
     """
@@ -371,13 +374,13 @@ def floor_tail(expansion: EdgeExpansion) -> dict[str, Any]:
 def floor_value(expansion: EdgeExpansion, order: int, p: float) -> float:
     r"""Return a derivative of the expansion's augmented density at a potential.
 
-    The child's inversion reads the derivative of order `order` at the
+    The Method II model's inversion reads the derivative of order `order` at the
     floor of its table, as the exact value in the kernel's boundary term.
 
     Parameters
     ----------
     expansion : EdgeExpansion
-        The child's edge expansion.
+        The Method II model's edge expansion.
     order : int
         Order :math:`m` of the derivative
         :math:`\varrho_{\rm aug}^{(m)}(P)`.

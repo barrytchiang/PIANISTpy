@@ -130,9 +130,10 @@ class Anisotropy:
             raise InputError(f"r_a must be positive; got {self.r_a}.")
         if self.kind not in KINDS:
             raise InputError(f"kind must be one of {list(KINDS)}; got {self.kind!r}.")
-        # The family is decided once, here, from the concrete parameter values,
-        # and stored. No method compares beta_c or r_a again, so that a beta_c
-        # or an r_a traced by JAX (as in a fit) never reaches a Python branch.
+        # Determine the family once, from the concrete parameter values, and store
+        # the family.
+        # --> No method then needs a Python branch on beta_c or r_a, which a value
+        #     traced by JAX does not allow.
         if math.isinf(self.r_a):
             family = "isotropic" if self.beta_c == 0.0 else "constant"
             object.__setattr__(self, "kind", "I")
@@ -269,7 +270,8 @@ class Anisotropy:
         >>> Anisotropy(beta_c=0.3).to_dict()
         {'model': 'constant', 'beta_c': 0.3, 'r_a': None, 'kind': 'I'}
         """
-        # An infinite radius is written as None, since JSON has no infinity.
+        # Replace an infinite r_a by None.
+        # --> JSON has no infinity.
         r_a = None if math.isinf(self.r_a) else self.r_a
         return {
             "model": self.model,
@@ -320,8 +322,8 @@ class Anisotropy:
 
 
 def _flatten_anisotropy(a: Anisotropy):
-    # In the pytree form of Anisotropy, beta_c and r_a are the leaves that JAX
-    # traces and differentiates. The kind and the family are static data.
+    # Return beta_c and r_a as the leaves of the pytree, which JAX traces and
+    # differentiates, and the kind and the family as static data.
     return (a.beta_c, a.r_a), (a.kind, a.family)
 
 

@@ -39,22 +39,21 @@ from .exceptions import AccuracyError, AccuracyWarning, InputError, ResultError
 
 _log = logging.getLogger("pianistpy")
 
-# The three relative errors that separate the four bands of a report's tier:
-# a result with relative error at most 1e-6 is silent, a result above 1e-6 and
-# at most 1e-4 is recorded in the log, a result above 1e-4 and at most 1e-2 is
-# returned with a warning, and a result above 1e-2 is refused.
+# Set the relative errors that separate the four bands of the tier of a report
+# (TIER_NAMES): "silent" at most the first bound, "recorded" at most the second,
+# "warned" at most the third, and "refused" above the third.
 TIER_BOUNDS = (1e-6, 1e-4, 1e-2)
 
 TIER_NAMES = ("silent", "recorded", "warned", "refused")
-# Each bound of TIER_BOUNDS written as a decimal for messages: entry k is the
-# lower bound of the band TIER_NAMES[k + 1].
+# Write each bound of TIER_BOUNDS as a decimal for messages: entry k is the lower
+# bound of the band TIER_NAMES[k + 1].
 _BOUND_TEXT = ("0.000001", "0.0001", "0.01")
-# The former names of the three lower bands, which result files written with
-# those names carry in their "parents_tier" entry.
+# Map the names that some result files give to the three lower bands in their entry
+# "parents_tier" to the names in TIER_NAMES.
 _FORMER_NAMES = {"goal": "silent", "ceiling": "recorded", "warning": "warned"}
 _NAN = float("nan")
-# The reason given to a check that a report's key set requires and that the
-# file being read does not hold.
+# State the reason of a check that is in the key set of a report and is missing from
+# the file from which the report is built.
 NOT_IN_FILE = (
     "not in the file: the package version that wrote the file did not make the check"
 )
@@ -181,10 +180,10 @@ class ValidationReport:
 
     Each kind of result reports a fixed set of keys, one `Check` per key.
     The band of the result is the worst band among the result's own checks
-    and the worst band among the results the result was built from (its
-    parents). A report holds only the result's own checks: a derived result
-    carries the worst level of its parents as one number, not the parents'
-    reports.
+    and the worst band among the results the result was built from. A report
+    holds only the result's own checks: a derived result carries the worst
+    level of the results it was built from as one number (`parents_level`),
+    not their reports.
 
     Parameters
     ----------
@@ -194,8 +193,8 @@ class ValidationReport:
     checks : mapping of str to Check
         One `Check` for each entry of `keys`.
     parents_level : int, optional
-        The worst level, from 0 to 3, among the parents of the result.
-        Default: ``0``, which means the result has no parent above
+        The worst level, from 0 to 3, among the results the result was built
+        from. Default: ``0``, which means none of them is above
         :math:`10^{-6}`.
 
     Attributes
@@ -241,7 +240,8 @@ class ValidationReport:
 
     @property
     def level(self) -> int:
-        """The worst level among the result's own checks and its parents."""
+        """The worst level among the result's own checks and the results the
+        result was built from."""
         own = max((check.level for check in self.checks.values()), default=0)
         return max(own, self.parents_level)
 
@@ -345,7 +345,8 @@ class ValidationReport:
         -------
         record : dict
             The entries ``"tier"`` (the report's band), ``"parents_tier"``
-            (the name of the parents' worst band) and ``"checks"`` (one
+            (the name of the worst band among the results the result was built
+            from) and ``"checks"`` (one
             dictionary for each key, in the order of `keys`, with the
             entries ``"error"``, ``"where"`` and ``"tier"``, and
             ``"reason"``, ``"source"`` or ``"excluded"`` where the check

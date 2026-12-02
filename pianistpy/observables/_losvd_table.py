@@ -4,10 +4,11 @@ pool, and the check of the table's interpolation between rows.
 The stage behind `pianistpy.losvd`, `pianistpy.aperture_losvd` and
 `pianistpy.LosTable` calls `losvd_rows` to build the table. Each row holds
 :math:`D(R_{\rm 2D}, V)`, the line-of-sight velocity distribution at one
-projected radius :math:`R_{\rm 2D}` on the row's velocity panels. Each row is
-normalized to unit integral over :math:`V`. The radii where the panel layout
-changes split the rows into stretches. A true end of a stretch is a radius
-where the layout changes, or the finite radius where the line of sight ends.
+projected radius :math:`R_{\rm 2D}` on the row's velocity subintervals. Each
+row is normalized to unit integral over :math:`V`. The radii where the
+subinterval layout changes split the rows into stretches. A true end of a
+stretch is a radius where the layout changes, or the finite radius where the
+line of sight ends.
 
 The check estimates the interpolation error at the midpoint of each interval
 between neighboring rows, and in each gap between a true end of a stretch and
@@ -36,13 +37,17 @@ __all__ = [
 ]
 
 import contextlib
+import functools
 import multiprocessing as mp
 import signal
+import threading
 import time
 import weakref
 from collections.abc import Callable
 from multiprocessing import pool as mp_pool
+from multiprocessing import queues as mp_queues
 from multiprocessing import util as mp_util
+from multiprocessing.reduction import ForkingPickler
 from typing import Any
 
 import numpy as np
@@ -62,14 +67,127 @@ from ._ellipse_rules import BREAK_PAST_END, ROW_TOL_M2, ROW_TOL_PW
 from ._kept import WORKER
 from ._panel_table import PanelTable
 
-# The pool's start method. Every platform offers "spawn", and JAX allows
-# "spawn" after JAX has initialized. The method "fork" meets neither
-# condition. Each spawned process imports the package and loads a pickled
-# copy of the route.
+# Set the start method of the pool's processes.
+# --> Every platform has "spawn", and JAX allows it after JAX has initialized.
 START_METHOD = "spawn"
-# The interval, in seconds, at which a pool call checks for an ended process
-# while the call waits for results.
+# Set the longest wait, in seconds, between two checks for an ended process.
 WORKER_POLL = 0.1
+
+
+def _every_process_ended(workers: list[Any], starter: Any) -> bool:
+    """Return whether every recorded process has ended, after killing the
+    started processes that are alive where at least one process has ended.
+
+    A recorded process that has not started counts as ended once the pool's
+    process-starting thread `starter` has ended, because only that thread
+    starts a process. Where `starter` is None, such a process has not ended.
+    """
+    started = list(workers)
+    if not any(p.exitcode is not None for p in started):
+        return False
+    for p in started:
+        # Kill each running process, and skip a process that has not started.
+        # --> `_RoutePool.Process` records a process before the pool starts it, and
+        #     such a process has no _popen to kill.
+        if p.exitcode is None and p._popen is not None:
+            p.kill()
+    idle = starter is not None and not starter.is_alive()
+    return all(p.exitcode is not None or (p._popen is None and idle) for p in started)
+
+
+def _put_result(outqueue: Any, workers: list[Any], obj: Any) -> None:
+    """Put `obj` on the result pipe from the pool's own process, with a
+    bounded acquire of the pipe's write lock.
+
+    The standard ``SimpleQueue.put`` acquires the write lock with no time
+    limit. This function tries for WORKER_POLL seconds at a time. Once the
+    termination has started, the process-starting thread has ended and every
+    recorded process has ended, no process can release the lock or write to the
+    pipe. The thread that runs the termination then closes the pool's end of
+    the pipe. The pipe has no writer left, so the result thread's read ends,
+    also where an ended process left a partial message. Any other thread
+    returns without writing.
+
+    Where the queue has no write lock (``_wlock`` is None, as on Windows,
+    whose pipes carry each message whole), the function writes as the
+    standard ``put`` does there, with no lock. There is then nothing to wait
+    on: no process holds a lock that an ended process could leave held.
+    """
+    data = ForkingPickler.dumps(obj)
+    if outqueue._wlock is None:
+        outqueue._writer.send_bytes(data)
+        return
+    while not outqueue._wlock.acquire(timeout=WORKER_POLL):
+        starter = getattr(outqueue, "worker_handler", None)
+        if (
+            starter is None
+            or starter.is_alive()
+            or not _every_process_ended(workers, starter)
+        ):
+            continue
+        if threading.current_thread() is outqueue.terminating_thread:
+            outqueue._writer.close()
+        return
+    try:
+        if not outqueue._writer.closed:
+            outqueue._writer.send_bytes(data)
+    finally:
+        outqueue._wlock.release()
+
+
+class _HeldQueue(mp_queues.SimpleQueue):
+    """A `SimpleQueue` with ``_holder``, shared memory that holds the process
+    id of the process of a pool that holds one of the queue's locks, and 0
+    otherwise. A process that ends while holding the lock leaves its id in
+    ``_holder``, and the pool releases the lock for it
+    (`_RoutePool.raise_if_ended`)."""
+
+    def __init__(self, *, ctx: Any) -> None:
+        super().__init__(ctx=ctx)
+        self._holder = ctx.Value("i", 0, lock=False)
+
+    def __getstate__(self) -> Any:
+        return (*super().__getstate__(), self._holder)  # type: ignore[misc]
+
+    def __setstate__(self, state: Any) -> None:
+        super().__setstate__(state[:-1])
+        self._holder = state[-1]
+
+
+class _TaskQueue(_HeldQueue):
+    """The task queue of a `_RoutePool`: ``_holder`` names the process that
+    holds the read lock. A process of the pool holds the read lock while the
+    process waits for a task, from the lock's acquisition until the read
+    returns."""
+
+    def get(self) -> Any:
+        with self._rlock:  # type: ignore[attr-defined]
+            self._holder.value = mp.current_process().pid
+            try:
+                data = self._reader.recv_bytes()  # type: ignore[attr-defined]
+            finally:
+                self._holder.value = 0
+        return ForkingPickler.loads(data)
+
+
+class _ResultQueue(_HeldQueue):
+    """The result queue of a `_RoutePool`: ``_holder`` names the process
+    that holds the write lock. A process of the pool holds the write lock
+    while the process sends a result, from the lock's acquisition until the
+    lock is released. Where the queue has no write lock (Windows, whose
+    message pipes are written whole), ``put`` is the standard one."""
+
+    def put(self, obj: Any) -> None:
+        data = ForkingPickler.dumps(obj)
+        if self._wlock is None:  # type: ignore[attr-defined]
+            self._writer.send_bytes(data)  # type: ignore[attr-defined]
+            return
+        with self._wlock:  # type: ignore[attr-defined]
+            self._holder.value = mp.current_process().pid
+            try:
+                self._writer.send_bytes(data)  # type: ignore[attr-defined]
+            finally:
+                self._holder.value = 0
 
 
 class _RoutePool(mp_pool.Pool):
@@ -100,7 +218,30 @@ class _RoutePool(mp_pool.Pool):
     that ends while holding the lock never releases the lock. CPython
     3.11's ``Pool._help_stuff_finish`` takes that lock with no time limit,
     so the termination would wait forever. `_help_stuff_finish` replaces the
-    standard method with a bounded wait.
+    standard method with a bounded wait. The pool's task thread ends on a
+    sentinel that the pool's process-starting thread sends as its last step. A
+    process-starting thread that ends on an exception, for example while
+    starting a replacement process, never sends the sentinel, so the
+    termination would wait forever on the task thread. `_terminate_pool` sends
+    the sentinel once the process-starting thread has ended, however the
+    process-starting thread ended. A process also takes the lock of the pool's
+    result pipe to send a result, and the pool's own threads take that lock
+    with no time limit to send their sentinels. In the pool's own process,
+    `_put_result` replaces the result queue's ``put`` with a bounded wait.
+
+    The pool's next call after a `WorkerError` does not wait forever on an
+    ended process either. A process waits for a task while holding the read
+    lock of the task pipe, and sends a result while holding the write lock
+    of the result pipe. A process that ends while holding either lock never
+    releases it, so no process of the pool could read a task, or send a
+    result, again. The task queue (`_TaskQueue`) and the result queue
+    (`_ResultQueue`) record the process that holds the lock, and
+    `raise_if_ended` releases the lock where that process has ended. A
+    process that ends partway through writing a result leaves a partial
+    message in the result pipe, which no release repairs. A call also raises
+    `WorkerError` where the pool's process-starting thread has ended while
+    tasks are pending, since no process can then start in place of an ended
+    one.
     """
 
     remove_route: Any = None
@@ -112,11 +253,22 @@ class _RoutePool(mp_pool.Pool):
 
     def _setup_queues(self) -> None:
         super()._setup_queues()  # type: ignore[misc]
-        # The termination's helper `_help_stuff_finish` receives the task
-        # queue and no pool, so the record of the processes is attached to
-        # the task queue. A pickled queue carries only the queue's pipes and
-        # locks, so no process of the pool receives the record.
+        self._inqueue = _TaskQueue(ctx=self._ctx)  # type: ignore[attr-defined]
+        self._outqueue = _ResultQueue(ctx=self._ctx)  # type: ignore[attr-defined]
+        self._quick_put = self._inqueue._writer.send  # type: ignore[attr-defined]
+        self._quick_get = self._outqueue._reader.recv  # type: ignore[attr-defined]
+        # Attach the record of the processes to the task queue.
+        # --> The pool's termination calls `_help_stuff_finish` with the task queue
+        #     and without the pool.
         self._inqueue.workers_started = self.workers_started  # type: ignore[attr-defined]
+        # Replace the result queue's put by `_put_result` in the pool's own process.
+        # --> The pickled queue does not contain this replacement, so a spawned
+        #     process calls `_ResultQueue.put`.
+        self._outqueue.put = functools.partial(  # type: ignore[method-assign]
+            _put_result,
+            self._outqueue,
+            self.workers_started,
+        )
 
     def Process(self, ctx: Any, *args: Any, **kwds: Any) -> Any:  # type: ignore[override]  # noqa: N802
         process = ctx.Process(*args, **kwds)
@@ -127,6 +279,52 @@ class _RoutePool(mp_pool.Pool):
         super().terminate()
         if self.remove_route is not None:
             self.remove_route()
+
+    @classmethod
+    def _terminate_pool(
+        cls,
+        taskqueue: Any,
+        inqueue: Any,
+        outqueue: Any,
+        pool: Any,
+        change_notifier: Any,
+        worker_handler: Any,
+        task_handler: Any,
+        result_handler: Any,
+        cache: Any,
+    ) -> None:
+        """Run the standard termination, with the task thread's sentinel sent
+        once the process-starting thread has ended.
+
+        CPython 3.11 starts the process-starting thread on
+        ``Pool._handle_workers``, so a subclass cannot change that method. A
+        daemon thread waits for the process-starting thread to end and then
+        sends the sentinel. Where the process-starting thread has already sent
+        the sentinel, the second sentinel stays unread in `taskqueue`. The
+        method also stores the process-starting thread on `inqueue` for
+        `_help_stuff_finish`, and stores the process-starting thread and the
+        thread that runs the termination on `outqueue` for `_put_result`.
+        """
+
+        def send_sentinel() -> None:
+            worker_handler.join()
+            taskqueue.put(None)
+
+        inqueue.worker_handler = worker_handler
+        outqueue.terminating_thread = threading.current_thread()
+        outqueue.worker_handler = worker_handler
+        threading.Thread(target=send_sentinel, daemon=True).start()
+        super()._terminate_pool(  # type: ignore[misc]
+            taskqueue,
+            inqueue,
+            outqueue,
+            pool,
+            change_notifier,
+            worker_handler,
+            task_handler,
+            result_handler,
+            cache,
+        )
 
     @staticmethod
     def _help_stuff_finish(inqueue: Any, task_handler: Any, size: int) -> None:
@@ -142,11 +340,17 @@ class _RoutePool(mp_pool.Pool):
         1. Where the task handler has ended, the method returns without
            draining the pipe.
         2. Where at least one recorded process has ended, the method kills
-           every recorded process that is still alive. An ended process may
-           hold the read lock forever. The pool starts no new processes
-           during termination.
+           every recorded process that has started and is still alive. An
+           ended process may hold the read lock forever. The pool starts no
+           new process once termination begins, but a replacement process
+           whose start was under way may still be recorded and not yet
+           started. Such a process holds no lock and has no operating-system
+           process to kill, so a later try kills the process once started.
         3. Where every recorded process has ended, the method stops trying
-           for the lock.
+           for the lock. A recorded process that has not started counts as
+           ended once the pool's process-starting thread has ended, because
+           only that thread starts a process. While the process-starting thread
+           runs, such a process may still start, so the method keeps trying.
 
         The method then drains the task pipe as the standard method does,
         with or without the read lock. Without the read lock, no process
@@ -158,13 +362,8 @@ class _RoutePool(mp_pool.Pool):
         while not inqueue._rlock.acquire(timeout=WORKER_POLL):
             if not task_handler.is_alive():
                 return
-            started = list(workers)
-            if any(p.exitcode is not None for p in started):
-                for p in started:
-                    if p.exitcode is None:
-                        p.kill()
-                if all(p.exitcode is not None for p in started):
-                    break
+            if _every_process_ended(workers, getattr(inqueue, "worker_handler", None)):
+                break
         while task_handler.is_alive() and inqueue._reader.poll():
             inqueue._reader.recv()
             time.sleep(0)
@@ -175,23 +374,55 @@ class _RoutePool(mp_pool.Pool):
 
         The message identifies each newly ended process by its process id, with
         its exit code or the signal that ended it. Each ended process is
-        reported once.
+        reported once. Where a newly ended process held the read lock of the
+        task pipe (`_TaskQueue`) or the write lock of the result pipe
+        (`_ResultQueue`), the method releases the lock before raising, so the
+        pool's next call is served.
+
+        Where no process is newly ended, the method raises `WorkerError` if
+        the pool's process-starting thread has ended while tasks are pending.
+        Only that thread starts a process in place of an ended one, and the
+        thread ends on an exception where such a start raises. The pool then
+        starts no process again, and the pending tasks may never run: once the
+        pool's last process has ended and been reported, every later call would
+        wait without end. This error is raised at every check while the
+        condition holds.
 
         Raises
         ------
         WorkerError
-            If a process of the pool has ended and has not been reported.
+            If a process of the pool has ended and has not been reported, or
+            if the pool's process-starting thread has ended while tasks are
+            pending.
         """
-        # The pool's own thread appends to workers_started as the pool starts
-        # processes, so the check reads a copy of the list.
+        # List the ended processes that have not been reported, from a copy of
+        # workers_started.
+        # --> Another thread of the pool can append to workers_started meanwhile.
         ended = [
             p
             for p in list(self.workers_started)
             if p.exitcode is not None and p not in self.workers_reported
         ]
         if not ended:
+            handler: Any = self._worker_handler  # type: ignore[attr-defined]
+            if self._cache and not handler.is_alive():  # type: ignore[attr-defined]
+                raise WorkerError(
+                    "The thread of the pool that starts a process in place of an "
+                    f"ended one ({handler.name}) has ended while tasks are "
+                    "pending, so the pool can start no process and the tasks may "
+                    "never run; the call stops instead of waiting for them. The "
+                    "thread ends where the start of a process raises an error; "
+                    "the error is reported on the standard error stream."
+                )
             return
         self.workers_reported.update(ended)
+        pids = {p.pid for p in ended}
+        tasks: Any = self._inqueue
+        results: Any = self._outqueue
+        for queue, lock in ((tasks, tasks._rlock), (results, results._wlock)):
+            if lock is not None and queue._holder.value in pids:
+                queue._holder.value = 0
+                lock.release()
         codes = ", ".join(
             f"process {p.pid}: "
             + (
@@ -377,13 +608,21 @@ def losvd_rows(
     ``e_inf`` the second-moment estimate and the pointwise estimate of
     `PanelTable._estimate` over ``rules.row_order_test`` rows. A midpoint
     fails where its failure ratio exceeds 1, and each failed midpoint gets a
-    new row. The rounds stop in one of three cases:
+    new row. Each stretch stops adding rows in one of three cases, read on
+    the stretch's own midpoints:
 
-    1. no midpoint fails (recorded as "tolerance");
+    1. no midpoint fails ("tolerance");
     2. the worst failure ratio of the intervals exceeds 1 and exceeds half
-       of the previous round's worst (recorded as "stalled");
+       of the previous round's worst ("stalled");
     3. no new row could be added and no end gap was closed in the round
-       (recorded as "no row could be added").
+       ("no row could be added").
+
+    The rounds run while a stretch still adds rows. The rows of a stretch
+    therefore depend on the rows of that stretch alone, and a table built
+    from some of the stretches holds the same rows in those stretches as
+    the table of all stretches. The record ``rows_end`` is "stalled" where a
+    stretch stalled, else "no row could be added" where a stretch could add
+    no row, else "tolerance".
 
     An end gap is closed where the gap's worst failure ratio exceeds 1 and
     exceeds half of the gap's worst failure ratio in the previous round. The
@@ -564,7 +803,8 @@ def losvd_rows(
             r_list = list(r_2d_arr)
             sig_list = None if sigma_arr is None else list(sigma_arr)
             sl2_list = None if sl2_arr is None else list(sl2_arr)
-            prev = None
+            done: dict[int, str] = {}
+            prev_st: dict[int, float] = {}
             gap_shut: dict[Any, tuple[float, float]] = {}
             gap_prev: dict[Any, float] = {}
             gaps_read: set[Any] = set()
@@ -588,10 +828,11 @@ def losvd_rows(
                     r_breaks=r_breaks,
                     r_edge=r_edge,
                 )
-                fail: list[float] = []
+                fail_st: dict[int, list[float]] = {}
                 worst, unread = 0.0, 0
+                worst_st: dict[int, float] = {}
                 own: dict[Any, list[tuple[float, float]]] = {}
-                int_now: dict[float, tuple[float, float, float]] = {}
+                int_now: dict[float, tuple[float, float, float, int]] = {}
                 todo = []
                 for i in range(len(r_list) - 1):
                     if table.stretch[i] != table.stretch[i + 1]:
@@ -627,13 +868,16 @@ def losvd_rows(
                     if key is not None:
                         own.setdefault(key, []).append((rm, bad))
                         continue
+                    st = int(table.stretch[i])
                     worst = max(worst, bad)
-                    if bad > 1.0:
-                        fail.append(rm)
+                    worst_st[st] = max(worst_st.get(st, 0.0), bad)
+                    if bad > 1.0 and st not in done:
+                        fail_st.setdefault(st, []).append(rm)
                         int_now[float(rm)] = (
                             float(table.R_2D[i]),
                             float(table.R_2D[i + 1]),
                             bad,
+                            st,
                         )
                 gap_now: dict[float, tuple[Any, tuple[float, float]]] = {}
                 reads: dict[
@@ -671,6 +915,8 @@ def losvd_rows(
                 gworst = max([0.0] + [x[0] for x in reads.values()])
                 back: list[float] = []
                 for key, (bad, _pts, rng) in reads.items():
+                    if key[0] in done:
+                        continue
                     if bad > 1.0 and key in gap_prev and bad > 0.5 * gap_prev[key]:
                         gap_shut[key] = rng
                         gap_why[key] = (
@@ -725,11 +971,11 @@ def losvd_rows(
                     gaps_rows -= len(back)
                     continue
                 for key, (bad, pts, rng) in reads.items():
-                    if bad > 1.0 and key not in gap_shut:
+                    if bad > 1.0 and key not in gap_shut and key[0] not in done:
                         gap_prev[key] = bad
                         for rm, b in pts:
                             if b > 1.0:
-                                fail.append(rm)
+                                fail_st.setdefault(key[0], []).append(rm)
                                 gap_now[float(rm)] = (key, rng)
                 if cert["rows_levels"] == 0:
                     cert["est_first"], cert["gap_first"] = worst, gworst
@@ -738,26 +984,44 @@ def losvd_rows(
                     unread,
                     gworst,
                 )
-                if not fail:
-                    cert["rows_end"] = "tolerance"
+                # Stop each stretch by its own errors only.
+                # --> The rows of one stretch then do not depend on the other stretches.
+                for st in (int(s) for s in np.unique(table.stretch)):
+                    if st in done:
+                        continue
+                    if not fail_st.get(st):
+                        done[st] = "tolerance"
+                        continue
+                    w_st = worst_st.get(st, 0.0)
+                    if st in prev_st and w_st > 1.0 and w_st > 0.5 * prev_st[st]:
+                        done[st] = "stalled"
+                        for key, rng in gap_now.values():
+                            if key[0] == st:
+                                gap_shut[key], gap_why[key] = (
+                                    rng,
+                                    "where the error estimate was still above the "
+                                    "tolerance when the table stopped adding radii",
+                                )
+                        for lo, hi, b, s_ in int_now.values():
+                            if s_ == st:
+                                gap_shut[("interval", lo)] = (lo, hi)
+                                gap_why[("interval", lo)] = (
+                                    f"where the error estimate was still {b:.1e} "
+                                    f"times the tolerance when the table stopped "
+                                    f"adding radii (stalled)"
+                                )
+                        continue
+                    prev_st[st] = w_st
+                if all(int(s) in done for s in np.unique(table.stretch)):
                     break
-                if prev is not None and worst > 1.0 and worst > 0.5 * prev:
-                    cert["rows_end"] = "stalled"
-                    for key, rng in gap_now.values():
-                        gap_shut[key], gap_why[key] = (
-                            rng,
-                            "where the error estimate was still above the "
-                            "tolerance when the table stopped adding radii",
-                        )
-                    for lo, hi, b in int_now.values():
-                        gap_shut[("interval", lo)] = (lo, hi)
-                        gap_why[("interval", lo)] = (
-                            f"where the error estimate was still {b:.1e} times the "
-                            f"tolerance when the table stopped adding radii (stalled)"
-                        )
-                    break
-                prev = worst
-                new = sorted(set(float(r) for r in fail))
+                new = sorted(
+                    set(
+                        float(r)
+                        for st, lst in fail_st.items()
+                        if st not in done
+                        for r in lst
+                    )
+                )
                 passing = [r for r in new if route.row_test(r)[0]]
                 cert["rows_refused"] += len(new) - len(passing)
                 for r in set(new) - set(passing):
@@ -769,6 +1033,7 @@ def losvd_rows(
                         )
                 new = passing
                 got = 0
+                got_st: dict[int, int] = {}
                 added: dict[Any, list[float]] = {}
                 for res in pool_.imap_unordered(
                     row_worker_or_none,
@@ -795,8 +1060,8 @@ def losvd_rows(
                             gap_shut[gap_now[new[res[0]]][0]] = gap_now[new[res[0]]][1]
                             gap_why[gap_now[new[res[0]]][0]] = (
                                 "where the new radius cannot be stored, because "
-                                "the panel layout at the new radius differs from "
-                                "the stretch's panel layout"
+                                "the subinterval layout at the new radius differs from "
+                                "the stretch's subinterval layout"
                             )
                         continue
                     if new[res[0]] in gap_now:
@@ -820,19 +1085,26 @@ def losvd_rows(
                     t_set_by.append(T_SET_BY.get(trep.get("set_by", ""), 0))
                     ang += trep.get("angle_counts", 0)
                     got += 1
+                    got_st[st_new] = got_st.get(st_new, 0) + 1
                 gap_last = added
-                if got == 0:
-                    if any(k in gap_shut for k, _ in gap_now.values()):
+                for st in list(fail_st):
+                    if st in done or got_st.get(st, 0) > 0:
                         continue
-                    cert["rows_end"] = "no row could be added"
-                    for lo, hi, b in int_now.values():
-                        gap_shut[("interval", lo)] = (lo, hi)
-                        gap_why[("interval", lo)] = (
-                            f"where the error estimate was still {b:.1e} times the "
-                            f"tolerance when the table stopped adding radii (no "
-                            f"radius could be added)"
-                        )
+                    if any(k in gap_shut for k, _ in gap_now.values() if k[0] == st):
+                        continue
+                    done[st] = "no row could be added"
+                    for lo, hi, b, s_ in int_now.values():
+                        if s_ == st:
+                            gap_shut[("interval", lo)] = (lo, hi)
+                            gap_why[("interval", lo)] = (
+                                f"where the error estimate was still {b:.1e} times "
+                                f"the tolerance when the table stopped adding radii "
+                                f"(no radius could be added)"
+                            )
+                if all(int(s) in done for s in np.unique(table.stretch)):
                     break
+                if got == 0:
+                    continue
                 if sig_list is not None or sl2_list is not None:
                     if sigma_at is None:
                         raise ResultError(
@@ -884,6 +1156,11 @@ def losvd_rows(
                     sig_list = [sig_list[k] for k in order]
                 if sl2_list is not None:
                     sl2_list = [sl2_list[k] for k in order]
+            ends = set(done.values())
+            cert["rows_end"] = next(
+                (e for e in ("stalled", "no row could be added") if e in ends),
+                "tolerance",
+            )
             cert["rows_seconds"] = time.perf_counter() - t1
             cert["gaps_read"], cert["gaps_rows"] = len(gaps_read), gaps_rows
             u_ = sorted(gap_shut.items(), key=lambda kv: kv[1])

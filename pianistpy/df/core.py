@@ -24,9 +24,8 @@ from ..settings import Settings
 from .inputs import Component, Truncation
 from .results import DistributionFunction, Model
 
-# The largest number of components that `compute_df`, `solve` and
-# `DistributionFunction.from_function` accept. The result classes and the
-# file format hold several components.
+# Set N_COMPONENTS_MAX, the largest number of components that `_as_components`
+# accepts.
 N_COMPONENTS_MAX = 1
 
 
@@ -126,9 +125,10 @@ def compute_df(
 
     The distribution function (DF) is returned whatever its sign. The
     result states where the DF is negative, and the lowest truncation
-    value :math:`\mathcal{K}_{\rm t}` that gives a valid equilibrium. Call
-    `solve` for the model itself. Call `compute_df` to inspect the DF before
-    choosing a truncation, or to truncate one DF in several ways.
+    value :math:`\mathcal{K}_{\rm t}` at which the truncated DF is
+    non-negative and monotonic. Call `solve` for the model itself. Call
+    `compute_df` to inspect the DF before choosing a truncation, or to
+    truncate one DF in several ways.
 
     Parameters
     ----------
@@ -216,8 +216,8 @@ def compute_df(
     from .invert import inversion_df
 
     settings = Settings() if settings is None else settings
-    # The stages run inside the timing record, so that the DF carries the
-    # elapsed time of each stage.
+    # Call `tabulated_df` or `inversion_df` inside `timing_record`, which
+    # collects in times.stages the elapsed times of the steps of that call.
     with timing_record() as times:
         stages: tuple[Any, ...]
         if isinstance(found[0].profile, TruncatedProfile):
@@ -253,9 +253,11 @@ def df_from_function(
     with timing_record() as times:
         stages = inversion_df(found[0], settings, function=function)
     name = str(getattr(function, "__name__", type(function).__name__))
-    # The result stores the table of the function's values and not the
-    # function itself. The identity therefore digests the table's values on
-    # the grid and the values on the nodes below the written floor.
+    # Add the name of the function and a digest of the arrays log_df and
+    # log_df_below of stages[1] to the inputs from which `identity_string`
+    # makes the identity.
+    # --> The DistributionFunction returned below stores these arrays and not
+    #     the function.
     log_df = np.ascontiguousarray(stages[1].log_df, dtype=np.float64)
     values = hashlib.sha256(log_df.tobytes())
     values.update(np.ascontiguousarray(stages[1].log_df_below, np.float64).tobytes())
@@ -281,9 +283,9 @@ def _df_result(
     from ..validation import announce
 
     grid, table, form, k_t_min, report, inversion, rows = stages
-    # A table with a sign column holds a DF that is negative somewhere. The
-    # checks of such a DF are not measured against a valid equilibrium, so
-    # its report is not announced.
+    # Announce the report only for a table without a sign column.
+    # --> A sign column means that the DF is negative somewhere, and such a DF
+    #     gives no model as it stands.
     if table.sign.size == 0:
         detail = "; ".join(
             f"{key} {check.error:.2e}"
@@ -322,7 +324,7 @@ def truncate(
     by the untruncated DF's value at :math:`\mathcal{K}_{\rm t}`, which
     gives a model of finite mass and finite radius (Method I of
     Chiang+(2026d)). Without a truncation, the untruncated DF is the
-    model's DF. An untruncated DF is a valid equilibrium only if
+    model's DF. An untruncated DF is non-negative and monotonic only if
     `DistributionFunction.is_physical` is true.
 
     Parameters
@@ -364,9 +366,9 @@ def truncate(
         If the truncated model has no edge, or the edge of a Type II model
         lies at or beyond the anisotropy radius :math:`R_{\rm a}`.
     UnphysicalModelError
-        If `truncation` is ``None`` and the untruncated DF is not a valid
-        equilibrium (``df.is_physical`` is false), or the untruncated mass
-        diverges.
+        If `truncation` is ``None`` and the untruncated DF is negative or
+        not monotonic somewhere (``df.is_physical`` is false), or the
+        untruncated mass diverges.
     UnphysicalModelError
         If the component is built on a `TruncatedProfile` and the DF is
         negative at a value of K inside the DF's support.
@@ -436,8 +438,8 @@ def truncate(
         )
     if truncation is None:
         if isinstance(df.components[0].profile, TruncatedProfile):
-            # A DF on a TruncatedProfile (Method II) gives the model that ends
-            # at the edge of that profile.
+            # Build the model with `child_model` for a DF whose component has a
+            # TruncatedProfile.
             from .tabulated import child_model
 
             model = child_model(df)
@@ -462,8 +464,8 @@ def _warn_of_divergence(model: Model) -> None:
             exponent = model.form.exponent_at_zero(index)
             log.warning(
                 "The DF of %r goes as K^%.4g as K -> 0: it diverges there. The model "
-                "is a valid equilibrium with a finite density, but its DF is not "
-                "monotonic, and its dynamical stability is not established.",
+                "has a finite density, but its DF is not monotonic, and its "
+                "dynamical stability is not established.",
                 model.components[index].name,
                 exponent,
             )
@@ -502,8 +504,9 @@ def solve(
     InputError
         If `compute_df` or `truncate` raises `InputError` for the inputs.
     UnphysicalModelError
-        If no valid equilibrium exists for the inputs. The Raises sections
-        of `compute_df` and `truncate` list the conditions.
+        If no model with a non-negative, monotonic DF exists for the inputs.
+        The Raises sections of `compute_df` and `truncate` list the
+        conditions.
     AccuracyError
         If the DF or the model misses the accuracy that `compute_df` and
         `truncate` require.

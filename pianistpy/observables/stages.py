@@ -90,6 +90,7 @@ from ._losvd_stages import (
     row_start,
     row_stop,
     rows_of,
+    rows_read,
     served_radius,
     start_pool,
     table_stencil,
@@ -115,13 +116,13 @@ from ._velocity import (
 )
 from .aperture import Aperture
 
-# The largest relative difference allowed between the projected table read
-# between two rows and the projection computed there. The value is a hundredth
-# of the bound 1e-6: the interpolation adds at most 1e-8 at the midpoints.
+# Set the largest relative difference allowed, at the midpoint between two rows
+# of the projected table, between the interpolation of the table and the
+# projection computed at that midpoint.
 CERTIFICATE_TOLERANCE = 0.01 * TIER_BOUNDS[0]
-# The largest share of an aperture's weight allowed inside the projected
-# table's first row. The disk inside the first row is estimated, not computed,
-# so the share is held to the bound 1e-6.
+# Set the largest share of an aperture's weight allowed inside the first row of
+# the surface density that the aperture integral uses.
+# --> The disk inside the first row is estimated, not computed.
 INNER_DISK_TOLERANCE = TIER_BOUNDS[0]
 
 
@@ -387,11 +388,12 @@ class ProjectedDispersion:
         The method evaluates the cubic splines of `read` in the array module
         `xp` (``numpy`` or ``jax.numpy``). Between the first and the last row
         the values equal those of `read` to rounding, with `sigma_los`
-        squared. Beyond the last row both values are zero. Inside the first
-        row the cubic of the first interval is extended, and the values are
-        not checked. The caller must therefore raise InputError for a radius
-        inside the first row before it traces this method, with the relative
-        margin `END_TOLERANCE` that `read` applies. Where the squared
+        squared. Beyond the last row by more than the relative margin
+        `END_TOLERANCE`, both values are zero. Inside the first row the cubic
+        of the first interval is extended, and the values are not checked. The
+        caller must therefore raise InputError for a radius inside the first
+        row before it traces this method, with the relative margin
+        `END_TOLERANCE` that `read` applies. Where the squared
         dispersion is negative, the returned squared dispersion is NaN.
         """
         r_t = float(self.model.profile.r_table_max)
@@ -416,10 +418,10 @@ class KeptRanges:
     """Ranges of projected radius in which two velocity breaks are kept.
 
     A break is a velocity at which the line-of-sight velocity distribution of
-    a row is not smooth, and a velocity panel of the row ends there.
+    a row is not smooth, and a velocity subinterval of the row ends there.
     `kept_ranges` decides the ranges once for a model, on the base rows of
     the model's table. Every computation of a row or of a table places its
-    velocity panels with the same ranges. A row computed alone therefore
+    velocity subintervals with the same ranges. A row computed alone therefore
     agrees with the row at the same projected radius in the table.
 
     Parameters
@@ -450,8 +452,8 @@ class LosvdRow:
         of the row's interior velocity breaks. ``"0"`` means no interior
         break. ``"1"`` to ``"15"`` are the orders of V_k, V_rad and V_edge.
         ``"16"`` to ``"64"`` are the orders that include V_c. A code that
-        contains V_k is raised by 100 where a kept V_k lies inside the first
-        velocity panel graded toward zero velocity. The interpolation between
+        contains V_k is raised by 100 where a kept V_k lies below the bound near
+        zero velocity that `Lattice.layout_code` states. The interpolation between
         two rows requires the two rows to have the same layout code.
     v_breaks : dict of str to float
         The five break velocities that the row computed, by name:
@@ -461,14 +463,14 @@ class LosvdRow:
     v_escape : float
         Escape velocity of the line of sight at `r_2d`, in internal units.
     v_nodes : array, shape (n,)
-        Velocity nodes of the row's panels, at non-negative velocity only,
-        in internal units. The distribution is even in velocity.
+        Velocity nodes of the row's subintervals, at non-negative velocity
+        only, in internal units. The distribution is even in velocity.
     v_weights : array, shape (n,)
         Quadrature weights of `v_nodes`.
     panel_edges : array
-        Edges of the row's velocity panels: 0, the interior breaks, and
+        Edges of the row's velocity subintervals: 0, the interior breaks, and
         V_end. Between nodes, the row is interpolated by the polynomial of
-        each panel through that panel's own nodes.
+        each subinterval through that subinterval's own nodes.
     losvd : array, shape (n_components, n)
         The distribution at `v_nodes`, normalized so that its integral over
         both signs of velocity is 1: twice its sum with `v_weights` is 1.
@@ -485,10 +487,10 @@ class LosvdRow:
         :math:`\\sigma_{\\rm los}^2` of `ProjectedDispersion`, less 1.
         ``beyond_escape`` is the share of the row beyond `v_escape`.
         ``cusp`` says whether the row used the quadrature rule of a cusp.
-        ``t_panels``, ``t_change`` and ``t_converged`` are the panels of the
-        quadrature along the line of sight, the quadrature's last change and
-        whether the quadrature converged. A row of a `LosvdTable` also holds
-        ``seconds``, the wall-clock time of the row.
+        ``t_panels``, ``t_change`` and ``t_converged`` are the number of
+        subintervals of the quadrature along the line of sight, the
+        quadrature's last change and whether the quadrature converged. A row of
+        a `LosvdTable` also holds ``seconds``, the wall-clock time of the row.
     """
 
     r_2d: float
@@ -530,7 +532,7 @@ class LosvdTable:
         last radius of the table. The flags fix the variable in which the
         rows of the stretch are interpolated.
     kept : KeptRanges
-        The kept ranges with which the rows placed their velocity panels.
+        The kept ranges with which the rows placed their velocity subintervals.
     order : int
         The number of rows in the interpolation stencil with which the
         table was checked between rows. An interpolation with another number
@@ -638,13 +640,13 @@ class ApertureLosvd:
     aperture : Aperture
         The aperture, in internal units.
     v_nodes : array, shape (n,)
-        Velocity nodes of the distribution's panels, at non-negative velocity
-        only, in internal units.
+        Velocity nodes of the distribution's subintervals, at non-negative
+        velocity only, in internal units.
     v_weights : array, shape (n,)
         Quadrature weights of `v_nodes`. The moments of the distribution are
         sums with these weights.
     v_breaks : array
-        Edges of the distribution's velocity panels, in internal units.
+        Edges of the distribution's velocity subintervals, in internal units.
     losvd : array, shape (n_components, n)
         The distribution at `v_nodes`: the rows of the table averaged over
         the aperture with the surface density as weight. The distribution's
@@ -661,7 +663,7 @@ class ApertureLosvd:
         ``m2_rows`` are the same moments by the rows' own quadrature rule.
         ``stencil_est`` estimates the error of the interpolation between rows
         over the aperture. ``refine_end``, ``refine_rounds``, ``gap_first``
-        and ``gap_last`` record how the refinement of the velocity panels
+        and ``gap_last`` record how the refinement of the velocity subintervals
         ended. ``table_level`` is the level of the tier of the table's report
         (`validate_table`).
     """
@@ -1003,24 +1005,24 @@ def aperture_dispersion(
     InputError
         If the aperture encloses no tabulated surface density.
     InputError
-        If the disk inside the projected table's first row carries more than
-        `INNER_DISK_TOLERANCE` of the aperture's weight.
+        If the part of the aperture inside the projected table's first row
+        carries more than `INNER_DISK_TOLERANCE` of the aperture's weight.
     AccuracyError
-        If the disk inside the first row must be estimated and the slope
-        :math:`-{\\rm d}\\ln\\Sigma/{\\rm d}\\ln R_{\\rm 2D}` between the first
-        two rows is not below 2 (``_projection.INNER_SLOPE_MAX``), so that
-        the disk's estimate diverges.
+        If the projected mass inside the first row must be estimated and the
+        slope :math:`-{\\rm d}\\ln\\Sigma/{\\rm d}\\ln R_{\\rm 2D}` between the
+        first two rows is not below 2 (``_projection.INNER_SLOPE_MAX``), so
+        that the estimate diverges.
 
     Notes
     -----
     The integral over the aperture is one-dimensional in projected radius.
     The integrand is weighted by the angular measure of the circle of each
     radius inside the aperture (`Aperture.arc`). The integral runs on
-    panels between the radii where that angular measure is not smooth
-    (`Aperture.breaks`). Each panel has ``n_aperture_nodes`` Gauss-Legendre
-    nodes, or ``aperture_nodes_per_decade`` nodes per decade of the panel's
-    span where that number is larger. The stage interpolates the table as
-    `ProjectedDispersion.read` interpolates the table.
+    subintervals between the radii where that angular measure is not smooth
+    (`Aperture.breaks`). Each subinterval has ``n_aperture_nodes``
+    Gauss-Legendre nodes, or ``aperture_nodes_per_decade`` nodes per decade of
+    the subinterval's span where that number is larger. The stage interpolates
+    the table as `ProjectedDispersion.read` interpolates the table.
 
     References
     ----------
@@ -1084,9 +1086,9 @@ def kept_ranges(
     :math:`\Sigma` the surface density. Where
     :math:`V_{\rm end}^2 B/\sigma_{\rm los}^2` is larger than :math:`B`, the
     measure is :math:`V_{\rm end}^2 B/\sigma_{\rm los}^2`. The measure of V_k
-    is the smaller of the same measure over the two panels next to V_k.
-    Each measure is evaluated on the base rows. Where a measure crosses
-    `VRAD_KEEP` between two base rows, the crossing is bisected in
+    is the smaller of the same measure over the two intervals [0, V_k] and
+    [V_k, V_end]. Each measure is evaluated on the base rows. Where a measure
+    crosses `VRAD_KEEP` between two base rows, the crossing is bisected in
     :math:`\ln R_{\rm 2D}`.
     """
     rules = ellipse_rules(settings)
@@ -1124,8 +1126,8 @@ def losvd_row(
 ) -> LosvdRow:
     """Return the line-of-sight velocity distribution at one projected radius.
 
-    The stage computes one row alone, with the same velocity panels as the
-    row at the same projected radius in `losvd_table`.
+    The stage computes one row alone, with the same velocity subintervals as
+    the row at the same projected radius in `losvd_table`.
 
     Parameters
     ----------
@@ -1153,7 +1155,10 @@ def losvd_row(
         breaks in increasing order strictly between 0 and V_end.
     InputError
         If `r_2d` lies inside the first row or beyond the last row of
-        `projected`.
+        `projected`. The row is computed before `projected` is read, so a
+        radius at which the layout fails, such as a radius beyond the
+        model's edge, where every break is 0, raises the ResultError above
+        instead.
     """
     rules = ellipse_rules(settings)
     with timed("losvd_row"):
@@ -1204,6 +1209,7 @@ def losvd_table(
     kept: KeptRanges,
     projected: ProjectedDispersion,
     settings: Settings,
+    r_read: ArrayLike | None = None,
 ) -> LosvdTable:
     """Return the table of rows of the line-of-sight velocity distribution.
 
@@ -1224,11 +1230,20 @@ def losvd_table(
         The surface density and the line-of-sight dispersion of `model`.
     settings : Settings
         The numerical settings. The stage reads the ``losvd`` group.
+    r_read : array-like or None, optional
+        The projected radii, in internal units, that the table will be read
+        at. Given radii, the stage builds the rows of the stretches between
+        R-breaks that hold the radii, and the first and the last row
+        (`rows_read`), and no other row. Each built row equals the row of
+        the table of all stretches. Default: None, which means all
+        stretches.
 
     Returns
     -------
     table : LosvdTable
         The rows, with the record of their placement and of their checks.
+        A table built for `r_read` records its stretches' ranges of
+        projected radius in ``certificate["r_built"]``.
 
     Notes
     -----
@@ -1260,8 +1275,8 @@ def losvd_table(
         route_df = ellipse_route(model, rules)
         base = base_rows(model, settings)
         r_full, r_breaks = route.rows_with_r_breaks(base)
-        # The table keeps the rows of the full grid between row_start and
-        # row_stop, so each kept row equals the full grid's row at its radius.
+        # Cut the rows of the full grid to the range from row_start to row_stop, with
+        # the end rows as `cut_rows` chooses them.
         r_rows = cut_rows(
             r_full,
             row_start(model, projected, float(settings.losvd["innermost_read_radius"])),
@@ -1269,16 +1284,18 @@ def losvd_table(
         )
         base = base[(base >= r_rows[0]) & (base <= r_rows[-1])]
         read = _surface_and_dispersion(projected)
-        surface, sigma_los2 = read(r_rows)
         r_edge = float(route.R_t)
-        # A table cut inside the edge is read up to its last row only. A table
-        # cut at its inner end is read from its first row only. The radii of
-        # r_breaks are those of the full grid in both cases.
+        # Set the range of R_2D over which the table is interpolated: from the first
+        # row of a table that is cut at its inner end, else from zero, and to the
+        # last row of a table that is cut at its outer end, else without limit.
         cut = bool(r_rows[-1] < r_full[-1])
         read_range = (
             float(r_rows[0]) if r_rows[0] > r_full[0] else 0.0,
             float(r_rows[-1]) if cut else float("inf"),
         )
+        if r_read is not None:
+            r_rows = r_rows[rows_read(r_rows, r_breaks, r_read)]
+        surface, sigma_los2 = read(r_rows)
         with start_pool(route_df, key=(model.identity, rules)) as pool:
             table, norm_rel, m2_rel, beyond_rel, info = losvd_rows(
                 route,
@@ -1309,6 +1326,12 @@ def losvd_table(
         certificate["layer_floor"] = max(
             (float(f) for f in floors if f is not None), default=0.0
         )
+        if r_read is not None:
+            certificate["r_built"] = ", ".join(
+                f"[{table.R_2D[table.stretch == s][0]:.6e}, "
+                f"{table.R_2D[table.stretch == s][-1]:.6e}]"
+                for s in np.unique(table.stretch)
+            )
         return LosvdTable(
             rows=rows,
             r_base=base,
@@ -1381,13 +1404,13 @@ def aperture_losvd(
     InputError
         If the aperture encloses no tabulated surface density.
     InputError
-        If the disk inside the first row of `table`, or of `projected` for a
-        table that is not cut at its inner end, carries more than
-        `INNER_DISK_TOLERANCE` of the aperture's weight.
+        If the part of the aperture inside the first row of `table`, or of
+        `projected` for a table that is not cut at its inner end, carries
+        more than `INNER_DISK_TOLERANCE` of the aperture's weight.
     AccuracyError
-        If the disk inside the first row must be estimated and the slope
-        :math:`-{\\rm d}\\ln\\Sigma/{\\rm d}\\ln R_{\\rm 2D}` between the first
-        two rows is not below 2 (``_projection.INNER_SLOPE_MAX``).
+        If the projected mass inside the first row must be estimated and the
+        slope :math:`-{\\rm d}\\ln\\Sigma/{\\rm d}\\ln R_{\\rm 2D}` between the
+        first two rows is not below 2 (``_projection.INNER_SLOPE_MAX``).
     """
     rules = ellipse_rules(settings)
     observables = settings.observables
@@ -1396,13 +1419,12 @@ def aperture_losvd(
     with timed("aperture_losvd"):
         route = ellipse_route(model, rules, with_df=False)
         route.vrad_kept, route.vk_kept = table.kept.v_rad, table.kept.v_k
-        # The route reads and extends the extrema that earlier apertures on
-        # the same table computed and stored in LosvdTable.extrema.
+        # Share the extrema among the apertures on this table, through
+        # LosvdTable.extrema.
         route._fext = table.extrema.setdefault((model.identity, rules), {})
         stencil = table_stencil(route, table)
-        # On a table cut at its inner end, the integral over the aperture
-        # starts at the table's first row: the surface density is read from
-        # the first row of projected at or beyond that radius.
+        # Start the surface density at the first row of `projected` at or beyond the
+        # first row of a table that is cut at its inner end.
         r_first = float(table.rows[0].r_2d)
         r_p = np.asarray(projected.r_2d, dtype=np.float64)
         k = (
@@ -1426,8 +1448,8 @@ def aperture_losvd(
         n_workers = get_cores()
 
         def pool() -> Any:
-            # The table's pool starts when the first radius needs it, and the
-            # table keeps the pool for its next apertures.
+            # Start the pool when it is first needed, and keep it on the table for
+            # the next apertures.
             return table_pool(table, route, (model.identity, rules, n_workers))
 
         def extrema(r2: Array) -> None:
@@ -1565,8 +1587,8 @@ class GaussHermiteTable:
     moments: dict[str, Array]
 
     def __post_init__(self) -> None:
-        # The cubic splines of the moments are fitted once, so every call of
-        # read and read_traced evaluates the same splines.
+        # Fit the cubic splines of the moments once.
+        # --> Every call of `read` and `read_traced` then evaluates these splines.
         x = np.log(self.r_2d)
         splines = {k: CubicSpline(x, self.moments[k]) for k in GAUSS_HERMITE_NAMES}
         object.__setattr__(self, "_spline_cache", splines)
@@ -1593,18 +1615,19 @@ class GaussHermiteTable:
         with `r_2d` traceable by JAX.
 
         The method evaluates the coefficients of the cubic splines in the
-        array module `xp` (``numpy`` or ``jax.numpy``). Beyond the last row
-        every moment is zero. Inside the first row the cubic of the first
-        interval is extended, and the values are not checked.
+        array module `xp` (``numpy`` or ``jax.numpy``). Every moment is zero
+        at a radius beyond the last row by more than the relative margin
+        `END_TOLERANCE`, and continues the cubic of the last interval within
+        that margin. Inside the first row the cubic of the first interval is
+        extended, and the values are not checked.
         """
         log_r = xp.log(xp.maximum(r_2d, TINY))
         last = float(self.r_2d[-1])
         out = {}
         for k, spline in self._splines().items():
             value = spline_value(spline.x, spline.c, log_r, xp)
-            # At the last row's radius, the moment is the last row's stored
-            # value: the cubic of the last interval gives that value only to
-            # rounding.
+            # Return the stored moment at the radius of the last row.
+            # --> The cubic of the last interval gives that value only to rounding.
             value = xp.where(r_2d == last, float(self.moments[k][-1]), value)
             out[k] = xp.where(r_2d > last * (1.0 + END_TOLERANCE), 0.0, value)
         return out
@@ -1732,7 +1755,7 @@ def validate_aperture(result: ApertureLosvd, sigma_los: Array) -> ValidationRepo
 
     The report has two checks, ``norm`` and ``second_moment``. The tier of
     the report of the table that the distribution was read from enters as
-    the report's parent level.
+    the report's ``parents_level``.
 
     Notes
     -----
@@ -1742,9 +1765,9 @@ def validate_aperture(result: ApertureLosvd, sigma_los: Array) -> ValidationRepo
     difference between the distribution's second moment, divided by that
     integral, and :math:`\sigma_{\rm los}^2`, with :math:`\sigma_{\rm los}`
     the first entry of `sigma_los`. `sigma_los` comes from
-    `aperture_dispersion`, which reads no velocity distribution. The parent
-    level is ``record["table_level"]``, the level of the tier of the
-    table's report (`validate_table`).
+    `aperture_dispersion`, which reads no velocity distribution.
+    ``parents_level`` is ``record["table_level"]``, the level of the tier of
+    the table's report (`validate_table`).
     """
     norm = float(result.record["norm_file"])
     m2 = float(result.record["m2_file"]) / norm
@@ -1759,14 +1782,14 @@ def validate_aperture(result: ApertureLosvd, sigma_los: Array) -> ValidationRepo
     )
 
 
-# The largest number of times the velocity distribution's angle rule doubles its
-# nodes per panel while the change of the distribution between the rule and the
-# doubled rule is above velocity_tolerance (1e-6 in the default settings, 1e-4 in
-# the quick settings). After the last doubling the change is recorded as it is.
+# Set the largest number of doublings of the nodes per subinterval of the velocity
+# distribution's angle rule, which stop earlier where the change between two
+# rules is at or below velocity_tolerance.
 VELOCITY_DOUBLINGS = 3
-# The relative distance from V* within which velocities are left out of the
-# halving check. On a DF that diverges at its floor, the velocity distribution
-# itself diverges at V*, so the change between rules is not defined there.
+# Set the relative distance from V* within which the change between two rules
+# is not tested.
+# --> For a DF that diverges at its floor, the velocity distribution diverges
+#     at V*.
 VELOCITY_KINK_GAP = 1e-9
 
 
@@ -1782,7 +1805,7 @@ class VelocityDistribution:
     r : float
         3D radius :math:`R`, in internal units.
     v_nodes : array, shape (n,)
-        Velocity nodes, in internal units: Gauss-Legendre nodes on panels
+        Velocity nodes, in internal units: Gauss-Legendre nodes on subintervals
         graded geometrically toward both ends of each interval between
         neighboring entries of `panel_edges`.
     v_weights : array, shape (n,)
@@ -1897,7 +1920,8 @@ def velocity_distribution(
         3D radius :math:`R`. The radius is in internal units in all three
         unit systems: a model set to the model system or to the physical
         system (`Model.to`) still takes `r` in internal units. An Astropy
-        quantity is not accepted. The radius must lie at or beyond the
+        quantity is not accepted: a length quantity raises TypeError,
+        not InputError. The radius must lie at or beyond the
         innermost radius of the model's tabulated profile and below the
         outermost radius of the model's tabulated profile. For a Type II
         model, the radius must also lie below the anisotropy radius
@@ -2005,16 +2029,17 @@ def velocity_distribution(
     :math:`V_{\rm max}`.
 
     The angle integral starts with ``n_velocity_angle_nodes`` nodes per
-    interval. The nodes double, at most three times, until the largest
-    change of the distribution between the integral and the integral with
-    doubled nodes is at most ``velocity_tolerance`` times the largest absolute
-    value of the distribution with doubled nodes. ``record["halving"]`` is
-    the ratio of the two maxima for the kept distribution.
-    ``velocity_tolerance`` is :math:`10^{-6}` in the default settings and
-    :math:`10^{-4}` in the quick settings. Velocities within a
-    relative distance of :math:`10^{-9}` from :math:`V_*` are left out of
-    that comparison. On a DF that diverges at its floor value, the
-    distribution diverges at :math:`V_*`, and the divergence is integrable.
+    subinterval, on ``n_velocity_angle_panels`` subintervals on each half of
+    each piece of the interval. The nodes double, at most three times, until
+    the largest change of the distribution between the integral and the
+    integral with doubled nodes is at most ``velocity_tolerance`` times the
+    largest absolute value of the distribution with doubled nodes.
+    ``record["halving"]`` is the ratio of the two maxima for the kept
+    distribution. ``velocity_tolerance`` is :math:`10^{-6}` in the default
+    settings and :math:`10^{-4}` in the quick settings. Velocities within a
+    relative distance of :math:`10^{-9}` from :math:`V_*` are left out of that
+    comparison. On a DF that diverges at its floor value, the distribution
+    diverges at :math:`V_*`, and the divergence is integrable.
 
     References
     ----------
@@ -2069,9 +2094,8 @@ def velocity_distribution(
         def pdf_at(n: int) -> Array:
             return factor * angle_integral(sm, psi, xi, v, n, n_panels)
 
-        # The distribution kept is that of the coarser rule of the last
-        # compared pair, and halving is the change between the two rules of
-        # that pair.
+        # Compare the rules of n_nodes and of 2 n_nodes, and keep the distribution of
+        # the rule of n_nodes.
         pdf = pdf_at(n_nodes)
         for doubling in range(VELOCITY_DOUBLINGS + 1):
             finer = pdf_at(2 * n_nodes)

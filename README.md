@@ -18,7 +18,7 @@
 
 PIANISTpy builds spherical, non-rotating, velocity-anisotropic equilibrium models, self-consistently truncated in phase space, for dark matter (sub)halos, dwarf galaxies, stellar spheroids and star clusters. The package provides distribution functions, particle initial conditions, radial and tangential velocity dispersion profiles and line-of-sight observables, with JAX-based end-to-end differentiability for gradient-based Monte Carlo inference.
 
-**Ver. 1.0.1** adds `DistributionFunction.evaluate`, the distribution function at given values of the energy-like variable, and `round_trip`, the density and potential that a distribution function generates, compared with the analytic density as in [Chiang, van den Bosch and Schive (2026d), MNRAS submitted, arXiv:2610.28758](https://arxiv.org/abs/2610.28758), henceforth [Chiang+(2026d)](https://arxiv.org/abs/2610.28758).
+**Ver. 1.0.2** adds `LosTable(model, losvd=False)`, a line-of-sight table without the velocity distributions, for the calls that need the velocity dispersions only; `Model.evaluate`, the distribution function of a model at given values of the energy-like variable; and aperture lengths given as Astropy quantities. `losvd` given a model computes only the part of the line-of-sight table near the requested projected radii. Ver. 1.0.2 requires JAX 0.7.2 or later and SymPy 1.3 or later.
 
 ## What PIANISTpy does
 
@@ -97,7 +97,7 @@ sigma = pp.sigma_los(model, [2, 20, 100] * u.kpc)
 
 ## How to cite
 
-Please cite the initial release paper, [Chiang, van den Bosch and Schive (2026d), MNRAS submitted, arXiv:2610.28758](https://arxiv.org/abs/2610.28758), henceforth [Chiang+(2026d)](https://arxiv.org/abs/2610.28758), in work that uses PIANISTpy.
+Please cite the initial release paper, [Chiang, van den Bosch and Schive (2026d), MNRAS in press, arXiv:2610.28758](https://arxiv.org/abs/2610.28758), henceforth [Chiang+(2026d)](https://arxiv.org/abs/2610.28758), in work that uses PIANISTpy.
 
 Each release of PIANISTpy is also archived on Zenodo under
 [doi:10.5281/zenodo.23548188](https://doi.org/10.5281/zenodo.23548188), which resolves to the latest release.

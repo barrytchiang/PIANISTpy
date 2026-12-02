@@ -58,7 +58,13 @@ def render() -> str:
         + ". A field is overridden by its group and its name, for example "
         "``pp.Settings(inversion={'n_nodes': 800})``. A result computed with an "
         "overridden field records that its settings are custom, and lists the "
-        "fields that differ from the settings level.\n"
+        "fields that differ from the settings level. A value takes the type of "
+        "the field's default (an integer is accepted for a float field), and a "
+        "number must be positive, except a field whose name starts with "
+        "``log10_`` and the value 0 of ``losvd.innermost_read_radius`` and "
+        "``losvd.outer_mass_share``; ``observables.rows_route`` takes one of the "
+        "routes its description names. Any other value raises "
+        "``InputError``.\n"
     )
     return "".join(out)
 

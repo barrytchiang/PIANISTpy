@@ -56,8 +56,7 @@ if sys.platform == "win32":
 else:
     import resource
 
-# Each verbosity level mapped to the lowest logging level printed on the
-# screen at that verbosity.
+# Map each verbosity level to the lowest logging level printed on the screen.
 VERBOSITY_LEVELS = {
     "quiet": logging.WARNING,
     "info": logging.INFO,
@@ -67,17 +66,16 @@ VERBOSITY_VARIABLE = "PIANISTPY_VERBOSITY"
 TIMING_VARIABLE = "PIANISTPY_TIMING"
 CORES_VARIABLE = "PIANISTPY_CORES"
 PLATFORM_VARIABLE = "PIANISTPY_PLATFORM"
-# Each platform name of set_platform mapped to JAX's platform list: "auto"
-# maps to None, which leaves JAX's own order (a usable GPU first, the CPU
-# otherwise); "cpu" maps to the CPU alone, which gives the same numbers on
-# every machine; "gpu" maps to the CUDA backend first and the CPU second.
+# Map each platform name of `set_platform` to the value of JAX's platform list:
+# None leaves the choice of platform to JAX, "cpu" allows only the CPU, and
+# "cuda,cpu" puts the CUDA backend first and the CPU second.
 PLATFORMS = {"auto": None, "cpu": "cpu", "gpu": "cuda,cpu"}
-# The number of most recent messages the package keeps at every verbosity,
-# so that recent_messages can return the messages that led to an error.
+# Limit the number of most recent messages kept at every verbosity.
+# --> `recent_messages` returns these messages, also those not printed.
 RECENT_MESSAGES_MAX = 50
-# Environment variables that batch schedulers set inside a job, one per
-# scheduler the package knows; any one of them set means the process runs in
-# a batch job.
+# List the environment variables that batch schedulers set inside a job.
+# --> `_in_scheduler_job` takes the process to run in a batch job if any of these
+#     variables is set.
 SCHEDULER_JOB_VARIABLES = (
     "PBS_JOBID",
     "SLURM_JOB_ID",
@@ -85,13 +83,12 @@ SCHEDULER_JOB_VARIABLES = (
     "JOB_ID",
     "COBALT_JOBID",
 )
-# Environment variables in which a batch scheduler states the number of cores
-# of the job.
+# List the environment variables in which a batch scheduler states the number of
+# cores of the job.
 SCHEDULER_CORE_VARIABLES = ("SLURM_CPUS_PER_TASK", "PBS_NP", "NCPUS", "NSLOTS")
 
-# The package's logger. Every message goes to the recent-message handler and
-# to the screen handler; the logger does not pass messages on to the root
-# logger, so that the package's verbosity alone decides what is printed.
+# Create the package's logger, without propagation to the root logger.
+# --> The verbosity of the package alone then decides which messages are printed.
 log = logging.getLogger("pianistpy")
 log.setLevel(logging.DEBUG)
 log.propagate = False
@@ -292,7 +289,8 @@ def peak_memory() -> int | None:
         return int(counters.PeakWorkingSetSize)
     else:
         peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        # Linux reports ru_maxrss in kilobytes and macOS in bytes.
+        # Convert the peak memory to bytes: macOS gives ru_maxrss in bytes, and
+        # Linux in kilobytes.
         return int(peak) if sys.platform == "darwin" else int(peak) * 1024
 
 
@@ -685,16 +683,10 @@ def get_cores() -> int:
     return max(1, cores // 2)
 
 
-# The environment of each parallel process the package starts. The parallel
-# processes are the parallelism, so BLAS and OpenMP in each process run one
-# thread: with one BLAS thread per core, each process would reserve gigabytes
-# of memory when numpy is imported. Each parallel process runs on the CPU
-# whatever the main process's platform, because the parallel processes compute
-# the observables, which run no faster on a GPU, and because a GPU in
-# Exclusive_Process mode accepts a second process only through an MPS server.
-# A parallel process reads the variables when the process imports numpy and
-# the package, so worker_environment sets the variables before the processes
-# start and restores them afterwards.
+# Set the environment of each parallel process that the package starts: one thread
+# for BLAS and OpenMP, and the CPU as the JAX platform.
+# --> The parallel processes already use the cores, and a GPU may not accept several
+#     processes at once.
 WORKER_VARIABLES = {
     "OPENBLAS_NUM_THREADS": "1",
     "OMP_NUM_THREADS": "1",
@@ -704,10 +696,10 @@ WORKER_VARIABLES = {
 }
 
 
-# The XLA flags that limit XLA's CPU computations in a parallel process to
-# one thread. XLA reads its flags once, when JAX starts in the process, so the
-# flags are set before the parallel processes start; the flags are added to
-# the flags already in XLA_FLAGS, which keep their values.
+# List the flags that `_worker_xla_flags` appends to XLA_FLAGS for a parallel
+# process, to limit the number of threads of XLA in the process.
+# --> XLA parses XLA_FLAGS when JAX starts in a process, so `worker_environment`
+#     sets the flags before the parallel processes start.
 WORKER_XLA_FLAGS = (
     "--xla_cpu_multi_thread_eigen=false",
     "intra_op_parallelism_threads=1",
@@ -778,8 +770,8 @@ def drop_spill(folder: str) -> None:
     shutil.rmtree(folder, ignore_errors=True)
 
 
-# The values, in any letter case, that turn a switch set by an environment
-# variable on (_ON) or off (_OFF); an unset variable leaves the switch off.
+# List the values, in lower case, with which an environment variable turns a switch
+# on (_ON) or off (_OFF).
 _ON = ("1", "true", "yes", "on")
 _OFF = ("0", "false", "no", "off")
 
@@ -810,8 +802,8 @@ def _env_word(name: str, default: str) -> str:
     return os.environ.get(name, "").strip().lower() or default
 
 
-# The runtime options that the environment variables set when the package is
-# imported.
+# Set the verbosity, the timing switch and the number of cores from their environment
+# variables when the package is imported.
 set_verbosity(_env_word(VERBOSITY_VARIABLE, "quiet"))
 set_timing(_env_flag(TIMING_VARIABLE))
 if os.environ.get(CORES_VARIABLE, "").strip():
@@ -820,8 +812,8 @@ else:
     set_cores("auto")
 
 
-# The environment variable that gives the compilation cache's folder, or
-# turns the cache off with a value of _OFF.
+# Name the environment variable that gives the folder of the compilation cache; a
+# value of _OFF turns the cache off.
 COMPILATION_CACHE_VARIABLE = "PIANISTPY_COMPILATION_CACHE"
 
 
@@ -922,8 +914,8 @@ def set_compilation_cache(
         folder = os.fspath(cache)
     jax.config.update("jax_compilation_cache_dir", folder)
     if folder is not None:
-        # Every compiled function is kept in the cache, however short the
-        # function's compilation and however small the function's entry.
+        # Store every compiled function in the cache, with no lower limit on the
+        # compilation time or on the size of the entry.
         jax.config.update("jax_persistent_cache_min_compile_time_secs", 0.0)
         jax.config.update("jax_persistent_cache_min_entry_size_bytes", 0)
         jax.config.update(

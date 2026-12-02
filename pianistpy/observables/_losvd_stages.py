@@ -30,6 +30,7 @@ __all__ = [
     "served_radius",
     "shared_pool",
     "start_pool",
+    "rows_read",
     "table_stencil",
 ]
 
@@ -44,7 +45,7 @@ from ..df import Model
 from ..exceptions import InputError
 from ..runtime import get_cores
 from ..settings import Settings
-from ..typing import Array
+from ..typing import Array, ArrayLike
 from ..validation import TIER_BOUNDS
 from ._ellipse import EllipseRoute
 from ._ellipse_model import floor_radius
@@ -54,15 +55,15 @@ from ._losvd_table import new_pool
 from ._panel_table import PanelTable
 from ._projection import TINY, surface_density_reader
 
-# The last base row lies at EDGE_FRACTION times the radius where the rows end
-# (`floor_radius`).
+# Set the radius of the last base row, as a fraction of the radius where the
+# rows end (`floor_radius`).
 EDGE_FRACTION = 0.9999
-# The entry n_u of the row rule of the regular class and of the cusp class.
-# No part of the route reads n_u. The entry keeps the rule's six-entry form
-# (n_u, k0, ks, kq, m, n_phi).
+# Set the entry n_u of the row rules rule_regular and rule_cusp of EllipseRules,
+# each of the form (n_u, k0, ks, kq, m, n_phi).
+# --> The route does not use n_u.
 REGULAR_N_U = 100
 CUSP_N_U = 200
-# The keys of a row's break velocities in `LosvdRow.v_breaks`.
+# Name the break velocities of a row in `LosvdRow.v_breaks`.
 BREAK_NAMES = ("v_k", "v_rad", "v_edge", "v_c", "v_end")
 
 
@@ -256,8 +257,32 @@ def cut_rows(rows: Array, r_start: float, r_stop: float) -> Array:
     return rows[first : last + 1]
 
 
-# The pools of the open `shared_pool` scope, in a dict keyed by `start_pool`'s
-# key. The list holds one dict while a scope is open and is empty otherwise.
+def rows_read(rows: Array, r_breaks: ArrayLike, r_read: ArrayLike) -> Array:
+    """Return the mask of the radii of `rows` that a table read at the
+    projected radii `r_read` needs.
+
+    A read at a radius uses the rows of the radius's stretch between
+    `r_breaks` only (`PanelTable._prepare`), and the check of a stretch's
+    rows reads that stretch only. The mask holds every row of each stretch
+    that holds a radius of `r_read`, and the first and the last row of
+    `rows`. A table refuses a radius below its first row or beyond its last
+    row (`refuse_outside_rows`), so with those two rows the table refuses a
+    radius, read or checked, exactly where the table of all rows refuses
+    it. A stretch that holds only the first or the last row is not read.
+    With no radius read, the mask holds every row.
+    """
+    rb = np.asarray(r_breaks, dtype=np.float64)
+    rows = np.asarray(rows, dtype=np.float64)
+    x = np.asarray(r_read, dtype=np.float64).ravel()
+    if not x.size:
+        return np.ones(len(rows), dtype=bool)
+    mask = np.isin(np.searchsorted(rb, rows), np.searchsorted(rb, x))
+    mask[[0, -1]] = True
+    return mask
+
+
+# Keep the pools of the open `shared_pool` scope, in one dict with the keys of
+# `start_pool`. The list is empty while no scope is open.
 _SCOPES: list[dict[Any, Any]] = []
 
 

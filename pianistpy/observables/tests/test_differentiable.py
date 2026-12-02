@@ -191,3 +191,14 @@ def test_a_radius_outside_the_rows_is_refused_before_it_is_traced(member):
         differentiable.sigma_r(theta, np.array([0.1, 1.01 * edge]))
     with pytest.raises(InputError, match="inside the innermost"):
         differentiable.sigma_t(theta, np.array([0.1 * float(model.profile.r[0])]))
+
+
+def test_a_quantity_aperture_is_refused_by_name(member):
+    """Assert that `Differentiable.sigma_los_aperture` raises InputError for
+    a circle of radius 150 pc given as a quantity, with a message that names
+    the length and the unit."""
+    import astropy.units as u
+
+    _, d, _ = member
+    with pytest.raises(InputError, match="r_ap is a quantity in pc. A Differen"):
+        d.sigma_los_aperture(d.theta, Aperture.circle(150.0 * u.pc))

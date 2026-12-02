@@ -36,11 +36,11 @@ from .stages import (
 
 DF_KIND = "distribution_function"
 MODEL_KIND = "model"
-# Some files key r_trust by "goal" and "ceiling". The reader maps those keys
-# to the tier names "silent" and "recorded" that Model.r_trust uses.
+# Map the keys "goal" and "ceiling" of `Model.r_trust` in a file to the tier
+# names "silent" and "recorded".
 _FORMER_TRUST_KEYS = {"goal": "silent", "ceiling": "recorded"}
-# Files of ver. 1.0.0 name the rule of a Method II DF below its table
-# "edge_law"; the reader maps it to the rule's name since ver. 1.0.1.
+# Map the name "edge_law" in a file to the name "boundary_form" of
+# `AsymptoticForm.below_floor`.
 _FORMER_RULES = {"edge_law": "boundary_form"}
 
 
@@ -50,6 +50,12 @@ def _internal_potential(units: Units, value: Any, profile: DoublePowerLaw) -> Ar
     In the physical system, `value` is a float in km^2 s^-2 or an Astropy
     quantity of any unit of a potential."""
     factor = units.convert("potential", 1.0, profile)
+    if hasattr(value, "unit") and not hasattr(factor, "unit"):
+        raise InputError(
+            f"The value k of evaluate is a quantity in {value.unit}. A result in "
+            f"the {units.system} system reads k in the unit of potential of that "
+            "system, which has no physical value there; pass plain floats."
+        )
     if hasattr(factor, "unit"):
         if hasattr(value, "unit"):
             value = value.to_value(factor.unit)
@@ -68,6 +74,31 @@ def _df_factor(units: Units, profile: DoublePowerLaw) -> Any:
     length = units.convert("length", 1.0, profile)
     velocity = units.convert("velocity", 1.0, profile)
     return mass / (length**3 * velocity**3)
+
+
+def _evaluate_df(result: Any, k: ArrayLike, depth: ArrayLike | None) -> Any:
+    """Return the DF of a result's first component at values of K.
+
+    `result` is a `DistributionFunction` or a `Model`: the DF is read through
+    the lookup of the result's table and forms, `k` is given in the result's
+    unit system and `depth` in internal units, and the DF is returned in the
+    result's unit system."""
+    from .lookup import evaluate_lookup, prepare_lookup
+
+    profile = result.components[0].unit_profile
+    k = _internal_potential(result.units, k, profile)
+    shape = np.shape(k)
+    k = np.atleast_1d(np.asarray(k, dtype=np.float64))
+    u = None
+    if depth is not None:
+        u = np.broadcast_to(np.asarray(depth, dtype=np.float64), k.shape).ravel()
+    arrays, kinds = prepare_lookup(result.table, result.form, 0)
+    log10_df = np.asarray(
+        evaluate_lookup(arrays, kinds, k.ravel(), np, u=u), dtype=np.float64
+    )
+    with np.errstate(over="ignore"):
+        value = np.reshape(10.0**log10_df, shape)
+    return value * _df_factor(result.units, profile)
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -98,8 +129,8 @@ class DistributionFunction:
         table.
     k_t_min : float
         Lowest admissible truncation value :math:`\mathcal{K}_{\rm t}`, in
-        internal units. ``k_t_min`` is zero where every untruncated DF is a
-        valid equilibrium as it stands (`is_physical`). Otherwise
+        internal units. ``k_t_min`` is zero where every untruncated DF is
+        non-negative and monotonic as it stands (`is_physical`). Otherwise
         ``k_t_min`` is the largest of the highest K at which a DF is
         negative, the K of a DF's interior minimum and, for a Type II
         model, the relative potential :math:`P(R_{\rm a})` at the anisotropy
@@ -232,8 +263,8 @@ class DistributionFunction:
         See Also
         --------
         compute_df : The DF computed by inversion of the density.
-        DistributionFunction.is_physical : Whether the DF is a valid
-            equilibrium as it stands.
+        DistributionFunction.is_physical : Whether the DF is non-negative
+            and monotonic as it stands.
 
         References
         ----------
@@ -258,7 +289,7 @@ class DistributionFunction:
 
     @property
     def is_physical(self) -> bool:
-        """Whether the untruncated DFs are a valid equilibrium without a truncation.
+        """Whether the untruncated DFs are non-negative and monotonic as they stand.
 
         `is_physical` is true if `k_t_min` is zero.
         """
@@ -316,7 +347,8 @@ class DistributionFunction:
             non-negative DF; `k_t_min` and `is_physical` state where such a
             DF is negative.
         InputError
-            If `units` names a unit system whose scales are not set.
+            If `units` names a unit system whose scales are not set, or if
+            `k` is a quantity outside the physical system.
 
         See Also
         --------
@@ -345,22 +377,7 @@ class DistributionFunction:
         >>> round(float(df.evaluate(0.5)) / plummer(0.5, 0.5), 9)
         1.0
         """
-        from .lookup import evaluate_lookup, prepare_lookup
-
-        profile = self.components[0].unit_profile
-        k = _internal_potential(self.units, k, profile)
-        shape = np.shape(k)
-        k = np.atleast_1d(np.asarray(k, dtype=np.float64))
-        u = None
-        if depth is not None:
-            u = np.broadcast_to(np.asarray(depth, dtype=np.float64), k.shape).ravel()
-        arrays, kinds = prepare_lookup(self.table, self.form, 0)
-        log10_df = np.asarray(
-            evaluate_lookup(arrays, kinds, k.ravel(), np, u=u), dtype=np.float64
-        )
-        with np.errstate(over="ignore"):
-            value = np.reshape(10.0**log10_df, shape)
-        return value * _df_factor(self.units, profile)
+        return _evaluate_df(self, k, depth)
 
     def to(
         self,
@@ -563,8 +580,9 @@ class Model:
         radius for a relative error of at most :math:`10^{-4}`
         (:doc:`/reference/accuracy`). Each radius states how far out the
         model meets the tier's bound, and is not itself an error of the
-        model. On an untruncated model of an
-        analytic profile, both radii are infinite. On every other model
+        model. On an untruncated model of an analytic profile, the
+        density, mass and potential are the closed forms, so no radius
+        limits them and both radii are infinite. On every other model
         that `truncate` and `solve` return, the mapping is empty. A model
         read from a file holds the radii that the file records.
     inversion : InversionRecord or None
@@ -620,10 +638,81 @@ class Model:
 
         A DF that goes as :math:`\mathcal{K}^p` with :math:`-1 < p < 0` as
         :math:`\mathcal{K}` goes to zero is integrable. A model
-        with such a DF is a valid equilibrium with a finite density, but the
-        model's DF is not monotonic.
+        with such a DF has a finite density, but the model's DF is not
+        monotonic.
         """
         return self.form.diverges_at_zero
+
+    def evaluate(self, k: ArrayLike, depth: ArrayLike | None = None) -> Any:
+        r"""Return the model's distribution function at given values of K.
+
+        The DF is read through the package's own lookup of the model's DF
+        table (`table`) and of the analytic forms below and above the table
+        (`form`), the lookup that every stage of the package reads. The
+        model holds one component in this release, and `evaluate` reads
+        that component's DF.
+
+        Parameters
+        ----------
+        k : array-like
+            Values of :math:`\mathcal{K}`, the variable of the model's DF
+            table, in the unit system of the model (`units`): internal
+            units by default. The support of the model's DF ends at the
+            model's central relative potential :math:`P_0` (``form.p_0``
+            in internal units). In the physical system, a float in
+            :math:`{\rm km^2\,s^{-2}}` or an Astropy quantity of any unit
+            of a potential.
+        depth : array-like, optional
+            Depth :math:`P_0 - \mathcal{K}` at each value, in internal
+            units, broadcast against `k`, given where the caller holds the
+            depth to full relative precision and NaN where the point is
+            given by `k`. Near :math:`P_0` the subtraction
+            :math:`P_0 - \mathcal{K}` loses digits, and a given depth keeps
+            them. Default: ``None``, which means that every point is given
+            by `k`.
+
+        Returns
+        -------
+        df : array or Quantity
+            The DF :math:`F(\mathcal{K})` at each value, with the shape of
+            `k`, in the unit system of the model: a float64 array in the
+            internal and the model systems, an Astropy quantity of mass per
+            volume per velocity cubed in the physical system. Zero where the
+            DF is zero: at and below :math:`\mathcal{K} = 0` and at and above
+            :math:`P_0`.
+
+        Raises
+        ------
+        InputError
+            If `units` names a unit system whose scales are not set.
+
+        See Also
+        --------
+        DistributionFunction.evaluate : The untruncated DF at given values
+            of :math:`\mathcal{K}`.
+        Model.radial_profiles : The radial profiles in the model's unit
+            system.
+
+        References
+        ----------
+        Notes Section T:2 (the DF table and its forms) and Notes Section T:3
+        (the model).
+
+        Examples
+        --------
+        A truncated Hernquist model's DF, read at a node of the model's DF
+        table:
+
+        >>> import pianistpy as pp
+        >>> model = pp.solve(
+        ...     pp.Component(pp.DoublePowerLaw.hernquist()), pp.Truncation(k_t=0.05)
+        ... )
+        >>> node = model.table.i_first[0] + 10
+        >>> value = float(model.evaluate(model.table.k[0, node]))
+        >>> round(value / 10.0 ** float(model.table.log_df[0, node]), 9)
+        1.0
+        """
+        return _evaluate_df(self, k, depth)
 
     def to(
         self,
@@ -907,15 +996,13 @@ def _unpack(cls: type, prefix: str, stored: StoredResult) -> Any:
     values = {key: _tuples(value) for key, value in stored.record[prefix].items()}
     for item in dataclasses.fields(cls):
         key = f"{prefix}/{item.name}"
-        # A field that the file holds neither in the record nor among the
-        # arrays is left out of `values`, so the field keeps the default of
-        # its dataclass.
+        # Take a field that is missing from `values` from stored.arrays[key],
+        # if stored.arrays has the key.
         if item.name not in values and key in stored.arrays:
             values[item.name] = stored.arrays[key]
     if cls in (DfTable, KGrid) and np.ndim(values.get("k", 0.0)) == 1:
-        # DfTable and KGrid hold the K values with a component axis,
-        # shape (n_components, n); a file with one-dimensional K values
-        # cannot be read into them.
+        # Reject K values without the component axis.
+        # --> DfTable and KGrid store K with the shape (n_components, n).
         raise ResultError(
             f"The file's {prefix} holds its K values without the component axis: "
             "a file of the previous layout; compute the result again."
@@ -924,8 +1011,8 @@ def _unpack(cls: type, prefix: str, stored: StoredResult) -> Any:
         values["source"] = DoublePowerLaw.from_dict(values["source"])
         values["source_anisotropy"] = Anisotropy.from_dict(values["source_anisotropy"])
     if cls is AsymptoticForm and "below_floor" in values:
-        # Files of ver. 1.0.0 name the rule of a Method II DF below its table
-        # "edge_law"; the rule is "boundary_form" since ver. 1.0.1.
+        # Map the former names in `AsymptoticForm.below_floor` (see
+        # _FORMER_RULES).
         values["below_floor"] = tuple(
             _FORMER_RULES.get(rule, rule) for rule in values["below_floor"]
         )
@@ -1028,8 +1115,8 @@ def _write_model(
 ) -> None:
     """Write a model to an HDF5 file.
 
-    The file records the identity of the model's `DistributionFunction` as
-    the model's parent.
+    The file records `Model.parent`, the identity of the
+    `DistributionFunction` from which the model was built.
 
     Parameters
     ----------
@@ -1161,9 +1248,8 @@ def _check_kind(stored: StoredResult, kind: str) -> None:
         raise ResultError(f"The result is of kind {stored.kind!r}, not {kind!r}.")
 
 
-# Key sets of validation reports made outside the package's stages. The code
-# that assembles such results registers each key set here, so that a file
-# holding such a report can be read back.
+# Collect the key sets that `register_report_keys` adds, under "df" for a DF's
+# validation report and under "model" for a model's.
 _REGISTERED_KEY_SETS: dict[str, list[tuple[str, ...]]] = {"df": [], "model": []}
 
 
@@ -1253,7 +1339,7 @@ def _read_df(source: StoredResult | str | os.PathLike) -> DistributionFunction:
             if record.get("rows") is None
             else _unpack(InversionRows, "rows", stored)
         ),
-        # A file that records no source holds a DF made by inversion.
+        # Use "inversion" where the record has no key "source".
         source=str(record.get("source", "inversion")),
         function_name=record.get("function_name"),
     )
@@ -1308,11 +1394,10 @@ register_reader(DF_KIND, _read_df)
 register_reader(MODEL_KIND, _read_model)
 
 
-# Both result classes are registered as JAX pytrees. The listed fields (the
-# inputs and the arrays) are the pytree's children, so that JAX can trace,
-# map and differentiate a function of a result in them. Every other field
-# (the settings, the identities, the reports and the records) is static
-# auxiliary data.
+# Declare both result classes as JAX pytrees, with the listed fields as the
+# data and every other field as static data.
+# --> JAX can then trace, map and differentiate a function of a result in the
+#     listed fields.
 register_result(
     DistributionFunction, ("components", "grid", "table", "form", "k_t_min", "rows")
 )

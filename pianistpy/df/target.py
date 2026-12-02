@@ -75,30 +75,26 @@ from ..exceptions import InputError, PianistpyError, UnphysicalModelError
 from .results import DistributionFunction
 from .truncated import truncation_chain
 
-# The default bound on |v / target - 1| at the root: 1e-6, the upper bound of
-# the validation report's "silent" tier.
+# Stop the search by default where |v / target - 1| is at most this value.
 TARGET_GOAL = 1e-6
-# The default largest admissible R_t, in units of r_0. The cap lies below the
-# radius out to which the untruncated potential, measured from the potential's
-# far-field constant, holds a relative accuracy of 1e-6.
+# Limit the admissible R_t to this value by default, in units of r_0.
 RT_CAP = 1e5
-# ZT_MAX_FRAC: the deepest truncation value searched, as a fraction of the
-# central potential. ZT_MIN_FRAC: the shallowest truncation value searched,
-# as a fraction of the central potential, where the gates set no lowest
-# admissible truncation value and the DF has no zero crossing. EDGE_REL: the
-# relative margin by which the shallowest truncation value searched lies
-# above the larger of the gates' lowest admissible truncation value and the
-# DF's last zero crossing.
+# Limit the searched truncation values to this fraction of the central
+# potential from above.
 ZT_MAX_FRAC = 0.9
+# Set the shallowest searched truncation value to this fraction of the central
+# potential where `truncation_gates` gives no positive lowest admissible
+# truncation value k_t_min and no positive last zero crossing k_0 of the DF.
 ZT_MIN_FRAC = 1e-12
+# Raise the shallowest searched truncation value by this relative margin above
+# the larger of k_t_min and k_0 of `truncation_gates`.
 EDGE_REL = 1e-9
-# DEFAULT_PROBE: the first truncation value tried where the caller gives no
-# probe. STEP_MAX: the largest factor by which one step of steps 1 and 2 of
-# the search changes K_t.
-# MAX_EVAL: the most truncated solves of one search; a search that needs more
-# than MAX_EVAL truncated solves raises RuntimeError.
+# Try this truncation value first where no `probe` is given, moved into the
+# searched range from z_lo to z_hi.
 DEFAULT_PROBE = 0.3
+# Limit the change of K_t in one step of steps 1 and 2 to this factor.
 STEP_MAX = 16.0
+# Raise RuntimeError beyond this number of truncated solves in one search.
 MAX_EVAL = 60
 
 
@@ -237,9 +233,8 @@ def _solve_target(
         else math.nan
     )
 
-    # The gates read the inversion's rows for the lowest admissible truncation
-    # value and the DF's last zero crossing; the shallowest truncation value
-    # searched lies above both.
+    # Set z_lo to the larger of k_t_min and k_0 of `truncation_gates`, raised
+    # by EDGE_REL, or to ZT_MIN_FRAC where neither is positive.
     rows = df.rows
     if rows is None:
         raise InputError("The DF carries no rows as made; it was not inverted.")
@@ -289,8 +284,9 @@ def _solve_target(
             + f", which bounds every admissible R_t (binding limit: {r_name})"
         )
     cache: dict[float, dict[str, Any]] = {}
-    # The chain of each truncated solve that raised no package error, keyed by
-    # the solve's K_t; the chain at the root is returned to truncate.
+    # Collect in `chains`, by K_t, the result of `truncation_chain` of each
+    # truncated solve that raises no `PianistpyError`.
+    # --> The chain at the root is returned with the root.
     chains: dict[float, dict[str, Any]] = {}
 
     def ev(z: float) -> dict[str, Any]:
@@ -313,9 +309,9 @@ def _solve_target(
             return cache[z]
         t0 = time.perf_counter()
         why = ""
-        # A failure of the truncated solve, including an early stop of the
-        # Poisson ODE (run_poisson_ode), raises a package error and marks K_t
-        # inadmissible. Any other error is a fault and propagates.
+        # Mark K_t inadmissible where the truncated solve raises a package
+        # error.
+        # --> Any other error is a fault and propagates.
         try:
             chain = truncation_chain(df, z)
             chains[z] = chain
@@ -410,7 +406,7 @@ def _solve_target(
     hist = [e]
     if met(e):
         zs = e
-    elif y(e) > 0:  # Step 2a: v above the target, so truncate deeper.
+    elif y(e) > 0:  # Step 2a: deepen the truncation, since v is above the target.
         za = e
         while zb is None:
             if za["z"] >= z_hi:
@@ -438,7 +434,7 @@ def _solve_target(
                 za = e
             else:
                 zb = e
-    else:  # Step 2b: v below the target, so truncate shallower.
+    else:  # Step 2b: truncate less deeply, since v is below the target.
         zb, bad = e, None
         while za is None:
             if bad is None:
@@ -489,9 +485,10 @@ def _solve_target(
                     raise refuse_above(zb, r_name, e2)
                 if bad is None or e2["z"] > bad["z"]:
                     bad = e2
-    # Step 4: the Illinois regula falsi finds the root between za, where v is
-    # above the target or within the precision of the target, and zb, where v
-    # is below the target.
+    # Step 4: where za and zb are two different evaluations, take za if za
+    # meets the precision, and otherwise run the Illinois regula falsi between
+    # za and zb until a trial meets the precision or the bracket's width in ln
+    # K_t is below 4e-16 times max(1, |xa|).
     if za is not None and zb is not None and za is not zb:
         if met(za):
             zs = za

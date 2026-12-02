@@ -23,8 +23,11 @@ and the velocity distribution is the product :math:`p_\varphi\,p_V` integrated o
    p(V\,|\,R) = \frac{2\pi}{\varrho(R)} \int_0^\pi p_\varphi(\varphi\,|\,R)\, p_V(V\,|\,R, \varphi)\,{\rm d}\varphi .
 
 :math:`p(V\,|\,R)` integrates to one over :math:`V \geq 0`. For an isotropic, constant-anisotropy or Type I model,
-the support of :math:`p(V\,|\,R)` ends at the escape velocity :math:`V_{\rm esc}(R)`. A Type II model also holds
-unbound orbits, and the velocities of a Type II model reach :math:`V_{\rm esc}/\sqrt{1 - R^2/R_{\rm a}^2}`. For a Type
+the support of :math:`p(V\,|\,R)` ends at :math:`V_{\rm max} = \sqrt{2(P - K_{\rm c})}`, with :math:`K_{\rm c}` the
+DF's floor value: at the escape velocity :math:`V_{\rm esc}(R)` where the DF has no floor (:math:`K_{\rm c} = 0`). A
+Type II model also holds unbound orbits, and the velocities of a Type II model reach
+:math:`\sqrt{2(P - K_{\rm c})/(1 - R^2/R_{\rm a}^2)}`, which is :math:`V_{\rm esc}/\sqrt{1 - R^2/R_{\rm a}^2}` where
+the DF has no floor. For a Type
 II model, a radius at or beyond the anisotropy radius :math:`R_{\rm a}` raises :class:`~pianistpy.InputError`. The
 radius :math:`R` of
 |paper| is ``r`` in the package.

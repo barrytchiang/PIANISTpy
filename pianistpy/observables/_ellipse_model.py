@@ -55,10 +55,9 @@ from ._ellipse_df import EllipseDF
 from ._ellipse_rules import EllipseModel, EllipseRules, layer_counts
 from ._tables import _kernel_beta
 
-# The Gauss-Legendre order of `cumulative_df` starts at CUMULATIVE_FIRST_ORDER
-# and doubles up to CUMULATIVE_LAST_ORDER. The doubling stops once two
-# successive orders agree to a relative CUMULATIVE_TOLERANCE, which is 0.1 of
-# 1e-6 and serves the bound 1e-6.
+# Set the first and the last Gauss-Legendre order of `cumulative_df`, and the
+# relative difference between two successive orders at which the doubling
+# stops.
 CUMULATIVE_FIRST_ORDER = 16
 CUMULATIVE_LAST_ORDER = 512
 CUMULATIVE_TOLERANCE = 0.1 * TIER_BOUNDS[0]
@@ -155,9 +154,8 @@ class LogPotentialSlopes:
         y0, y1 = self._log_p[i], self._log_p[i1]
         m0, m1 = self._slope[i] * h, self._slope[i1] * h
         if self._edge:
-            # The point-mass interval starts at the last row. At the last row the
-            # right-hand limit is the point-mass form and the left-hand limit is
-            # the Hermite interpolant.
+            # Start the point-mass interval at the last row for the right-hand limit,
+            # and beyond the last row for the left-hand limit.
             point_mass = (y >= x[-1]) if side == "right" else (y > x[-1])
             r = np.exp(y)
         out = []
@@ -216,10 +214,9 @@ class PotentialReading:
         self.spline = LogPotentialSlopes(profile)
         self.R_knots = (float(profile.r[0]), float(profile.r_table_max))
         self.p_0 = float(p_0)
-        # The depths u = P_0 - Phi of the solve's own column u_trunc, kept on
-        # the inner rows where 0 < u < P_0 / 2. On the rows with u < P_0 / 2,
-        # the difference P_0 - Phi loses digits. The exact slope of ln u is
-        # d ln u / d ln r = M / (r u), with M the enclosed mass.
+        # Keep the depths u = P_0 - Phi on the inner rows where 0 < u < P_0 / 2, from
+        # the column u_trunc, with the exact slope d ln u / d ln r = M / (r u).
+        # --> The difference P_0 - Phi has a cancellation error there.
         n = profile._n_interior
         u = np.asarray(profile.u_trunc, dtype=np.float64)
         self._deep = None
@@ -298,12 +295,13 @@ def _cumulative_at_order(
     r"""Return :math:`G(Q)` for Q = `q` at one Gauss-Legendre order.
 
     The value is the lookup's `below_floor_mass` at the floor :math:`K_0`
-    plus Gauss-Legendre panels of `order` nodes from :math:`K_0` to Q. The
-    panel edges are :math:`K_0`, the lookup's nodes between :math:`K_0` and Q,
-    Q/2 where Q/2 lies above :math:`K_0`, and Q. A panel that ends at or
-    below Q/2 is integrated in ln K. A panel above Q/2 is integrated in
-    ln(Q - K). The panel that ends at Q is cut where Q - K falls below
-    :math:`e^{-60}` times the value of Q - K at the panel's lower edge.
+    plus the integral of F from :math:`K_0` to Q on subintervals of `order`
+    Gauss-Legendre nodes each. The subinterval edges are :math:`K_0`, the
+    lookup's tabulated values of K between :math:`K_0` and Q, Q/2 where Q/2
+    lies above :math:`K_0`, and Q. A subinterval that ends at or below Q/2 is
+    integrated in ln K. A subinterval above Q/2 is integrated in ln(Q - K). The
+    subinterval that ends at Q is cut where Q - K falls below :math:`e^{-60}`
+    times the value of Q - K at the subinterval's lower edge.
     """
     n = int(arrays.n)
     k_nodes = np.asarray(arrays.k[:n], dtype=np.float64)
@@ -659,16 +657,13 @@ def ellipse_route(
     if with_df:
         n = int(arrays.n)
         log_df = np.asarray(arrays.log_df[:n], dtype=np.float64)
-        # The route carries the DF as 10^(log10 F - shift). The shift keeps the
-        # largest tabulated value of the carried DF at or below
-        # 10^LOG10_DF_CEILING. The shift cancels in every row normalized to
-        # unit integral.
+        # Scale the DF of the route to 10^(log10 F - shift), so that its largest
+        # tabulated value is at most 10^LOG10_DF_CEILING.
+        # --> The shift cancels in a row that is normalized to unit integral.
         shift = max(0.0, float(np.max(log_df[np.isfinite(log_df)])) - LOG10_DF_CEILING)
         f = DfReading(arrays, kinds, shift)
-        # EllipseDF takes the table's first and last written nodes, at the
-        # indices i_first and i_last, as its floor Q_0 and top Q_top. The
-        # branches of G split at the floor Q_0. Table nodes below index i_first
-        # lie on the lower branch of G, with the tail below the floor.
+        # Take the first and the last written nodes of the DF table as the floor Q_0
+        # and the top Q_top of EllipseDF.
         table = model.table
         written = np.asarray(
             table.k[0, [table.i_first[0], table.i_last[0]]], dtype=np.float64

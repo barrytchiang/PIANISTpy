@@ -36,11 +36,12 @@ sampling["row_error_goal"] (:math:`10^{-6}` under the default settings,
 :math:`10^{-4}` under the quick settings) or the next refinement would pass
 sampling["n_rows_max"] (4075 rows).
 
-Each row is built from the probability masses of the density on panels of the
-scaled velocity: Gauss-Legendre panels in ln x near x = 0 and in ln(x_e - x) near
-the edge, with closed forms below the smallest refined velocity and above the
-closest refined distance from the edge. The cumulative masses at the panel
-edges are the row's construction nodes. The inverse of the construction nodes'
+Each row is built from the probability masses of the density on subintervals of
+the scaled velocity: the Gauss-Legendre rule is applied on each subinterval, in
+ln x near x = 0 and in ln(x_e - x) near the edge, with closed forms below the
+smallest refined velocity and above the closest refined distance from the edge.
+The cumulative masses at the edges of the subintervals are the row's
+construction nodes. The inverse of the construction nodes'
 cubic Hermite interpolant gives a first s at each table node, and a safeguarded
 Newton iteration on the exact cumulative mass then moves each table node until
 the node's residual in lambda_u is below NODE_TOLERANCE (:math:`10^{-13}`).
@@ -78,62 +79,45 @@ from ..numerics import hermite, hermite_inverse
 from ..typing import Array
 from ..validation import TIER_BOUNDS, Check, ValidationReport
 
-# The Newton polish of a row stops moving a table node when one of three
-# conditions holds: the node's absolute residual in lambda_u (the node's target
-# lambda_u minus the lambda_u of the exact cumulative mass at the node's s) is
-# below NODE_TOLERANCE; the node's Newton step in s is at most 4 times the
-# spacing of doubles at max(|s|, 1); or two successive polish passes both leave
-# the node's absolute residual at or above the smallest absolute residual the
-# node has reached. A residual of 1e-13 in lambda_u is at most 2.5e-14 in the
-# cumulative probability u, because du / dlambda_u = u (1 - u) <= 1/4, which is
-# more than seven orders of magnitude below the 1e-6 bound of the table's error
-# across rows.
+# Stop moving a table node in the Newton polish of a row when the node's absolute
+# residual in lambda_u is below this tolerance; `_k_polish_pass` gives the other
+# two stopping conditions.
 NODE_TOLERANCE = 1e-13
-# Largest number of polish passes over one row on the host, or over one chunk
-# of rows in the row kernels. A table node still moving after
-# POLISH_PASSES_MAX passes keeps the s of the node's smallest absolute residual,
-# and the build reports the largest such residual as the check
-# "polish_residual".
+# Limit the number of polish passes over one row in `_Rows.row`, or over one chunk
+# of rows in `_rows_construct_polish`.
+# --> A table node that has not stopped by then keeps the s of the node's smallest
+#     absolute residual, which the check "polish_residual" includes.
 POLISH_PASSES_MAX = 60
-# Largest number of iterations, and the stopping tolerance, of the Newton
+# Limit the number of iterations, and set the stopping tolerance, of the Newton
 # iteration that places a table node beyond a row's last construction node on a
-# DF tail with a logarithmic factor. The iteration stops when the difference
-# between the logarithm of the tail's mass and the logarithm of the target mass,
-# or the iteration's step relative to max(1, y), is below
-# TAIL_NEWTON_TOLERANCE. A difference of 1e-12 in the logarithm of the tail's
-# mass is at most 1e-12 in the cumulative probability, six orders of magnitude
-# below the 1e-6 bound of the table's error across rows. A node whose iteration
-# reaches TAIL_NEWTON_ITERATIONS keeps the last iterate. The iteration's
-# variable is y = ln(K_1 / K), where K is the DF's argument at the node and K_1
-# is K at the closest refined distance from the support's edge.
+# DF tail with a logarithmic factor (`_k_place_beyond`, `_Rows._place_beyond`).
+# --> The tolerance applies to the difference between ln(tail mass) and ln(target
+#     mass), and to the step in y relative to max(1, y).
 TAIL_NEWTON_ITERATIONS = 80
 TAIL_NEWTON_TOLERANCE = 1e-12
-# The upper refinement of a row starts at the last interior node of the
-# velocity grid whose scaled velocity lies below x_e (1 - EDGE_MARGIN), so that no
-# interior interval of the grid ends within a relative distance of 1e-4 of the
-# support's edge x_e, where the panels in ln(x_e - x) take over.
+# Start the upper refinement of a row at the last interior node of the velocity
+# grid below x_e (1 - EDGE_MARGIN), where x_e is the edge of the velocity support.
+# --> No interior interval of the grid then ends within a relative distance
+#     EDGE_MARGIN of x_e; the subintervals of the upper refinement cover that range.
 EDGE_MARGIN = 1e-4
-# A row with fewer than ROW_NODES_MIN construction nodes, or with fewer than
-# ROW_NODES_MIN finite slopes across rows, is refused as unresolved, because the
-# row's cubic Hermite interpolant and the interpolant's inverse are then built
-# on too few nodes to represent the row's distribution.
+# Reject a row with fewer than this number of construction nodes after the
+# monotonicity filter, or of finite slopes across rows.
 ROW_NODES_MIN = 8
-# Smallest argument passed to a logarithm. The value 1e-300 lies above the
-# smallest normal double (about 2.2e-308), so the logarithm of a vanishing
-# scaled velocity stays finite.
+# Bound the argument of the logarithm of the scaled velocity from below.
+# --> The logarithm stays finite at a scaled velocity of zero.
 LOG_ARGUMENT_MIN = 1e-300
-# The names of the two checks of a velocity table: "row_error", the table's own
-# error across rows (the larger of the error in the cumulative probability u
-# and the error relative to the scaled velocity x), and "polish_residual", the
-# largest absolute residual in lambda_u that the polish leaves at a node.
+# Name the two checks of a velocity table. "row_error": the larger of the table's
+# error across rows in the cumulative probability u and in the scaled velocity x
+# (relative). "polish_residual": the largest absolute residual in lambda_u that the
+# polish leaves at a table node.
 VELOCITY_TABLE_KEYS = ("row_error", "polish_residual")
 
 _log = logging.getLogger("pianistpy")
 
 
-# ---- JAX functions of the velocity table. Each function takes the DF's lookup
-# arrays and the model's numbers as traced arguments, so every model with the
-# equal array shapes and equal lookup kinds reuses one compilation. ----
+# ---- Evaluate log10 F and kappa = d ln F / d ln K of the DF F in JAX.
+# --> The DF's lookup arrays are traced arguments, so models of equal array shapes
+#     and equal lookup kinds share one compilation. ----
 
 
 @functools.partial(jax.jit, static_argnums=(3,))
@@ -198,18 +182,17 @@ def _on_bucket(kernel, k, arrays, kinds, u=None):
     return np.asarray(kernel(*padded, arrays, kinds))[: flat.size].reshape(k.shape)
 
 
-# ---- JAX functions that build a chunk of rows at once. The construction,
-# polish and slopes of every row run on fixed array shapes and repeat the
-# operations of `_Rows.row`, the host reference. ----
+# ---- Build a chunk of rows at once in JAX, in the steps of `_Rows.row`:
+# construction, polish and slopes, on fixed array shapes. ----
 
-# ROWS_PER_CHUNK is the number of rows passed to the row kernels at once.
-# COUNT_BUCKET is the multiple to which each chunk's padded per-row counts are
-# rounded up, so each rounded size compiles once.
+# Set the number of rows passed to the row kernels at once (ROWS_PER_CHUNK), and
+# the multiple to which `_Rows.layout` rounds up the padded number of subintervals
+# per row (COUNT_BUCKET).
+# --> Chunks of equal padded shapes share one compilation.
 ROWS_PER_CHUNK = 64
 COUNT_BUCKET = 64
-# KERNEL_ROWS = True builds the rows in the JAX row kernels; KERNEL_ROWS = False
-# builds the rows one at a time by `_Rows.row` on the host, the reference that
-# the row kernels reproduce.
+# Build the rows in the JAX row kernels (True), or one at a time by the reference
+# `_Rows.row` (False).
 KERNEL_ROWS = True
 
 
@@ -230,8 +213,8 @@ class _RowNumbers(NamedTuple):
     central potential p_0, the power :math:`2 - 2\beta_{\rm c}` of x in the density, the
     value of K at the support's edge, the effective exponent of the DF as K -> 0,
     the exponent and the scale of the tail's logarithmic factor, the velocity
-    grid, the panel edges of the lower refinement, the Gauss-Legendre nodes and
-    weights, and the target lambda_u of the table nodes."""
+    grid, the subinterval edges of the lower refinement, the Gauss-Legendre nodes
+    and weights, and the target lambda_u of the table nodes."""
 
     p_0: Array
     velocity_power: Array
@@ -272,11 +255,11 @@ def _k_kappa(k, u, arrays, cfg):
 
 
 def _k_gl_mass(psi, w, xe, s0, s1, valid, by_d, arrays, cfg, nums):
-    """Return the Gauss-Legendre masses of the density on the panels between
+    """Return the Gauss-Legendre masses of the density on the subintervals between
     `s0` and `s1`, where s is ln x, or ln d = ln(x_e - x) when `by_d` is true; a
-    panel whose `valid` entry is false gets mass 0. Every panel's integrand is
-    divided by the largest integrand value over all panels before the power of
-    ten is taken, so the powers of ten stay finite."""
+    subinterval whose `valid` entry is false gets mass 0. Every subinterval's
+    integrand is divided by the largest integrand value over all subintervals
+    before the power of ten is taken, so the powers of ten stay finite."""
     mid, half = 0.5 * (s0 + s1), 0.5 * (s1 - s0)
     e = jnp.exp(mid[:, None] + half[:, None] * nums.gl_x[None, :])
     x = xe - e if by_d else e
@@ -371,8 +354,8 @@ def _k_hermite_inverse(xn, fn, mn, n, target):
 def _k_pair_masses(psi, w, xe, xa, da, xq, dq, arrays, cfg, nums, kappa_weight=False):
     """Return the signed mass of the density from each construction node
     (`xa`, at distance `da` from the edge) to the node's query point (`xq`, at
-    distance `dq`), one Gauss-Legendre panel per pair, in ln x below x_e / 2
-    and in ln(x_e - x) above, as `_Rows.pair_masses` does. Without
+    distance `dq`), by the Gauss-Legendre rule on one subinterval per pair, in
+    ln x below x_e / 2 and in ln(x_e - x) above, as `_Rows.pair_masses` does. Without
     `kappa_weight` (the polish), each pair's integrand is divided by the
     pair's own largest integrand value; with `kappa_weight` (the slopes across
     rows), the integrand carries the weight kappa(K) and every pair is divided
@@ -508,8 +491,10 @@ def _k_construct_row(
     q_lo = (cc_hi[0] + up_inc[-1]) + jnp.concatenate(
         [jnp.cumsum(m_lo[::-1])[::-1][1:], jnp.zeros(1)]
     )
-    # Cumulative masses at the interior grid nodes x_nodes[2] to x_nodes[k_hi]
-    # and at the upper panel edges 1 to n_h - 1.
+    # Form the cumulative masses at the interior grid nodes x_nodes[2] to
+    # x_nodes[k_hi], and at the subinterval edges d_hi[1] to d_hi[n_h - 1] of
+    # the upper refinement, where n_h is the number of edges of the row in the padded
+    # d_hi.
     i_b = jnp.arange(n_x - 2)
     u_b = c_lo[-1] + up_inc[i_b + 1]
     q_b = cc_hi[0] + jnp.where(
@@ -778,13 +763,11 @@ class _Rows:
         anisotropy = model.components[component].anisotropy
         form = model.form
         self.p_0 = float(form.p_0)
-        # The DF is read through the package's lookup. The lookup arrays are
-        # held once on the device, as traced arguments of every kernel, and once
-        # on the host.
+        # Prepare the lookup arrays of the DF, once in NumPy for the host functions
+        # and once in JAX as traced arguments of the kernels.
         self.host_arrays, self.kinds = prepare_lookup(model.table, form, component)
         self.arrays = LookupArrays(*(jnp.asarray(a) for a in self.host_arrays))
-        # The DF's lowest K, K_0, counting the nodes below the written
-        # table.
+        # Take q_min = K_0, the lowest K of the prepared lookup arrays of the DF.
         self.q_min = float(self.host_arrays.params[K_0])
         self.n_below = model.table.nodes_below(component)
         self.q_min_written = float(
@@ -795,12 +778,10 @@ class _Rows:
         self.rule = rule
         self.tail_log_exponent = float(form.tail_log_exponent[component])
         self.tail_log_scale = float(form.tail_log_scale[component])
-        # floor_s is the power of the DF as K -> 0 below the DF's table. For a
-        # tail and for a boundary form, floor_s is the exponent of the asymptotic
-        # form. For the "taylor" rule F = F_1 K + F_2 K^2 / 2, floor_s is the
-        # power of the leading term: 1 where F_1 is not zero, and 2 where F_1 is
-        # zero. Under the "zero" rule the support ends at the table's lowest
-        # K, and floor_s does not enter the density.
+        # Set floor_s, the power of K with which the DF varies as K -> 0 below the
+        # DF's table: under the "taylor" rule 1, or 2 where the first coefficient of
+        # the rule is zero, and under every other rule form.exponent_at_zero.
+        # --> Under the "zero" rule floor_s is not used in the density.
         if rule == "taylor":
             floor_s = 1.0 if form.below_floor_coefficients[component][0] != 0.0 else 2.0
         else:
@@ -851,7 +832,9 @@ class _Rows:
             u = np.full(np.shape(k), np.nan)
         return _on_bucket(_kappa_kernel, k, self.arrays, self.kinds, u)
 
-    # ---- The density of the scaled velocity, evaluated on the host. ----
+    # ---- Evaluate the density of the scaled velocity and the masses of the
+    # subintervals for `_Rows.row`, with the support edge and the subinterval edges
+    # that the masses need. ----
 
     def support_edge(self, psi):
         """Return the support's edge x_e on the row of potential `psi`: 1 where
@@ -860,7 +843,7 @@ class _Rows:
         return 1.0 if self.continues else math.sqrt(max(1.0 - self.q_min / psi, 0.0))
 
     def hi_edges(self, psi, x_from):
-        """Return the panel edges of the upper refinement on the row of
+        """Return the subinterval edges of the upper refinement on the row of
         potential `psi`, as decreasing distances d = x_e - x from
         x_e - `x_from` down to the closest refined distance, and the support's
         edge x_e. The closest refined distance is the smaller of
@@ -924,7 +907,7 @@ class _Rows:
         )
 
     def panel_masses_d(self, psi, w, d_edges, xe):
-        """Return the mass of the density on each panel between consecutive
+        """Return the mass of the density on each subinterval between consecutive
         edges `d_edges`, given as distances from the support's edge x_e, by
         Gauss-Legendre quadrature in ln d."""
         s0, s1 = np.log(d_edges[:-1]), np.log(d_edges[1:])
@@ -941,7 +924,7 @@ class _Rows:
         return np.abs(half) * (vals @ self.gl_w) * 10.0**peak
 
     def panel_masses(self, psi, w, edges, xe=None):
-        """Return the mass of the density on each panel between consecutive
+        """Return the mass of the density on each subinterval between consecutive
         scaled velocities `edges`, by Gauss-Legendre quadrature in ln x, or in
         ln(x_e - x) when `xe` is given."""
         if xe is not None:
@@ -963,9 +946,10 @@ class _Rows:
 
     def interior_masses(self, psi, w, k_hi, xe):
         """Return the mass of the density on each interior interval of the
-        velocity grid, x_nodes[1] to x_nodes[k_hi]. Each interval is split into
-        sub-panels at sampling["panels_per_decade"] panels per decade of the
-        interval's local variable: ln x below x_e / 2 and ln(x_e - x) above."""
+        velocity grid, x_nodes[1] to x_nodes[k_hi]. Each interval is divided into
+        equal subintervals of the interval's local variable (ln x below x_e / 2,
+        ln(x_e - x) above), sampling["panels_per_decade"] of them per decade of x
+        or of x_e - x, rounded up."""
         xn = self.x_nodes[1 : k_hi + 1]
         up = xn[:-1] >= 0.5 * xe
         out = np.zeros(xn.size - 1)
@@ -994,8 +978,9 @@ class _Rows:
 
     def pair_masses(self, psi, w, xa, xq, dq, xe, da=None, xshift=0.0, kappa_w=None):
         """Return the signed mass of the density from each construction node
-        `xa` to the node's query point `xq`, one Gauss-Legendre panel per pair,
-        in ln x below x_e / 2 and in ln(x_e - x) above. With `kappa_w` = c the
+        `xa` to the node's query point `xq`, by the Gauss-Legendre rule on one
+        subinterval per pair, in ln x below x_e / 2 and in ln(x_e - x) above.
+        With `kappa_w` = c the
         integrand carries the weight c + kappa(K); with `xshift` the integrand
         carries the extra factor x^xshift."""
         up = xq >= 0.5 * xe
@@ -1024,7 +1009,7 @@ class _Rows:
         the DF's table."""
         return below_floor_mass(self.host_arrays, self.kinds, k)
 
-    # ---- One row of the velocity table, built on the host. ----
+    # ---- Build one row of the velocity table by `_Rows.row`. ----
 
     def row(self, psi, w):
         """Return one row of the velocity table at potential `psi` and depth
@@ -1045,8 +1030,8 @@ class _Rows:
         k_hi = int(below_edge[-1])
         k_hi = min(k_hi, x_nodes.size - 2)
         sub_hi_d, xe = self.hi_edges(psi, x_nodes[k_hi])
-        # The masses of the velocity grid's interior intervals, x_nodes[1] to
-        # x_nodes[k_hi].
+        # Compute the masses of the interior intervals of the velocity grid, from
+        # x_nodes[1] to x_nodes[k_hi].
         inc = self.interior_masses(psi, w, k_hi, xe) if k_hi > 1 else np.zeros(0)
         m_lo = self.panel_masses(psi, w, self.sub_lo_edges)
         m_hi = self.panel_masses_d(psi, w, sub_hi_d, xe)
@@ -1317,7 +1302,7 @@ class _Rows:
             np.interp(np.arange(rs_t.size), np.flatnonzero(good), rs_t[good]),
         )
 
-    # ---- The rows of the velocity table, built in the JAX row kernels. ----
+    # ---- Build the rows of the velocity table in the JAX row kernels. ----
 
     def kernel_inputs(self):
         """Return the static configuration (`_RowConfig`) and the traced
@@ -1353,10 +1338,11 @@ class _Rows:
         """Return a chunk's layout on the host, raising the errors that
         `_Rows.row` raises. For each row the layout holds x_e, the index k_hi of
         the last interior grid node, the closest refined distance d1 and the
-        tail's remainder ratio; the upper panel edges as distances from x_e;
-        and the interior panels' x edges, each panel's owning interval and each
-        panel's kind (1 where the interval lies above x_e / 2). Each count is
-        padded up to a multiple of COUNT_BUCKET."""
+        tail's remainder ratio; the edges of the upper refinement's subintervals
+        as distances from x_e; and the interior subintervals' x edges, each
+        subinterval's owning interval and each subinterval's kind (1 where the
+        interval lies above x_e / 2). Each count is padded up to a multiple of
+        COUNT_BUCKET."""
         n = psis.size
         xe, k_hi, d1, ratio, d_his, panels = (
             np.zeros(n), np.zeros(n, np.int32), np.zeros(n), np.ones(n), [], []
@@ -1378,8 +1364,9 @@ class _Rows:
             d_his.append(d_hi)
             panels.append(self.interior_edges(xe[j], int(k_hi[j])))
         if self.rule == "tail" and self.tail_log_exponent != 0.0:
-            # tail_mass_below works element by element, so one call gives the
-            # remainder ratio of every row of the chunk.
+            # Compute, for every row of the chunk in one call of `tail_mass_below`, the
+            # tail's mass below k_1 divided by
+            # k_1^(1 - a_eff) ln(e_0 / k_1)^(-b) / (1 - a_eff).
             k_1 = np.asarray(psis, dtype=np.float64) * d1 * (2.0 * xe - d1)
             b, e_0 = self.tail_log_exponent, self.tail_log_scale
             ratio = (
@@ -1411,10 +1398,10 @@ class _Rows:
         )  # fmt: skip
 
     def interior_edges(self, xe, k_hi):
-        """Return the panels of the interior intervals as `interior_masses`
-        forms the panels: each panel's lower and upper x edges, each panel's
-        kind (1 where the panel's interval lies above x_e / 2) and the index of
-        the interval that owns each panel."""
+        """Return the subintervals of the interior intervals as `interior_masses`
+        forms the subintervals: each subinterval's lower and upper x edges, each
+        subinterval's kind (1 where the subinterval's interval lies above x_e / 2)
+        and the index of the interval that owns each subinterval."""
         xn = self.x_nodes[1 : k_hi + 1]
         if xn.size < 2:
             return (np.zeros(0), np.zeros(0), np.zeros(0, int), np.zeros(0, int))
@@ -1428,7 +1415,9 @@ class _Rows:
             nsub = np.maximum(
                 np.ceil(self.panels_per_decade * np.abs(np.log10(b / a))).astype(int), 1
             )
-            la, lb = np.log(a), np.log(b)  # Equals math.log in interior_masses.
+            # Form the logarithms of the ends of the intervals, for the subinterval
+            # edges.
+            la, lb = np.log(a), np.log(b)
             owner = np.repeat(np.arange(idx.size), nsub)
             k = (
                 np.arange(int(nsub.sum())) - np.repeat(np.cumsum(nsub) - nsub, nsub) + 1
@@ -1479,9 +1468,8 @@ class _Rows:
             }  # fmt: skip
             s_t = host["s_t"].copy()
             s_n, count = np.asarray(nodes[0]), np.asarray(nodes[7])
-            # The refusals of the whole chunk are found at once. The first
-            # failing row raises the error of the row's first failed check, the
-            # error that `_Rows.row` raises for the failing row.
+            # Find the rows of the chunk that fail a check, and raise the error of
+            # the first such row's first failed check, as `_Rows.row` would.
             few = host["n_2"][:real] < ROW_NODES_MIN
             failed = few | host["not_monotone"][:real] | (host["bad"][:real] > 0)
             if failed.any():
@@ -1545,12 +1533,15 @@ class _Rows:
             )
             table[c0 : c0 + real], totals[c0 : c0 + real] = rows, host["tot"][:real]
             edges[c0 : c0 + real] = lay["xe"][:real]
-            j = int(np.argmax(res))  # First row with the chunk's largest residual.
+            # Keep the chunk's largest residual, and the potential of the first row with
+            # that residual, if it exceeds the largest residual of the earlier chunks.
+            j = int(np.argmax(res))
             if res[j] > residual:
                 residual, residual_psi = float(res[j]), float(pad[j])
         return table, totals, edges, (residual, residual_psi)
 
-    # ---- The rows of the velocity table. ----
+    # ---- Build the rows of the velocity table, in the JAX row kernels or by
+    # `_Rows.row`. ----
 
     def build(self, psis, ws):
         """Return the rows of the velocity table at potentials `psis` and depths
@@ -1585,13 +1576,14 @@ class _Rows:
 
 
 def _panel_count(per_decade, ratio, where):
-    """Return the number of panels for a span of `ratio` at `per_decade`
-    panels per decade, at least one panel. A `ratio` that is not above 1
-    raises ResultError."""
+    """Return the number of points for a span of `ratio`: `per_decade` times
+    the base-10 logarithm of `ratio`, rounded down, plus one. Adjacent points
+    are the ends of one subinterval, and a single point gives no subinterval. A
+    `ratio` that is not above 1 raises ResultError."""
     if not ratio > 1.0:
         raise ResultError(
-            f"The panels of the velocity integral at the {where} span a ratio of outer "
-            f"end to inner end of {ratio!r}, which is not above 1."
+            f"The subintervals of the velocity integral at the {where} span a ratio of "
+            f"outer end to inner end of {ratio!r}, which is not above 1."
         )
     return int(per_decade * math.log10(ratio)) + 1
 
@@ -1683,11 +1675,10 @@ def build_velocity_table(model, settings):
             f"lowest row, {psi_lo:.4e}; the fraction must be at most 0.000001."
         )
     psi_hi = float(np.max(psi_pos))
-    # The top row's depth comes from the profile's column u_trunc, which holds
-    # p_0 - Psi exactly. The difference p_0 - Psi formed by subtraction loses
-    # its digits near the top: on a cored model the largest potential below p_0
-    # lies one unit in the last place below p_0. Where u_trunc does not cover
-    # the top row, the depth is p_0 - Psi.
+    # Take the depth p_0 - Psi of the profile's highest potential below p_0 from the
+    # profile's column u_trunc; form p_0 - Psi by subtraction only where u_trunc has
+    # no positive value there.
+    # --> The subtraction is subject to cancellation for Psi close to p_0.
     u_col = np.asarray(model.profile.u_trunc, dtype=np.float64)
     i_hi = int(np.flatnonzero(psi_profile == psi_hi)[0])
     u_hi = (
@@ -1698,9 +1689,9 @@ def build_velocity_table(model, settings):
     n_rows = int(sampling["n_rows"])
     dlam = float((lam_hi - lam_lo) / (n_rows - 3))
     lam_rows = (lam_lo - dlam) + dlam * np.arange(n_rows)
-    # Each row's Psi and depth p_0 - Psi both come from lambda_p, because the
-    # depth formed by subtraction near the top keeps only the depth's last
-    # bits.
+    # Compute Psi and the depth p_0 - Psi of each row both from lambda_p.
+    # --> Forming the depth as p_0 - Psi is subject to cancellation for Psi close
+    #     to p_0.
     psi_rows = p_0 / (1.0 + np.exp(-lam_rows))
     w_rows = p_0 / (1.0 + np.exp(lam_rows))
     table, totals, edges, residual = rows.build(psi_rows, w_rows)
@@ -1738,14 +1729,13 @@ def build_velocity_table(model, settings):
         "polish_residual": Check(error=residual[0], where=residual[1]),
     }
     for key, check in checks.items():
-        # A check above 0.01 refuses the table unless the settings set
-        # write_anyway. With write_anyway, the table's validation report carries
-        # the tier "refused" and the sampler announces the tier.
+        # Raise AccuracyError for a check of level 3, that is, with an error above
+        # 1e-2, unless the settings set write_anyway.
         if check.level == 3 and not settings.write_anyway:
-            # The message states the observed error and, for an Osipkov-Merritt
-            # or Cuddeford-Osipkov-Merritt (COM) Type I model, the anisotropy's
-            # inputs, because the Notes section of `Sampler` describes the rows
-            # of Osipkov-Merritt and COM Type I models reaching n_rows_max.
+            # Form the message. `capped` is true for the check "row_error" if the next
+            # number of rows, 2 n_rows - 3, exceeds n_rows_max.
+            # --> If `capped` is true, the message also states the number of rows and,
+            #     for the families "OM_I" and "COM_I", the anisotropy parameters.
             capped = key == "row_error" and 2 * n_rows - 3 > int(sampling["n_rows_max"])
             anisotropy = model.components[0].anisotropy
             raise AccuracyError(
@@ -1766,10 +1756,11 @@ def build_velocity_table(model, settings):
                     else "."
                 )
             )
-    # Where the rows stopped at n_rows_max with the error across rows above
-    # row_error_goal, the cause is not a check, because the validation report
-    # holds only checks. The table's log line and the sampler's announcement
-    # state the cause.
+    # Form the text that states that the `while` loop above ended with the error across
+    # rows above row_error_goal (`goal`); empty if the error is at most `goal`. If
+    # `previous` is finite, the text includes the ratio previous / row_error[0].
+    # --> The loop ends with an error above `goal` only if the next number of rows,
+    #     2 n_rows - 3, exceeds n_rows_max.
     row_cap = (
         f"the velocity table's rows reached n_rows_max ({n_rows})"
         + (

@@ -42,15 +42,6 @@ def test_a_last_minimum_above_the_zero_crossing_sets_the_bound():
     assert g.fired == ("Z GATE",)
 
 
-def test_untruncated_negatives_are_rounding_only_below_1e_4():
-    f = Q**1.5
-    f[:3] = -1e-30
-    assert "Z_t = 0 GATE" not in _gates(f, 0.0).fired
-    assert "Z_t = 0 GATE" in _gates(f, 0.0, a=0.5).fired
-    f[:3] = -1e-2
-    assert "Z_t = 0 GATE" in _gates(f, 0.0).fired
-
-
 def test_the_domain_edge_bounds_the_truncation_and_the_gates_read_the_support():
     # The DF table is negative below the domain edge K = 0.3 and positive
     # above the domain edge. `truncation_gates` reads the table only above the

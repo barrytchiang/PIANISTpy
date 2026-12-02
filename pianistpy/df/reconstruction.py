@@ -6,9 +6,10 @@ and returns a `RoundTrip`: the density that the DF gives, the potential
 that this density generates, and the relative difference against the
 analytic profile at every radius. The three steps are the package's own:
 the density by the quadrature of the DF that the validation reads
-(`density_from_df`), the potential by Poisson's equation, the comparison
-against the analytic density. The method is the one that made Fig. 8 of
-Chiang+(2026d).
+(`profile_checks.density_from_df`), with some subintervals divided more
+finely than in the validation, the potential by Poisson's equation, the
+comparison against the analytic density. The method is the one that made
+Fig. 8 of Chiang+(2026d).
 
 With :math:`P_{\rm ref}(R)`, :math:`\varrho_{\rm ref}(R)` and
 :math:`\mathcal{M}_{\rm ref}(R)` the analytic profile's relative potential,
@@ -95,20 +96,45 @@ from .truncation import K_FLOOR
 
 ROUND_TRIP_KIND = "round_trip"
 _LN10 = np.log(10.0)
-# The depth table and the potential table both end at 0.7, so that the two
-# tables overlap on P in [0.3, 0.7] and the switch between them at P = 0.5
-# lies inside both.
+# End the tables u_nodes and p_nodes of `round_trip` at this depth and this
+# potential.
+# --> The two tables then overlap around the depth 0.5, at which the nested
+#     function `closure` switches from spline_in to spline_out.
 _TABLE_TOP = 0.7
-# The inner series of the depth is read with this many terms, where its
-# next term is below this fraction of the depth.
+# Sum this many terms of the series of the depth (`depth_inner`), and use the
+# sum where the next term is below _SERIES_BOUND relative to the sum.
 _SERIES_TERMS = 12
 _SERIES_BOUND = 1e-17
-# The number of cells per table at whose midpoints the spline is checked
-# against the direct quadrature (the table budget).
+# Divide the subintervals of the density quadrature into equal parts: those in
+# Q from 0 to 0.9 Phi into the first number, and those from 0.9 Phi to Phi into
+# the second, with the last one before Phi left whole, Phi the potential and Q
+# the integration variable from 0 to Phi.
+# --> The finer division of the second group reduces its quadrature error.
+_PANELS = (1, 16)
+# Set the argument `panels` of `_log_aux` for the quadrature that budget_table
+# of `round_trip` compares with spline_in and spline_out.
+# --> Both numbers exceed those of _PANELS, so that the comparison contains the
+#     difference between the two quadratures.
+_PANELS_REFINED = (16, 64)
+# Compare spline_in and spline_out of `round_trip` with the quadrature by
+# _PANELS_REFINED in at most this many cells of each closure table.
 _BUDGET_CELLS = 24
-# The second solve for the tolerance budget runs at this multiple of the
-# relative tolerance.
+# Multiply the relative tolerance by this factor in the second ODE solve, for
+# `RoundTrip.budget_tolerance`.
 _BUDGET_TOLERANCE_FACTOR = 100.0
+# Take the integral of d ln u / d ln R or d ln P / d ln R for the residual f of
+# `shift` of `round_trip` where |target| is at most this value, with u the
+# depth and P the potential of the analytic profile.
+# --> The logarithm of a ratio near 1 of two depths or two potentials has an
+#     absolute rounding error of order machine epsilon, a relative error of
+#     order epsilon / |target|.
+_SHIFT_QUADRATURE = 1e-2
+# Divide the integral in `shift` into subintervals of at most this width in ln
+# R, at the first-order value of the shift.
+_SHIFT_PANEL = 0.05
+# Build the Gauss-Legendre rule of 8 nodes on [-1, 1] for each subinterval of
+# the integral in `shift`.
+_SHIFT_X, _SHIFT_W = np.polynomial.legendre.leggauss(8)
 
 
 @dataclasses.dataclass(frozen=True, eq=False)
@@ -162,9 +188,11 @@ class RoundTrip:
         floor out to the last radius.
     budget_table : float
         The largest difference between the spline of the closure and the
-        direct quadrature at the midpoints of sampled cells of the two
-        tables: the part of `error` that the tables' interpolation can
-        contribute.
+        direct quadrature by a finer rule at the midpoints of sampled cells
+        of the two tables: a sampled estimate over the whole tables of the
+        tables' interpolation and the density's quadrature. Cells beyond the
+        largest radius of the call, which the call does not read, also set
+        it, and it is not a bound on `error` at the radii asked.
     budget_tolerance : float
         The largest difference in `error` between the solve at the
         settings' relative tolerance and a solve at a hundred times that
@@ -305,7 +333,7 @@ class RoundTrip:
 
         `pianistpy.read` reads the file back into a `RoundTrip` with the
         same identity and the same arrays. The file records the identity of
-        the `DistributionFunction` as the round trip's parent.
+        the `DistributionFunction` from which the round trip was computed.
 
         Parameters
         ----------
@@ -421,13 +449,17 @@ class _DensityOfDf:
             np.log(4.0 * np.pi) if om else np.log(cuddeford_prefactor(bc))
         )
 
-    def log_rho(self, r: Any, phi: Any, depth: Any) -> Array:
+    def log_rho(
+        self, r: Any, phi: Any, depth: Any, panels: tuple[int, int] = _PANELS
+    ) -> Array:
         r = np.atleast_1d(np.asarray(r, dtype=np.float64))
         phi = np.atleast_1d(np.asarray(phi, dtype=np.float64))
         depth = np.atleast_1d(np.asarray(depth, dtype=np.float64))
         held = np.where(phi >= 0.5, 1.0 - phi, np.nan)
         held = np.where(np.isfinite(depth), depth, held)
-        log_aux = _log_aux(phi, self.first, self.arrays, self.kinds, self.n, held)
+        log_aux = _log_aux(
+            phi, self.first, self.arrays, self.kinds, self.n, held, panels
+        )
         return self.log_prefactor + log_aux + np.log(self.anisotropy.factor(r))
 
 
@@ -469,8 +501,9 @@ def _radius_of_depth(profile: DoublePowerLaw, u: Array) -> Array:
     by Newton's method in ln R on the depth with its digits."""
     gamma = profile.rho_gamma
     c = profile.rho_norm
-    # The leading term of the depth series,
-    # u = C R^(2 - gamma) / ((2 - gamma)(3 - gamma)).
+    # Start from the leading term of the depth series,
+    # u = c R^(2 - gamma) / ((2 - gamma)(3 - gamma)), with c the normalization
+    # rho_norm.
     ln_r = np.log(u * (2.0 - gamma) * (3.0 - gamma) / c) / (2.0 - gamma)
     target = np.log(u)
     for _ in range(200):
@@ -478,7 +511,7 @@ def _radius_of_depth(profile: DoublePowerLaw, u: Array) -> Array:
         u_r = _depth(profile, r)
         f = np.log(u_r) - target
         step = f / _dlnu_dlnr(profile, r, u_r)
-        # Newton on a monotonic function, steps capped at one e-fold.
+        # Limit each Newton step to 1 in ln R.
         step = np.clip(step, -1.0, 1.0)
         ln_r = ln_r - step
         if np.all(np.abs(step) < 1e-15):
@@ -536,8 +569,8 @@ def round_trip(
         enclosed mass, the density and the relative difference against the
         analytic density at each radius, the closure before Poisson's
         equation, the radius at which the potential reached the floor of
-        the DF table, and the two budgets (the tables' interpolation and
-        the integration's tolerance).
+        the DF table, and the two budgets (the tables' interpolation with
+        the density's quadrature, and the integration's tolerance).
 
     Raises
     ------
@@ -550,7 +583,8 @@ def round_trip(
         judge its round trip either).
     InputError
         If a radius of `radii` lies inside the starting radius of the
-        integration or beyond the setting ``log10_r_max``.
+        integration or beyond the setting ``log10_r_max``, or if `radii` is
+        a quantity outside the physical system.
     ResultError
         If the DF is negative somewhere on its table. The round trip reads
         a non-negative DF; `DistributionFunction.k_t_min` states where
@@ -628,8 +662,9 @@ def round_trip(
         r_out = np.sort(r_given.ravel())
         radii_digest = hashlib.sha256(np.ascontiguousarray(r_out).tobytes()).hexdigest()
 
-    # The closure tables: the depth table from the depth at the starting
-    # radius to _TABLE_TOP, the potential table from the floor to _TABLE_TOP.
+    # Place the nodes of the two closure tables: in depth, from the depth at
+    # the starting radius to _TABLE_TOP; in potential, from K_FLOOR to
+    # _TABLE_TOP.
     u_start = float(_depth(profile, r_start)[0])
     n_in = (
         int(
@@ -651,14 +686,14 @@ def round_trip(
     )
     p_nodes = np.logspace(np.log10(K_FLOOR), np.log10(_TABLE_TOP), n_out)
 
-    def closure_at_depth(u: Array) -> Array:
+    def closure_at_depth(u: Array, panels: tuple[int, int] = _PANELS) -> Array:
         r = _radius_of_depth(profile, u)
-        log_rho = density.log_rho(r, 1.0 - u, u)
+        log_rho = density.log_rho(r, 1.0 - u, u, panels)
         return np.expm1(log_rho - np.log(profile.rho(r)))
 
-    def closure_at_potential(p: Array) -> Array:
+    def closure_at_potential(p: Array, panels: tuple[int, int] = _PANELS) -> Array:
         r = np.asarray(_r_of_p(profile, p), dtype=np.float64)
-        log_rho = density.log_rho(r, p, np.full(p.shape, np.nan))
+        log_rho = density.log_rho(r, p, np.full(p.shape, np.nan), panels)
         return np.expm1(log_rho - np.log(profile.rho(r)))
 
     c_in = closure_at_depth(u_nodes)
@@ -667,17 +702,19 @@ def round_trip(
     spline_out = CubicSpline(np.log(p_nodes), c_out)
     times["tables"] = time.perf_counter() - t_0
 
-    # The table budget: the spline against the direct quadrature at the
-    # midpoints of sampled cells.
+    # Compute `RoundTrip.budget_table`: compare each spline with the quadrature
+    # by _PANELS_REFINED at the midpoints, in the logarithm, of sampled cells.
     t_0 = time.perf_counter()
     i_in = np.linspace(0, n_in - 2, _BUDGET_CELLS).astype(int)
     u_mid = np.sqrt(u_nodes[i_in] * u_nodes[i_in + 1])
     i_out = np.linspace(0, n_out - 2, _BUDGET_CELLS).astype(int)
     p_mid = np.sqrt(p_nodes[i_out] * p_nodes[i_out + 1])
+    c_in_mid = closure_at_depth(u_mid, _PANELS_REFINED)
+    c_out_mid = closure_at_potential(p_mid, _PANELS_REFINED)
     budget_table = float(
         max(
-            np.max(np.abs(spline_in(np.log(u_mid)) - closure_at_depth(u_mid))),
-            np.max(np.abs(spline_out(np.log(p_mid)) - closure_at_potential(p_mid))),
+            np.max(np.abs(spline_in(np.log(u_mid)) - c_in_mid)),
+            np.max(np.abs(spline_out(np.log(p_mid)) - c_out_mid)),
         )
     )
     times["table_budget"] = time.perf_counter() - t_0
@@ -697,29 +734,46 @@ def round_trip(
         if inner:
             target = np.log1p(-delta / u_ref)
 
-            def f(e: float) -> float:
-                return float(np.log(_depth(profile, r * np.exp(e))[0] / u_ref)) - target
+            def log_ratio(e: float) -> float:
+                return float(np.log(_depth(profile, r * np.exp(e))[0] / u_ref))
 
-            def g(e: float) -> float:
-                r_e = r * np.exp(e)
-                return float(
-                    _dlnu_dlnr(profile, np.array([r_e]), _depth(profile, r_e))[0]
-                )
+            def slope(s: Array) -> Array:
+                r_s = r * np.exp(s)
+                return _dlnu_dlnr(profile, r_s, _depth(profile, r_s))
 
         else:
             target = np.log1p(delta / p_ref)
 
-            def f(e: float) -> float:
-                return float(np.log(profile.p(r * np.exp(e)) / p_ref)) - target
+            def log_ratio(e: float) -> float:
+                return float(np.log(profile.p(r * np.exp(e)) / p_ref))
 
-            def g(e: float) -> float:
-                r_e = r * np.exp(e)
-                return -float(profile.mass(r_e) / (r_e * profile.p(r_e)))
+            def slope(s: Array) -> Array:
+                r_s = r * np.exp(s)
+                return -profile.mass(r_s) / (r_s * profile.p(r_s))
+
+        def g(e: float) -> float:
+            return float(slope(np.array([e]))[0])
 
         e = target / g(0.0)
+        if abs(target) <= _SHIFT_QUADRATURE:
+            # Integrate `slope`, the d ln u / d ln R or d ln P / d ln R of the
+            # branch above, from 0 to the shift e in ln R (see
+            # _SHIFT_QUADRATURE).
+            n = max(1, int(np.ceil(abs(e) / _SHIFT_PANEL)))
+            x = ((np.arange(n)[:, None] + 0.5 * (1.0 + _SHIFT_X)) / n).ravel()
+            w = np.tile(0.5 * _SHIFT_W / n, n)
+
+            def f(e: float) -> float:
+                return e * float(np.sum(w * slope(e * x))) - target
+
+        else:
+
+            def f(e: float) -> float:
+                return log_ratio(e) - target
+
         if abs(target) < 1e-6:
-            # First order: exact to a relative |target|, and target carries
-            # its digits through log1p.
+            # Return the first-order shift.
+            # --> The neglected terms are of relative order |target|.
             return float(e)
         for _ in range(60):
             de = f(e) / g(e)
@@ -804,7 +858,7 @@ def round_trip(
     density_out = rho_ref * (1.0 + error)
 
     if radii is not None:
-        # Report in the order the caller gave the radii.
+        # Restore the order and the shape of the given `radii`.
         order = np.argsort(r_given.ravel(), kind="stable")
         back = np.empty_like(order)
         back[order] = np.arange(order.size)
@@ -847,6 +901,12 @@ def _internal_length(units: Units, value: Any, profile: DoublePowerLaw) -> Array
     In the physical system, `value` is a float in parsecs or an Astropy
     quantity of any length unit."""
     factor = units.convert("length", 1.0, profile)
+    if hasattr(value, "unit") and not hasattr(factor, "unit"):
+        raise InputError(
+            f"The radii of round_trip are a quantity in {value.unit}. A DF in the "
+            f"{units.system} system reads the radii in the scale radius r_0, which "
+            "has no physical length there; pass plain floats in r_0."
+        )
     if hasattr(factor, "unit"):
         if hasattr(value, "unit"):
             value = value.to_value(factor.unit)

@@ -71,36 +71,43 @@ from ..validation import TIER_BOUNDS
 from .form import InversionFormRecord, tail_exponent_analytic
 from .grid import TABLE_FLOOR
 from .inversion import inversion_prefactor, order_pair
+from .lookup import ln_k_from_depth
 from .stages import AuxDerivatives
 
-# The lower end P_min of the completion below the table's floor: the
-# exact integral of the completion starts at P_min.
+# Set the lower end P_min of two integrals over P: the completion of the
+# rows below the table's floor (`floor_source`), and the integral that
+# gives the DF below the written floor (`below_floor`).
 FLOOR_P_MIN = 1e-42
-# The step of the one-sided differences of the source g at the floor q0, as
-# a fraction of q0.
+# Set the step of the one-sided differences of the source g at the floor q0,
+# as a fraction of q0.
 FLOOR_STEP = 1e-4
-# The DF below the written floor: BELOW_PER_DECADE candidate nodes per decade
-# from BELOW_FROM P_min up; the second truncation of the integral at
-# BELOW_SECOND P_min; BELOW_SOURCE_PER_DECADE source nodes per decade; and,
-# for each node Q, BELOW_LOG_NODES Gauss-Legendre nodes in ln P followed by
-# BELOW_END_NODES nodes in w = (Q - P)^(1 - n).
+# Place this number of candidate nodes of the DF below the written floor in
+# each decade.
 BELOW_PER_DECADE = 12
+# Start the candidate nodes at BELOW_FROM times P_min.
 BELOW_FROM = 100.0
+# Start the second evaluation of the integral for the DF below the written
+# floor, which measures the effect of P_min, at BELOW_SECOND times P_min.
 BELOW_SECOND = 10.0
+# Tabulate the source below the written floor at this number of nodes in
+# each decade.
 BELOW_SOURCE_PER_DECADE = 24
+# Integrate over P, for each node Q, with BELOW_LOG_NODES Gauss-Legendre
+# nodes in ln P and BELOW_END_NODES Gauss-Legendre nodes in
+# w = (Q - P)^(1 - n).
 BELOW_LOG_NODES = 120
 BELOW_END_NODES = 60
-# The fraction of Q at which the top piece of a row's integral starts.
+# Start the top piece of a row's integral near this fraction of Q, or higher
+# above an interior point (`single_row`).
 GL_SPLIT_FRAC = 0.9
-# The smallest gap P_0 - Q that the composite map of the top piece takes,
-# and the smallest Q in the boundary terms Q^-n of a row.
+# Bound from below the gap P_0 - Q in the composite map of the top piece,
+# and the Q in the boundary terms of a row.
 INTEGRATOR_EPSILON = 1e-10
-# The smallest value whose logarithm is taken. A smaller value is raised
-# to UNDERFLOW_GUARD before its logarithm is taken.
+# Bound from below the ends of the low piece's range in ln P (`single_row`).
+# --> The logarithm of an end is then finite.
 UNDERFLOW_GUARD = 1e-30
-# The factor by which the top piece of a row with a steep source (every row
-# of a switched pair, and every row of dF/dQ) has more nodes than the top
-# piece of any other row.
+# Multiply the number of nodes of the top piece by this factor where the
+# source is steep: in every row of a switched pair and every row of dF/dQ.
 STEEP_FACTOR = 8
 
 
@@ -263,8 +270,9 @@ def inversion_kernel(
         return inversion_prefactor(0.0, beta_c) * source
     q_sampling = q
     if g0 is not None:
-        # g0 becomes a JAX array because the rows with the derivative outside
-        # the integral index g0 at nodes that JAX traces.
+        # Convert g0 to a JAX array.
+        # --> The rows with the derivative outside the integral index g0 at indices
+        #     that JAX traces.
         g0 = jnp.asarray(g0, dtype=jnp.float64)
     g_logf = bool(np.all(np.asarray(g1) > 0.0))
     m_src = None
@@ -349,16 +357,16 @@ def inversion_kernel(
                 x, f = np.append(qn_s[ml_s], ps), np.append(h, t2s_end(dl_s, h))
             else:
                 x, f = np.insert(qn_s[mr_s], 0, ps), np.insert(h, 0, t2s_end(dr_s, h))
-            # The spline's slopes are linear in the column f. The slopes are
-            # therefore formed on f / 2^e, with 2^e the largest power of 2 not
-            # above max |f|, and then multiplied by 2^e. A column near the
-            # largest double then keeps finite secants. Division and
-            # multiplication by a power of 2 are exact for normal doubles, so
-            # the slopes of a column without overflow are the unscaled slopes
-            # to the bit.
+            # Form the spline's slopes from f / 2^e and multiply them by 2^e, with 2^e
+            # the largest power of 2 not above max |f|.
+            # --> The differences between entries of f / 2^e stay finite where f is near
+            #     the largest double-precision number. Scaling by a power of 2 is exact
+            #     for normal numbers, so where the slopes of f are computed without
+            #     overflow or underflow, the scaling does not change the slopes.
             top = float(np.max(np.abs(f)))
             scale = float(2.0 ** np.floor(np.log2(top))) if top > 0.0 else 1.0
-            m = CubicSpline(np.log(x), f / scale).derivative()(np.log(x)) * scale
+            lx = ln_k_from_depth(x, float(p_0), np)
+            m = CubicSpline(lx, f / scale).derivative()(lx) * scale
             return tuple(jnp.array(a, dtype=jnp.float64) for a in (x, f, m))
 
         xl0, fl0, ml0 = h_side(g0, 0, True)
@@ -384,8 +392,21 @@ def inversion_kernel(
     steep_top = bool(deriv or switched)
     t_s3, w_s3 = _unit(rules.n_top_steep if steep_top else rules.n_top)
 
-    def _interp(x, xp, fp, logf, m=None):
-        return interp1d(x, xp, fp, 0.0, 0.0, order="cubic", logx=True, logf=logf, m=m)
+    def _interp(x, xp, fp, logf, m=None, u=None):
+        # Interpolate a source at x in the coordinate ln(x / p_0) (`ln_k_from_depth`).
+        # --> Where the depth u of x is given (the top piece of a row), u replaces
+        #     p_0 - x, which has a cancellation near p_0.
+        return interp1d(
+            ln_k_from_depth(x, p_0, jnp, u),
+            ln_k_from_depth(xp, p_0, jnp),
+            fp,
+            0.0,
+            0.0,
+            order="cubic",
+            logx=False,
+            logf=logf,
+            m=m,
+        )
 
     def single_row(Q):
         psi_cut = GL_SPLIT_FRAC * Q
@@ -413,10 +434,10 @@ def inversion_kernel(
         p_s2 = split_sub + width_s2 * t_s2
         jac_s2 = width_s2
 
-        def g_top(P):
+        def g_top(P, u):
             if deriv:
-                return _interp(P, q_sampling, g2, gp_logf)
-            return _interp(P, q_sampling, g1, g_logf, m_src)
+                return _interp(P, q_sampling, g2, gp_logf, u=u)
+            return _interp(P, q_sampling, g1, g_logf, m_src, u=u)
 
         k_hi = 1.0 / jnp.maximum(1.0 - n, 0.5)
 
@@ -427,8 +448,12 @@ def inversion_kernel(
             v = big_v * t_s3
             vs = jnp.where(big_v > 0.0, v, 1.0)
             y = vs**k_hi
-            p_hi = p_0 - gap * jnp.exp(y)
-            g_hi = src_fn(p_hi)
+            # Pass the depth u_hi to the source beside the potential p_hi.
+            # --> A depth formed again as p_0 - p_hi has a cancellation where u_hi is
+            #     small.
+            u_hi = gap * jnp.exp(y)
+            p_hi = p_0 - u_hi
+            g_hi = src_fn(p_hi, u_hi)
             kern_hi = (gap * jnp.expm1(y)) ** (-n)
             jac_hi = gap * jnp.exp(y) * k_hi * big_v * vs ** (k_hi - 1.0)
             return jnp.where(big_v > 0.0, jnp.dot(w_s3, kern_hi * g_hi * jac_hi), 0.0)
@@ -568,30 +593,26 @@ def inversion_kernel(
         dl = 0.5 * (ys_s - log_a) * (1.0 - xjl_s)
         pl = jnp.exp(ys_s - dl)
         rl = (ps * (-jnp.expm1(-dl)) / dl) ** ss
-        hl = interp1d(
-            pl, xl0, fl0, 0.0, 0.0, order="cubic", logx=True, logf=False, m=ml0
-        )
+        hl = _interp(pl, xl0, fl0, False, ml0)
         dr = 0.5 * (yb_s - ys_s) * (1.0 + xjr_s)
         pr = jnp.exp(ys_s + dr)
         rr = (ps * jnp.expm1(dr) / dr) ** ss
-        hr = interp1d(
-            pr, xr0, fr0, 0.0, 0.0, order="cubic", logx=True, logf=False, m=mr0
-        )
+        hr = _interp(pr, xr0, fr0, False, mr0)
         lower = (0.5 * (ys_s - log_a)) ** (1.0 + ss) * jnp.dot(
             wjl_s, kd(Q - pl) * hl * rl * pl
         ) + (0.5 * (yb_s - ys_s)) ** (1.0 + ss) * jnp.dot(
             wjr_s, kd(Q - pr) * hr * rr * pr
         )
 
-        def reg(P, x, f, m, k):
-            return interp1d(
-                P, x, f, 0.0, 0.0, order="cubic", logx=True, logf=False, m=m
-            ) * jnp.maximum(P - ps, 1e-300) ** e_ord(k)
+        def reg(P, x, f, m, k, u=None):
+            return _interp(P, x, f, False, m, u=u) * jnp.maximum(
+                P - ps, 1e-300
+            ) ** e_ord(k)
 
         if deriv:
-            topk = top_piece(c, lambda P: reg(P, xr2, fr2, mr2, 2))
+            topk = top_piece(c, lambda P, u: reg(P, xr2, fr2, mr2, 2, u))
         else:
-            topk = top_piece(c, lambda P: reg(P, xr1, fr1, mr1, 1))
+            topk = top_piece(c, lambda P, u: reg(P, xr1, fr1, mr1, 1, u))
         f_kink = outside(
             lower,
             reg(c, xr0, fr0, mr0, 0),
@@ -772,9 +793,9 @@ def _below_nodes(
         w_b = 0.5 * wmx * wb * (1.0 / om) * wn ** (1.0 / om - 1.0)
         with np.errstate(divide="ignore", invalid="ignore"):
             kw_b = w_b * dq_b ** (-n)
-        # Where Q - P = w^(1/(1-n)) underflows to 0, the weight times the
-        # kernel takes its exact value in w,
-        # wmx w_i / (2 (1 - n)), instead of the product 0 times infinity.
+        # Set the weight times the kernel to its limit, 0.5 * wmx * wb / om, where
+        # Q - P underflows to 0.
+        # --> The kernel (Q - P)^(-n) cannot be evaluated there.
         under = dq_b == 0.0
         kw_b[under] = 0.5 * wmx * wb[under] / om
         p_all.append(np.concatenate([p_a, qq - dq_b]))
@@ -984,8 +1005,8 @@ def below_floor(
         qs = np.atleast_1d(np.asarray(qs, dtype=np.float64))
         q_all = np.unique(np.concatenate([q_master, qs]))
         if f_master is not None and np.array_equal(q_all, q_master):
-            # The requested values are all master nodes, whose F was already
-            # computed, so F is not computed again.
+            # Take F at the nodes q_master from f_master, where no other node is
+            # requested.
             f_all = f_master
         else:
             f_all = f_of(q_all)
@@ -1135,7 +1156,7 @@ def floor_completion(
 
 def method2_floor_tail(q: Array, tail: Mapping[str, Any]) -> tuple[Array, Array]:
     """Return the correction that turns the boundary term the kernel carries
-    into a Method II child's exact contribution from below its table's floor,
+    into a Method II model's exact contribution from below its table's floor,
     and the correction's derivative in Q (Notes Eq. (T:2.23)).
 
     Each power P^q of the two-term edge expansion of rho_aux adds
@@ -1193,7 +1214,7 @@ def complete_rows(
     (`edge_term`, where ``edge`` is given), the completion below the floor
     (`floor_completion`, where ``floor`` is given and the kernel exponent is
     not 0, since the closed form at n = 0 needs no completion) and a
-    Method II child's floor tail (`method2_floor_tail`, where ``m2_tail`` is
+    Method II model's floor tail (`method2_floor_tail`, where ``m2_tail`` is
     given). dF/dQ is ``ddf`` plus the derivatives of the completion below
     the floor and of the Method II floor tail, or None where ``ddf`` is
     None. dF/dQ does not include a derivative of the Type II edge term."""

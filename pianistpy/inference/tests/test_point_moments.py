@@ -101,3 +101,34 @@ def test_a_superposition_takes_moments_over_apertures():
     data = Data("h4", [0.0], r_2d=[0.5], errors=[0.01])
     with pytest.raises(InputError, match="given over apertures"):
         likelihood(model, data, SETTINGS)
+
+
+def test_a_radius_beyond_the_last_row_gives_minus_infinity(case):
+    r"""Assert that a length scale that moves a projected radius of the data
+    one step beyond the last row of the model's table gives minus infinity,
+    for Gauss-Hermite moments at projected radii as for
+    :math:`\sigma_{\rm los}` data, and that the same length scale with the
+    radius still on the last row gives a finite value.
+
+    Each Data holds one radius on its table's last row. The length scale
+    :math:`r_0 / (1 + 10^{-9})` moves the radius to :math:`1 + 10^{-9}`
+    times the last row, beyond the tolerance ``END_TOLERANCE`` of
+    :math:`10^{-12}` of the table's end; the length scale :math:`r_0` keeps
+    it on the last row."""
+    model, table, _ = case
+    beyond = R_0 / (1.0 + 1e-9)
+    last = float(table.r_2d[-1]) * R_0
+    h4 = Data("h4", [0.0], r_2d=[last], errors=[0.01], unit_system="physical")
+    function = likelihood(model, h4, SETTINGS)
+    assert np.isfinite(float(function(scale=[MASS_0, R_0])))
+    assert function(scale=[MASS_0, beyond]) == -np.inf
+    probe = likelihood(
+        model,
+        Data("sigma_los", [10.0], r_2d=[R_0], errors=[1.0], unit_system="physical"),
+        SETTINGS,
+    )
+    last = float(probe.r_max) * R_0
+    sigma = Data("sigma_los", [10.0], r_2d=[last], errors=[1.0], unit_system="physical")
+    function = likelihood(model, sigma, SETTINGS)
+    assert np.isfinite(float(function(scale=[MASS_0, R_0])))
+    assert function(scale=[MASS_0, beyond]) == -np.inf

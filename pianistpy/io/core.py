@@ -8,8 +8,9 @@ result to one file, `read_result` reads the file back as a `StoredResult`, and
 kind of result. One file
 holds one result: the result's arrays, the record of inputs and settings that
 determines the result, the result's identity string, the SHA-256 digest of
-the arrays (`data_digest`), the identity strings of the parent results, and
-the versions and numerical backend of the session that wrote the file
+the arrays (`data_digest`), the identity strings of the results from which the
+result was computed, and the versions and numerical backend of the session
+that wrote the file
 (`backend_provenance`). `write_result` reads every file back and compares the
 file with the request before returning; `read_result` recomputes the digest
 and compares the recomputed digest with the digest the file records.
@@ -179,8 +180,8 @@ def _digest_dataset(
     """Add one dataset's path, data type, shape and raw bytes to the digest."""
     digest.update(f"{name}|{dtype.str}|{shape}|".encode())
     if dtype.kind == "O":
-        # A dataset of variable-length strings has no fixed byte layout, so the
-        # digest covers the repr of the dataset's values instead of raw bytes.
+        # Add the repr of the values instead of the raw bytes.
+        # --> A dataset of variable-length strings has no fixed byte layout.
         digest.update(repr(np.asarray(values).tolist()).encode())
     else:
         digest.update(np.ascontiguousarray(values).tobytes())
@@ -251,8 +252,10 @@ def write_result(
     """Write one result to an HDF5 file and check the file against the request.
 
     After writing, the call reads the file back and compares the file's
-    arrays, bit for bit, and the file's record, identity string, kind and
-    parents with the values passed. The call stores the SHA-256 digest of the
+    record, identity string, kind, `parents`, array names and arrays with the
+    values passed. Two arrays agree when their data types are the same and
+    their shapes and values are equal, where NaN equals NaN and 0.0 equals
+    -0.0. The call stores the SHA-256 digest of the
     datasets (`data_digest`) in the file only when every comparison holds.
 
     Parameters
@@ -272,8 +275,8 @@ def write_result(
         the array in an HDF5 group.
     parents : sequence of str, optional
         The identity strings of the results from which the result was
-        computed. Default: ``()``, which means the result has no parent
-        results.
+        computed. Default: ``()``, which means the result was computed from no
+        other result.
     overwrite : bool, optional
         Whether to replace an existing file at `path`. Default: ``False``,
         which means an existing file is kept and the call raises
@@ -291,7 +294,7 @@ def write_result(
         If a file exists at `path` and `overwrite` is false.
     ResultError
         If the file read back differs from the request in an array, the
-        record, the identity string, the kind or the parents.
+        record, the identity string, the kind or `parents`.
 
     See Also
     --------
@@ -346,7 +349,8 @@ def _check_read_back(
     store and return the digest of the file's datasets.
 
     The comparison covers the kind, the identity string, the record, the
-    parents, the names of the arrays and every array bit for bit. The digest
+    `parents`, the names of the arrays, and the data type, shape and values of
+    every array (NaN equals NaN, and 0.0 equals -0.0). The digest
     (`data_digest`) is stored in the file only when every comparison holds;
     otherwise the call raises `ResultError`. Each dataset is read once and
     serves both the comparison and the digest, and the datasets are read one
@@ -400,8 +404,8 @@ def read_result(path: str | os.PathLike) -> StoredResult:
     Returns
     -------
     stored : StoredResult
-        The arrays, record, identity string, digest, parents and provenance
-        the file holds.
+        The kind, arrays, record, identity string, digest, `parents` and
+        provenance the file holds.
 
     Raises
     ------
@@ -450,10 +454,10 @@ def read_result(path: str | os.PathLike) -> StoredResult:
                 f"same major version as {FORMAT_VERSION}."
             )
         stored_digest = str(file.attrs["data_sha256"])
-        # Each dataset is read once and serves two purposes: the digest, which
-        # covers the datasets in the sorted order of their paths
-        # (`data_digest`), and the returned arrays, which follow the order in
-        # which h5py visits the data group.
+        # Load each dataset once, for both the digest and the returned arrays.
+        # --> The digest covers the datasets in the sorted order of their paths (see
+        #     `data_digest`); the returned arrays follow the order in which h5py
+        #     visits the data group.
         names = _dataset_names(file)
         values = {name: file[name][...] for name in names}
         hashed = hashlib.sha256()

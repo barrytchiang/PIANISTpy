@@ -486,7 +486,7 @@ def run(
     )
 
 
-# The rows' labels on the computing-time page (Barry's wording, 2026-10-20), keyed by
+# The rows' labels on the computing-time page, keyed by
 # the stage names the legs' JSON records carry, which stay as they are so that legs of
 # different versions compare. R is a 3D radius and R_2D a projected one, as in the
 # paper; the page sets the symbols and the units in math.
@@ -500,33 +500,33 @@ LABELS = {
     ),
     "4. Sampler(child): the velocity table": "4. Sampler: the velocity table",
     "5. sample(1e7)": "5. Drawing 10^7 particles",
-    "6. LosTable(child), first build": "6. LosTable: the first build",
-    "7a. sigma_r on the model, 50 radii": "sigma_r evaluated at 50 3D radii",
-    "7b. sigma_t on the model, 50 radii": "sigma_t evaluated at 50 3D radii",
+    "6. LosTable(child), first build": "LosTable: the full build",
+    "7a. sigma_r on the model, 50 radii": "7. sigma_r evaluated at 50 3D radii",
+    "7b. sigma_t on the model, 50 radii": "8. sigma_t evaluated at 50 3D radii",
     "7c. sigma_los on the model, 50 radii": (
-        "sigma_los evaluated at 50 projected radii"
+        "9. sigma_los evaluated at 50 projected radii"
     ),
     "7d. sigma_los_aperture on the model, circle 1": (
-        "sigma_los_aperture over a circle of radius 1"
+        "10. sigma_los_aperture over a centered circular aperture of radius R_ap = 1"
     ),
     "7e. losvd from the table, R 1, 201 velocities": (
         "losvd at R_2D = 1, evaluated at 201 line-of-sight velocities"
     ),
     "7f. aperture_losvd from the table, circle 1, 201 velocities": (
-        "aperture_losvd over a circle of radius 1, evaluated at 201 "
-        "line-of-sight velocities"
+        "aperture_losvd over a centered circular aperture of radius R_ap = 1, "
+        "evaluated at 201 line-of-sight velocities"
     ),
     "7g. sigma_los_aperture from the table, circle 1": (
-        "sigma_los_aperture over a circle of radius 1"
+        "sigma_los_aperture over a centered circular aperture of radius R_ap = 1"
     ),
     "7h. Gauss-Hermite moments from the table, 10 radii (stage function)": (
         "Gauss-Hermite moments evaluated at 10 projected radii"
     ),
     "7i. pdf_v, 10 radii, V 0.3": (
-        "pdf_v evaluated at 10 3D radii, at the velocity V = 0.3"
+        "11. pdf_v evaluated at 10 3D radii, at the velocity V = 0.3"
     ),
     "7k. Differentiable: jax.grad of sigma_los, R 1": (
-        "jax.grad of sigma_los at R_2D = 1"
+        "12. jax.grad of sigma_los at R_2D = 1"
     ),
 }
 
@@ -544,25 +544,21 @@ def _time(seconds: float) -> str:
 FIRST_APERTURE = "7f. aperture_losvd from the table, circle 1, 201 velocities"
 
 
-# The page's three tables (one per group of rows, each with its own heading; no row
-# is referred to by its number or position): building a model, the observables that
-# read the model, and the observables that read the line-of-sight table. The stage
-# 7j (an internal stage function a reader cannot call) is not on the page.
+# The page's two tables (one per group of rows, each with its own heading; no row is
+# referred to by its number or position): building a model and the observables that
+# read the model, then the line-of-sight table and the observables that read it. The
+# page's row 6, LosTable(model, losvd=False), is not a stage of this chain and is
+# filled from its own measurement, so the labels below skip from 5 to 7. The stage 7j
+# (an internal stage function a reader cannot call) is not on the page.
 GROUPS = (
     (
-        "Building a model",
+        "Building a model and computing its observables",
         (
             "1. parent DF: compute_df (NFW, isotropic)",
             "2. Method I truncation (K_t 0.05)",
             "3. constant beta_c 0.2 child, Method II (compute_df, truncate)",
             "4. Sampler(child): the velocity table",
             "5. sample(1e7)",
-            "6. LosTable(child), first build",
-        ),
-    ),
-    (
-        "Observables from the distribution function",
-        (
             "7a. sigma_r on the model, 50 radii",
             "7b. sigma_t on the model, 50 radii",
             "7c. sigma_los on the model, 50 radii",
@@ -572,8 +568,9 @@ GROUPS = (
         ),
     ),
     (
-        "Observables from the line-of-sight table",
+        "The line-of-sight table and the observables read from it",
         (
+            "6. LosTable(child), first build",
             "7e. losvd from the table, R 1, 201 velocities",
             "7f. aperture_losvd from the table, circle 1, 201 velocities",
             "7g. sigma_los_aperture from the table, circle 1",
@@ -599,7 +596,7 @@ def table(paths: list[str]) -> None:
                     cell = f"{cell} (no GPU acceleration)"
                 cells.append(cell)
             print(f"| {LABELS.get(name, name)} | " + " | ".join(cells) + " |")
-        if heading == "Building a model":
+        if heading == GROUPS[0][0]:  # the whole run's peak memory closes table 1
             memory = []
             for leg in legs:
                 peak = leg["peak_gib"]

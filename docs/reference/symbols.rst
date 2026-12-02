@@ -26,8 +26,8 @@ symbol beside the name the first time the docstring describes the quantity.
      - :math:`\beta_{\rm c}`, :math:`\beta_\sigma`
    * - radii
      - ``r_``
-     - ``r``, ``r_a``, ``r_t``, ``r_2d``, ``r_off``, ``r_ape``
-     - :math:`R`, :math:`R_{\rm a}`, :math:`R_{\rm t}`, :math:`R_{\rm 2D}`, :math:`R_{\rm off}`, :math:`R_{\rm ape}`
+     - ``r``, ``r_a``, ``r_t``, ``r_2d``, ``r_off``, ``r_ap``
+     - :math:`R`, :math:`R_{\rm a}`, :math:`R_{\rm t}`, :math:`R_{\rm 2D}`, :math:`R_{\rm off}`, :math:`R_{\rm ap}`
    * - relative potential
      - ``p_``
      - ``p``, ``p_0``

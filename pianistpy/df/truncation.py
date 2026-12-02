@@ -70,34 +70,40 @@ from ..exceptions import AccuracyError, InputError, ResultError, UnphysicalModel
 from ..numerics.pchip import interp1d, pchip_slopes
 from ..typing import Array
 from ..validation import TIER_BOUNDS
+from .lookup import ln_k_from_depth
 
-# The constants below belong to the method: no settings level changes them.
+# Set the constants of the method, which no setting changes.
 K_FLOOR = (
-    1e-10  # The potential floor: the source grid's first node and the solve's edge.
+    1e-10  # Start the source grid and end the Poisson solve at this potential value.
 )
-CEILING_GAP = 1e-9  # Gap from the source grid's top node up to P_0 - K_t.
-# The bound on the rounding of the difference F(K + K_t) - F(K_t), in units
-# of the machine epsilon of doubles times |F(K_t)|. The lookup of F takes one
-# logarithm of K, ten operations of the cubic, one exponential and the
-# difference, each rounded within one unit in the last place; 16 units bound
-# the 13 roundings of the lookup and the difference.
+# Place the source grid's last node this far below its top q_max, the central
+# potential of the untruncated model less K_t.
+CEILING_GAP = 1e-9
+# Set a negative difference F(K + K_t) - F(K_t) to zero where its magnitude is
+# at most this many machine epsilons times |F(K_t)|; raise an error beyond.
+# --> The subtraction of two nearly equal values can give a small negative
+#     number by rounding error alone.
 CLIP_ULPS = 16
-# The depth of the inner zone's end that the validated records carry, as a
-# fraction of P_0: 1.01 times float32's machine epsilon. In the package,
-# INNER_DEPTH sets only OUTER_ANCHOR; the package's own Poisson solves place
-# the inner zone's end by inner_zone_depth.
+# Set the depth, as a fraction of the truncated model's central potential, from
+# which OUTER_ANCHOR is formed: 1.01 times the machine epsilon of float32.
+# --> The inner zone of the Poisson solve ends at `inner_zone_depth` instead.
 INNER_DEPTH = 1.2040138130942069e-07
-# The potential, as a fraction of P_0, at which the outer fill anchors the
-# slope of its log-log extrapolation of the density.
+# Anchor the log-log extrapolation of the density in `_low_psi_fill` of the
+# file fill.py at this fraction of the truncated model's central potential.
 OUTER_ANCHOR = 3.0 * INNER_DEPTH
-LOG_FLOOR = 1e-30  # Lower clamp in the source quadrature's logs and powers.
-ROW_BINS_TOP = 0.1  # Top of both sets of row-count bins, a fraction of P_0.
-# The center's amplitude is read from the Poisson solve's rows whose depth
-# below P_0 lies between INNER_CEILING and 3 INNER_CEILING, in internal units.
-INNER_CEILING = 1e-4  # Inner edge of the center's window of depth below P_0.
-# The origin of each row of a profile, one small integer per row: the Poisson
-# solve, the edge continuation, the floor event, the inner fill, the outer
-# fill, the outer fill's closed form, and the edge row.
+# Bound by this value from below the quantities that `_p_rhs_kernel` passes to
+# a maximum with `underflow`.
+# --> Logarithms, divisors and negative powers of these quantities stay finite.
+LOG_FLOOR = 1e-30
+# Set RowBins.psi_top to this fraction of the truncated model's central
+# potential, and RowBins.u_top to this fraction or lower (`row_bin_edges`).
+ROW_BINS_TOP = 0.1
+# Set the window of depths below the truncated model's central potential, from
+# INNER_CEILING to 3 INNER_CEILING in internal units, in which
+# `center_amplitude` of the file center.py selects rows.
+INNER_CEILING = 1e-4  # Set the least depth for `center_amplitude` of center.py.
+# Number the origins of a profile's rows.
+# --> `validate.ValidatedRows` states the origin of each row by these integers.
 ORIGINS = {
     "solve": 0,
     "continuation": 1,
@@ -420,10 +426,9 @@ def _p_rhs_kernel(abel_n: int, split_frac: float, underflow: float):
 
         def single_Psi_solver(Psi):
             split = jnp.minimum(split_frac * Psi, Psi * (1.0 - 1e-12))
-            # Interval 1 is [0, split]. Its Gauss-Legendre nodes lie in ln Q
-            # over [q0, split], with q0 the grid's first node. Below q0 an
-            # untruncated model adds the tail's closed form or the exact piece
-            # n9, and a truncated model adds nothing.
+            # Place the Gauss-Legendre nodes Q1 in ln Q over [q0, split], with
+            # q0 = Q_grid[0], or all at q0 with jac1 = 0 where split is at or
+            # below q0, and evaluate the DF and the kernel at Q1.
             _y0 = jnp.log(jnp.maximum(Q_grid[0], underflow))
             _y1 = jnp.log(jnp.maximum(split, underflow))
             _wy = jnp.maximum(_y1 - _y0, 0.0)
@@ -432,9 +437,11 @@ def _p_rhs_kernel(abel_n: int, split_frac: float, underflow: float):
             f1 = _F_at(Q1)
             kernel1 = (2.0 * jnp.maximum(Psi - Q1, 0.0)) ** n
             integral1 = jnp.dot(_w_gl, f1 * kernel1 * jac1)
-            # The power-law tail A Q^-a, with a capped at 0.99, is integrated
-            # in closed form, and the quadrature takes only the DF less the
-            # power-law tail.
+            # Subtract the power-law tail A Q^-a, with a capped at 0.99, from
+            # the DF at the quadrature nodes at or above Q_grid[0], and form
+            # _x1, the argument of the incomplete beta function, and the factor
+            # _Bab of the closed form of the integral of A Q^-a times the
+            # kernel.
             _a = jnp.minimum(tail_a, 0.99)
             _x1 = jnp.clip(
                 split / jnp.maximum(Psi, underflow),
@@ -449,8 +456,9 @@ def _p_rhs_kernel(abel_n: int, split_frac: float, underflow: float):
                 0.0,
             )
             if n9 is not None:
-                # With n9, the tail's closed form covers only [q0, split], and
-                # the exact piece n9 covers the range below q0.
+                # Add _cf_above, the signed integral of A Q^-a times the kernel
+                # from Q_grid[0] to split in closed form, and _below, the part
+                # of rho_aux from Q below Q_grid[0], formed from n9.
                 _x0 = jnp.clip(Q_grid[0] / jnp.maximum(Psi, underflow), 0.0, 1.0)
                 _cf_above = (
                     tail_A
@@ -483,8 +491,11 @@ def _p_rhs_kernel(abel_n: int, split_frac: float, underflow: float):
                 )
                 _Bk = _gamma_quotient(1.0 - _nk, 1.0 + n, 2.0 + n - _nk)
                 if "wr" in n9:
-                    # Where rho_aux's derivative is unbounded at P = 0, the
-                    # piece below q0 is integrated by parts once more.
+                    # Where n9 has the weights "wr", form _below from the sum
+                    # of _t1 and _t2 at the points _Pj, in place of _Bk * _Kj
+                    # and _Km.
+                    # --> For n > 0, the sum of _t1 and _t2 is minus the
+                    #     derivative of _Bk * _Kj with respect to _Pj.
                     _dq = n9["d"] + (Q_grid[0] - n9["q0"])
                     _G1 = _gamma_quotient(1.0 - _nk, 1.0 + n, 1.0 + n - _nk)
                     _t1 = (
@@ -501,12 +512,15 @@ def _p_rhs_kernel(abel_n: int, split_frac: float, underflow: float):
                     )
                 integral1 = jnp.dot(_w_gl, _f1s * kernel1 * jac1) + _cf_above + _below
             else:
+                # Add the integral of A Q^-a times the kernel over [0, split],
+                # in closed form, to the quadrature of the remainder of the DF.
                 integral1 = jnp.dot(_w_gl, _f1s * kernel1 * jac1) + tail_A * (
                     2.0**n
                 ) * Psi ** (1.0 + n - _a) * _Bab * _jbetainc(1.0 - _a, 1.0 + n, _x1)
-            # Interval 2 is [split, Psi], mapped by Q = Psi - u^k. For n < 0
-            # the power k = 1/(1 + n) cancels the kernel's singularity at
-            # Q = Psi. For n >= 0 the power k is k_stretch.
+            # Integrate over [split, Psi] by the substitution Q = Psi - u^k,
+            # with k held in _k2.
+            # --> For a kernel exponent n < 0, k = 1/(1 + n) cancels the
+            #     singularity of the kernel at Q = Psi.
             u_max2 = (Psi - split) ** (1.0 / _k2)
             u_nodes2 = u_max2 * _t_gl
             Q2 = Psi - u_nodes2**_k2
@@ -617,9 +631,9 @@ def truncated_source(
     bc_val = float(beta_c)
     model_type_val = str(model_type)
 
-    # The top of the DF table may hold +inf where the DF exceeds the largest
-    # double. Those values must form one contiguous band at the top, and the
-    # truncation reads only the finite part of the table below that band.
+    # Keep the finite part of the DF table, below one contiguous band of +inf
+    # at its top.
+    # --> A DF value above the range of float64 is stored as +inf.
     sentinel_q = None
     _df_np_g = np.asarray(df_raw, dtype=np.float64)
     _bad_g = np.isnan(_df_np_g) | np.isneginf(_df_np_g)
@@ -641,12 +655,11 @@ def truncated_source(
         q_sampling = q_sampling[:_i_first_inf]
         df_raw = df_raw[:_i_first_inf]
 
-    # The cubic lookups of F take the exact slope from dF/dQ at each table
-    # node where dF/dQ and F are finite, Q is positive and, for a DF that does
-    # not change sign, F is positive; the lookups take PCHIP's slope at the
-    # other nodes. The exact slopes are used only where at least four nodes
-    # qualify. The slopes are d ln F / d ln Q, or dF / d ln Q where the DF
-    # changes sign.
+    # Build the node slopes of the cubic lookups of F: the exact slope from
+    # dF/dQ at the nodes selected in _ok_m, and PCHIP's slope at the other
+    # nodes.
+    # --> The lookups use these slopes only if at least four nodes are
+    #     selected.
     _m_resample = None
     if ddf_dq is not None and len(ddf_dq) >= 4:
         _qs_m = np.asarray(q_sampling, dtype=np.float64)
@@ -661,26 +674,33 @@ def truncated_source(
             & (df_has_neg | (_fs_m > 0.0))
         )
         if int(_ok_m.sum()) >= 4:
-            _xg_m = jnp.log(jnp.maximum(jnp.array(_qs_m), 1e-300))
+            _xg_m = ln_k_from_depth(jnp.array(_qs_m), float(p_center), jnp)
             _fg_m = (
                 jnp.array(_fs_m)
                 if df_has_neg
                 else jnp.log(jnp.maximum(jnp.array(_fs_m), 1e-300))
             )
             _m_np = np.array(pchip_slopes(_xg_m, _fg_m), dtype=np.float64)
+            # Form the exact slope dF / d ln Q for a DF that changes sign, and
+            # d ln F / d ln Q otherwise.
             _m_np[_ok_m] = (
                 (_ds_m * _qs_m)[_ok_m] if df_has_neg else (_ds_m * _qs_m / _fs_m)[_ok_m]
             )
             _m_resample = jnp.array(_m_np, dtype=jnp.float64)
+    # Interpolate the untruncated table in ln(K / P_0) formed from the depth
+    # P_0 - K (`ln_k_from_depth`).
+    # --> Near K = P_0, the difference of ln K between K and a neighboring node
+    #     suffers cancellation.
+    _x_sampling = ln_k_from_depth(q_sampling, float(p_center), jnp)
     df_at_zt = float(
         interp1d(
-            jnp.array(float(zt_val)),
-            q_sampling,
+            ln_k_from_depth(jnp.array(float(zt_val)), float(p_center), jnp),
+            _x_sampling,
             df_raw,
             0.0,
             float(df_raw[-1]),
             order=order,
-            logx=True,
+            logx=False,
             logf=not df_has_neg,
             m=_m_resample,
         )
@@ -689,23 +709,25 @@ def truncated_source(
         q_fast_grid(float(p_center - zt_val), settings), dtype=jnp.float64
     )
 
-    # The truncated DF is F(K + K_t) - F(K_t), with the lookup argument capped
-    # at the top of the table's finite part and at CEILING_GAP below the
-    # central potential. A negative difference of at most CLIP_ULPS units of
-    # rounding of F(K_t) is rounding: it is set to zero, and the largest such
-    # value is stored in clip. A larger negative difference raises
-    # UnphysicalModelError, because the truncated DF would be negative there.
+    # Form F(K + K_t) - F(K_t), with K + K_t limited to _Q_MAX_SAFE, the
+    # smaller of the last node of the finite table and P_0 - CEILING_GAP, and
+    # the depth P_0 - K_t - K limited to P_0 - _Q_MAX_SAFE from below.
+    # --> The depth formed from the rounded sum K + K_t loses relative accuracy
+    #     near P_0.
     _Q_MAX_SAFE = min(float(q_sampling[-1]), float(p_center) - CEILING_GAP)
     _q_lookup = jnp.minimum(q_trunc + zt_val, _Q_MAX_SAFE)
+    _u_lookup = jnp.maximum(
+        float(p_center - zt_val) - q_trunc, float(p_center) - _Q_MAX_SAFE
+    )
     _df_trunc_raw = (
         interp1d(
-            _q_lookup,
-            q_sampling,
+            ln_k_from_depth(_q_lookup, float(p_center), jnp, _u_lookup),
+            _x_sampling,
             df_raw,
             0.0,
             float(df_raw[-1]),
             order=order,
-            logx=True,
+            logx=False,
             logf=not df_has_neg,
             m=_m_resample,
         )
@@ -720,6 +742,8 @@ def truncated_source(
             f"{_bad.size} non-finite values of the truncated DF F(K + K_t) - F(K_t), "
             f"the first at K = {_q_np[_bad[0]]:.6e}: refused"
         )
+    # Raise an error where F(K + K_t) - F(K_t) is negative by more than
+    # _rounding, CLIP_ULPS machine epsilons times |F(K_t)|.
     _j = int(np.argmin(_raw_np))
     if _raw_np[_j] < -_rounding:
         raise UnphysicalModelError(
@@ -728,6 +752,8 @@ def truncated_source(
             f"({CLIP_ULPS} ulps of F(K_t) = {float(df_at_zt):.6e}): the lowered DF "
             "is negative there"
         )
+    # Record the largest magnitude of a negative F(K + K_t) - F(K_t), relative
+    # to |F(K_t)|, with its K, and set every negative value to zero.
     clip = (
         (float(-_raw_np[_j] / abs(float(df_at_zt))), float(_q_np[_j]))
         if _raw_np[_j] < 0.0
@@ -735,15 +761,10 @@ def truncated_source(
     )
     df_trunc = jnp.maximum(_df_trunc_raw, 0.0)
 
-    # Near the edge K -> 0, the difference F(K + K_t) - F(K_t) loses digits
-    # to cancellation, because the difference is small against F(K_t). There
-    # the truncated DF is the integral of dF/dQ from K_t to K + K_t: four-node
-    # Gauss-Legendre on each step of the source grid, through a four-node
-    # Lagrange interpolant of the dF/dQ table. The integral replaces the
-    # difference below the splice: the first grid node where the integral
-    # reaches |F(K_t)|, or the last node the integral covers where the
-    # integral stays below |F(K_t)|. At the grid nodes below K_switch the
-    # Taylor form F_1 K + F_2 K^2 / 2 replaces the integral.
+    # Select the nodes of the dF/dQ table for the truncated DF near the edge
+    # K = 0, where the integral of dF/dQ from K_t to K + K_t replaces
+    # F(K + K_t) - F(K_t).
+    # --> The difference of two nearly equal values suffers cancellation there.
     taylor = taylor_check = None
     _d10_ok = False
     if float(zt_val) > 0.0 and ddf_dq is not None:
@@ -761,9 +782,11 @@ def truncated_source(
         _F1 = float(_lagrange4(_xq, _yq, _Kt)[0])
         _F2 = float(_lagrange4(_xq, _yq, _Kt, deriv=True)[0])
         _qt = np.asarray(q_trunc, dtype=np.float64)
-        # K_switch is where the neglected cubic term, with F'''(K_t) estimated
-        # as F''(K_t) / K_t, reaches 1e-9 of the linear term F_1 K; K_switch
-        # is at most 0.1 K_t.
+        # Set K_switch to the K at which |F_2| K^3 / (6 K_t) is 1e-9 of F_1 K,
+        # and to at most 0.1 K_t.
+        # --> |F_2| K^3 / (6 K_t) estimates the first term that the Taylor form
+        #     F_1 K + F_2 K^2 / 2 neglects, with |F_2| / K_t for the magnitude
+        #     of the DF's third derivative at K_t.
         _Ksw = (
             min(0.1 * _Kt, (6e-9 * _F1 * _Kt / max(abs(_F2), 1e-300)) ** 0.5)
             if _F2 != 0
@@ -772,6 +795,9 @@ def truncated_source(
         _m10 = _qt < _Ksw
         _taylor = _F1 * _qt + 0.5 * _F2 * _qt**2
         _dt_np = np.array(df_trunc, dtype=np.float64)
+        # Form _Fint, the integral of dF/dQ over Q from K_t to K_t plus each
+        # node of the source grid that the dF/dQ table covers, by four
+        # Gauss-Legendre nodes on each interval and `_lagrange4`.
         _xg4, _wg4 = np.polynomial.legendre.leggauss(4)
         _ksup = _qt < (_xq[-1] - _Kt)
         _lo = np.concatenate([[0.0], _qt[:-1]])[_ksup]
@@ -792,6 +818,9 @@ def truncated_source(
                 f"the dF/dK table ends at Q = {_xq[-1]:.6e}, not above "
                 f"K_t = {_Kt:.6e}: no edge integral"
             )
+        # Choose the splice: the first node where the integral of dF/dQ reaches
+        # |F(K_t)|, or else the last node of the integral.
+        # --> Below the splice, the integral replaces the truncated DF.
         _reach = np.flatnonzero(_Fint >= abs(float(df_at_zt)))
         _jx = int(_reach[0]) if _reach.size else int(_Fint.size) - 1
         _relx = float(_Fint[_jx] / max(_dt_np[_jx], 1e-300) - 1.0)
@@ -818,6 +847,8 @@ def truncated_source(
                     f"(> 0.01): "
                     f"F'(K_t) = {_F1:.6e}, F''(K_t) = {_F2:.6e}"
                 )
+        # Replace the truncated DF by the Taylor form F_1 K + F_2 K^2 / 2 below
+        # K_switch.
         _dt_np[_m10] = _taylor[_m10]
         df_trunc = jnp.array(_dt_np, dtype=jnp.float64)
         taylor = (float(_F1), float(_F2), float(_Ksw))
@@ -828,8 +859,9 @@ def truncated_source(
             splice_reached=bool(_reach.size),
         )
 
-    # The auxiliary density on the source grid. Only an untruncated model adds
-    # the DF's tail and the exact piece below the grid's first node.
+    # Integrate the truncated DF into rho_aux on the source grid.
+    # --> Only an untruncated model has the power-law tail and the piece
+    #     `below_floor`.
     kernel = _p_rhs_kernel(
         int(settings["n_source_nodes"]),
         float(settings["quadrature_split"]),
@@ -852,9 +884,13 @@ def truncated_source(
         df_has_neg=bool(df_has_neg),
     )
     if float(zt_val) > 0.0 and taylor is not None:
-        # Below K_switch the truncated DF is the Taylor form, so rho_aux there
-        # is 2^n [F_1 B(2, n + 1) K^(n + 2) + F_2 / 2 B(3, n + 1) K^(n + 3)],
-        # with B the beta function.
+        # Replace rho_aux below K_switch by
+        # 2^n [F_1 B(2, n + 1) K^(n + 2) + F_2 / 2 B(3, n + 1) K^(n + 3)], the
+        # integral of the Taylor form times (2 (K - Q))^n with
+        # n = 1/2 - beta_c, and B the beta function.
+        # --> This n equals the exponent of the kernel (`_p_rhs_kernel`),
+        #     because `truncated.truncation_chain` passes beta_c = 0 for an
+        #     Osipkov-Merritt model.
         from scipy.special import beta as _sbeta
 
         _F1e, _F2e, _Kswe = taylor

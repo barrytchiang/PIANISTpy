@@ -51,10 +51,10 @@ minimum versions together pass the full test suite.
      - 1.1.0
    * - SymPy
      - 1.14
-     - 1.2
+     - 1.3
    * - JAX
      - 0.9.2
-     - 0.6.0
+     - 0.7.2
    * - Diffrax
      - 0.7.2
      - 0.7.1
@@ -64,7 +64,7 @@ minimum versions together pass the full test suite.
 
 By default, pip installs the newest version of each dependency that PIANISTpy allows. The newest allowed version can
 differ from the Standard version, the version of the tested environment. To reproduce the tested environment, install
-each dependency at its Standard version, for example ``pip install "jax==0.9.2"``. As of ver. 1.0.1, PIANISTpy requires a
+each dependency at its Standard version, for example ``pip install "jax==0.9.2"``. As of ver. 1.0.2, PIANISTpy requires a
 JAX version below 0.10.2.
 
 CPU and GPU

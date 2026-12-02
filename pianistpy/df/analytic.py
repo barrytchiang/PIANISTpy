@@ -29,24 +29,24 @@ from .results import Model
 from .stages import AsymptoticForm, DfTable
 from .truncation import K_FLOOR
 
-# The prefactor of the density integral of an isotropic DF:
+# Set the prefactor of the density integral of an isotropic DF,
 # rho(P) = 4 pi sqrt(2) INT_0^P F(K) (P - K)^(1/2) dK.
 ISOTROPIC_DENSITY_PREFACTOR = 4.0 * math.pi * math.sqrt(2.0)
-# The amplitude A of the Hernquist DF at the center, F -> A (1 - K)^(-5/2).
+# Set the amplitude A of the Hernquist DF at the center, F -> A (1 - K)^(-5/2).
 HERNQUIST_CENTRAL_AMPLITUDE = 3.0 / (4.0 * math.sqrt(2.0) * math.pi)
-# The amplitude A of the Plummer DF F = A K^(7/2), from the density 3 P^5
-# through the density integral.
+# Set the amplitude A of the Plummer DF, F = A K^(7/2).
+# --> A follows from the density 3 P^5 through the density integral.
 PLUMMER_AMPLITUDE = 3.0 / (ISOTROPIC_DENSITY_PREFACTOR * beta_function(4.5, 1.5))
 
 ANALYTIC_MODELS = ("hernquist", "plummer")
-# The DF table of an analytic model runs from K = K_FLOOR to the depth
-# U_TOP below the central potential 1. The profile of an analytic model runs
-# from the radius R_MIN to the radius R_MAX, in internal units.
+# End the DF table of an analytic model at this depth below the central
+# potential 1.
 U_TOP = 1e-9
+# Start and end the profile of an analytic model at these radii, in internal
+# units.
 R_MIN, R_MAX = 1e-6, 1e6
-# The remaining fields of the asymptotic form of a one-component DF whose
-# tail below the table is a pure power law, and whose center above the table
-# has no logarithm and no second singular term.
+# Set the fields of `AsymptoticForm` that take the same values for the
+# Hernquist and the Plummer model, apart from p_0 and tail_log_exponent.
 _NO_FURTHER_TERM: dict = dict(
     central_log_coefficient=(math.nan,),
     central_next_form=("none",),
@@ -55,8 +55,8 @@ _NO_FURTHER_TERM: dict = dict(
     tail_log_scale=(1.0,),
     below_floor=("tail",),
     below_floor_coefficients=((),),
-    # The closed-form table needs no anchor, because the closed-form table
-    # reaches the depth U_TOP below the center.
+    # Set the fields central_anchor, central_anchor_amplitude and
+    # central_regular to NaN.
     central_anchor=(math.nan,),
     central_anchor_amplitude=(math.nan,),
     central_regular=((math.nan, math.nan),),
@@ -107,9 +107,9 @@ def hernquist_df(k: ArrayLike) -> tuple[Array, Array]:
     """
     k = np.asarray(k, dtype=np.float64)
     u = 1.0 - k
-    # The regularized incomplete Beta function I_x(5/2, 5/2) satisfies
-    # I_x = 1 - I_(1-x). Above K = 0.5 the value is formed from the
-    # complement, so betainc is always evaluated where betainc is small.
+    # Select I_K(5/2, 5/2) below K = 0.5 and the equal value
+    # 1 - I_(1-K)(5/2, 5/2) above.
+    # --> The selected value of `betainc` then has an argument of at most 0.5.
     fraction = np.where(k <= 0.5, betainc(2.5, 2.5, k), 1.0 - betainc(2.5, 2.5, u))
     df = HERNQUIST_CENTRAL_AMPLITUDE * fraction * u**-2.5
     ddf_dk = HERNQUIST_CENTRAL_AMPLITUDE * (
@@ -206,10 +206,10 @@ def analytic_model(name: str, n_nodes: int = 2001) -> Model:
     if name == "hernquist":
         profile = DoublePowerLaw.hernquist()
         df_function = hernquist_df
-        # The Hernquist DF tends to A u^(-5/2) at the center, with u = 1 - K
-        # and A = HERNQUIST_CENTRAL_AMPLITUDE.
-        # At the outer end the Hernquist DF tends to
-        # (64 / (5 sqrt(2) pi^2)) K^(5/2), from the density 2 P^4 at small P.
+        # Set the Hernquist DF to A u^(-5/2) at the center, with u = 1 - K and
+        # A = HERNQUIST_CENTRAL_AMPLITUDE, and to the tail
+        # (64 / (5 sqrt(2) pi^2)) K^(-a) with a = -5/2 at the outer end.
+        # --> The tail follows from the density 2 P^4 at small P.
         form = AsymptoticForm(
             p_0=1.0,
             central_label=("regular",),
@@ -237,9 +237,10 @@ def analytic_model(name: str, n_nodes: int = 2001) -> Model:
             central_form=("analytic",),
             **_NO_FURTHER_TERM,
         )
-    # The K values are uniform in ln K up to K = 0.5, and uniform in the
-    # logarithm of the depth 1 - K above K = 0.5, so that the nodes resolve
-    # both the tail at small K and the center at small depth.
+    # Space the K values uniformly in ln K up to 0.5, and uniformly in the
+    # logarithm of the depth 1 - K above 0.5.
+    # --> The nodes then resolve the tail at small K and the center at small
+    #     depth.
     n_lower = n_nodes // 2 + 1
     k_lower = np.geomspace(K_FLOOR, 0.5, n_lower)
     u_upper = np.geomspace(0.5, U_TOP, n_nodes - n_lower + 1)[1:]
@@ -284,12 +285,10 @@ def analytic_model(name: str, n_nodes: int = 2001) -> Model:
         profile=truncated_profile,
         validation=ValidationReport(keys=(), checks={}),
         timing={},
-        # A closed-form model meets every accuracy bound at every radius, so the
-        # radius of trust is infinite for the "silent" and "recorded" tiers.
-        # A spatially finite model is trusted to its edge and states no
-        # radius of trust.
+        # Set r_trust to infinity under the keys "silent" and "recorded", or
+        # leave r_trust empty for a spatially finite truncated_profile.
         r_trust={}
         if truncated_profile.spatially_finite
         else {"silent": math.inf, "recorded": math.inf},
-        inversion=None,  # A closed-form model has no inversion record.
+        inversion=None,  # Store no inversion record.
     )

@@ -51,9 +51,8 @@ from . import stages
 
 RESULT_KIND = "particles"
 UNIT_SYSTEMS = ("internal", "model", "physical")
-# The largest number of particles in one draw, 2^31 - 1: the random keys of a
-# draw are indexed by int32 integers, and the Gadget writer stores particle IDs
-# as uint32 integers.
+# Limit the number of particles in one draw to 2^31 - 1.
+# --> `stages` indexes the random keys of a draw by int32 integers.
 MAX_PARTICLES = 2**31 - 1
 
 
@@ -530,7 +529,7 @@ def _read_particles(source: StoredResult | str | os.PathLike) -> Particles:
     Returns
     -------
     particles : Particles
-        The particles, with the identity string and the parent identity
+        The particles, with the identity string and the sampler's identity
         string stored in the file.
 
     Raises
@@ -591,8 +590,11 @@ def _component_view(model: Model, k: int) -> Model:
     t = model.table
     row = t.k[k]
     n_k = (
+        # Count the nodes of row k without the padding.
+        # --> `superpose` pads row k to the length of the longest row by repeating
+        #     the K of the row's last node.
         int(np.argmax(row == row[-1])) + 1
-    )  # The superposed table pads row k with row k's last node from n_k on.
+    )
     table = dataclasses.replace(
         t,
         k=t.k[k : k + 1, :n_k],
@@ -700,14 +702,14 @@ def component_view(model: Model, k: int) -> Model:
     --------
     >>> import pianistpy as pp
     >>> from pianistpy.particles import component_view
-    >>> parent = pp.solve(
+    >>> method_1 = pp.solve(
     ...     pp.Component(pp.DoublePowerLaw.hernquist()), pp.Truncation(k_t=0.05)
     ... )
-    >>> children = [
-    ...     pp.solve(pp.Component(parent.profile, pp.Anisotropy(beta_c=beta_c)))
+    >>> method_2 = [
+    ...     pp.solve(pp.Component(method_1.profile, pp.Anisotropy(beta_c=beta_c)))
     ...     for beta_c in (0.0, 0.2)
     ... ]
-    >>> composite = pp.superpose({children[0]: 0.5, children[1]: 0.5})
+    >>> composite = pp.superpose({method_2[0]: 0.5, method_2[1]: 0.5})
     >>> view = component_view(composite, 1)
     >>> len(composite.components), len(view.components)
     (2, 1)
@@ -829,8 +831,8 @@ class Sampler:
     ----------
     validation : ValidationReport
         The report of the sampler: the velocity table's checks ``row_error`` and
-        ``polish_residual``, and the model's own report as the parent
-        report. The report's tier is the band of the largest relative error:
+        ``polish_residual``, and the level of the model's own report as
+        `parents_level`. The report's tier is the band of the largest relative error:
         ``"silent"`` at or below :math:`10^{-6}`, ``"recorded"`` above
         :math:`10^{-6}` and at or below :math:`10^{-4}`, ``"warned"`` above
         :math:`10^{-4}` and at or below :math:`10^{-2}`, and ``"refused"``
@@ -930,17 +932,17 @@ class Sampler:
                 f"{len(model.components)} components."
             )
         settings = model.settings
-        # A model whose tier is "refused" (an error above 10^-2) is sampled only
-        # when the model's settings set write_anyway=True, the request that
-        # built the model in the first place.
+        # Refuse to sample a model of the tier "refused", unless the model's
+        # settings set write_anyway.
         refuse_unless_asked(
             f"The model {model.components[0].name!r}", model.validation, settings
         )
         self.model = model
         self.r_sample = r_sample
-        # A superposed model gets one set of tables per component, because each
-        # component has its own DF on the shared density; any other model gets
-        # one set of tables.
+        # Build one set of tables per component of a superposed model, and one set
+        # for any other model.
+        # --> Each component of a superposed model has its own distribution
+        #     function (DF) on the shared density.
         views = [_component_view(model, k) for k in range(len(model.components))]
         if not superposed:
             views = [model]
@@ -961,9 +963,9 @@ class Sampler:
                 f"The upper radius of r_range, {self.r_range[1]!r}, lies beyond the "
                 f"outer radius of the sampling, {r_edge!r}."
             )
-        # The enclosed-mass fractions at r_lo and r_hi, per component. The
-        # components of a superposition share the density, so every component
-        # has identical fractions at r_lo and r_hi.
+        # Compute the bounds of the enclosed-mass fraction from which the radii are
+        # drawn, per component: the fractions at r_lo and r_hi, or 0 and 1 if
+        # r_range is not given.
         self.bounds = [
             (0.0, 1.0)
             if self.r_range is None
@@ -1088,12 +1090,14 @@ class Sampler:
                 "particles in several calls of sample with distinct seeds."
             )
         component = 0
-        # Every block has one size (the last block is padded, then cut), so the
-        # working memory is one block's and one compilation serves every block.
+        # Draw the particles in blocks of one size; the last block is padded, then
+        # cut.
+        # --> One compilation serves every block, and the working memory is that of
+        #     one block.
         block = _block_size(int(self.model.settings.sampling["draw_block"]), n)
         units = self.model.units
-        # The analytic profile that fixes the units: for a truncated model, the
-        # untruncated profile that the truncated profile was built from.
+        # Take the analytic profile that fixes the units: for a truncated model, the
+        # untruncated profile from which the truncated profile was built.
         profile = self.model.components[component].unit_profile
         prepared = [
             stages.velocity_draw_tables(part.velocity_table, part.model, component)
@@ -1105,10 +1109,10 @@ class Sampler:
         unit_text = {}
         for start in range(0, n, block):
             size = min(block, n - start)
-            # A particle's random numbers are the numbers of a one-component
-            # draw. A particle of a superposed model takes its component from a
-            # separate random channel, with probabilities equal to the weights,
-            # and is drawn from the chosen component's tables.
+            # Draw the random numbers of the block, as for a model of one component;
+            # for a superposed model, choose each particle's component with
+            # probabilities equal to the weights, from the separate random numbers
+            # of `stages.component_numbers`.
             numbers = stages.random_numbers_block(seed, component, start, block)
             chosen = np.zeros(block, dtype=np.int64)
             if len(self.parts) > 1:
@@ -1149,8 +1153,9 @@ class Sampler:
                     x[:size][mine], d[:size][mine], psi[:size][mine],
                 )  # fmt: skip
             labels[start : start + size] = chosen[:size]
-            # The unit conversion is an elementwise product, so each block is
-            # converted on its own and written into the output arrays.
+            # Convert the units block by block, and write the values into the output
+            # arrays.
+            # --> The conversion multiplies each element independently.
             for name, kind, values in (
                 ("position", "length", pos[:size]),
                 ("velocity", "velocity", vel[:size]),
@@ -1282,9 +1287,9 @@ class Sampler:
             )
         v_lo, v_hi = (0.0, np.inf) if v_range is None else _velocity_windows(v_range, r)
         n = r.size
-        # The velocities are drawn in blocks of the size `sample` uses, the last
-        # block padded with its last radius and then cut, so one compilation
-        # serves every block.
+        # Draw the velocities in blocks of the size that `sample` uses; the last
+        # block is padded with its last radius, then cut.
+        # --> One compilation serves every block.
         block = _block_size(int(self.model.settings.sampling["draw_block"]), n)
         prepared = [
             stages.velocity_draw_tables(part.velocity_table, part.model, 0)
@@ -1330,9 +1335,10 @@ class Sampler:
             fraction_b = shares.sum(axis=0)
             chosen = np.zeros(block, dtype=np.int64)
             if len(self.parts) > 1:
-                # Each velocity's component is chosen from the component channel of
-                # the particle's random key, with probabilities proportional to
-                # each component's share of the user-specified range.
+                # Choose the component of each velocity from the random numbers of
+                # `stages.component_numbers`, with probabilities proportional to
+                # the weight of the component times the fraction of the component's
+                # velocities in the range.
                 u = stages.component_numbers(seed, start, block)
                 with np.errstate(invalid="ignore", divide="ignore"):
                     edges = np.cumsum(shares, axis=0)[:-1] / fraction_b

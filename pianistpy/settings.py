@@ -21,9 +21,9 @@ from typing import Any
 from .exceptions import InputError
 from .validation import TIER_BOUNDS
 
-# The names of the two tested settings levels.
+# List the names of the settings levels.
 LEVELS = ("default", "quick")
-# The names of the groups of fields, one group for each part of a computation.
+# List the names of the groups of fields, one group for each part of a computation.
 GROUPS = ("inversion", "truncation", "sampling", "observables", "losvd", "round_trip")
 
 
@@ -80,10 +80,8 @@ class Field:
         return self.default
 
 
-# Every field of every group, keyed by group name and then by field name.
-# Every numerical setting of the package is a field of FIELDS, so that the
-# manual's settings tables, which are generated from FIELDS, list every
-# setting a computation reads.
+# Define every field of every group, keyed by group name and then by field name.
+# --> The settings tables of the manual are generated from FIELDS.
 FIELDS: dict[str, dict[str, Field]] = {
     "inversion": {
         "n_nodes": Field(
@@ -188,7 +186,13 @@ FIELDS: dict[str, dict[str, Field]] = {
             1e-11, "The relative tolerance of the integration of Poisson's equation."
         ),
         "ode_atol": Field(
-            1e-11, "The absolute tolerance of the integration of Poisson's equation."
+            1e-11,
+            (
+                "The square of the depth to which the Poisson solver's grid is "
+                "extended inward by the inner series, where the depth at the "
+                "grid's first radius is larger; not a tolerance of the "
+                "integration, which holds ode_rtol alone."
+            ),
         ),
         "n_rows_inner": Field(
             500,
@@ -289,15 +293,15 @@ FIELDS: dict[str, dict[str, Field]] = {
         "n_gauss_legendre": Field(
             16,
             (
-                "The number of Gauss-Legendre nodes of each panel of the velocity "
-                "integrals."
+                "The number of Gauss-Legendre nodes of each subinterval of the "
+                "velocity integrals."
             ),
             quick=8,
         ),
         "panels_per_decade": Field(
             8,
             (
-                "The number of panels per decade of the local variable where the "
+                "The number of subintervals per decade of the local variable where the "
                 "velocity integrals refine toward the two ends of the velocity range "
                 "at "
                 "one potential value and inside each interval."
@@ -307,16 +311,16 @@ FIELDS: dict[str, dict[str, Field]] = {
             1e-9,
             (
                 "The smallest scaled velocity that the velocity integrals refine in "
-                "panels; below that velocity, the density follows the density's power "
-                "law in the velocity and is integrated in closed form."
+                "subintervals; below that velocity, the density follows the density's "
+                "power law in the velocity and is integrated in closed form."
             ),
         ),
         "edge_refined": Field(
             1e-12,
             (
                 "The distance from the edge of the velocity range, relative to the "
-                "edge, down to which the velocity integrals refine in panels; closer "
-                "to the edge, the distribution function's form below the "
+                "edge, down to which the velocity integrals refine in subintervals; "
+                "closer to the edge, the distribution function's form below the "
                 "distribution function's table is integrated in closed form."
             ),
         ),
@@ -385,7 +389,9 @@ FIELDS: dict[str, dict[str, Field]] = {
                 "The relative error of sigma_r at which radii stop being added to "
                 "the radial dispersion's profile: sigma_r at the midpoint of every "
                 "interval between the profile's radii is read within "
-                "profile_tolerance. The default value, :math:`10^{-7}`, is a tenth "
+                "profile_tolerance, or three rounds running make no progress or 40 "
+                "rounds have run, when a logged warning gives the intervals left "
+                "above it. The default value, :math:`10^{-7}`, is a tenth "
                 "of :math:`10^{-6}`: the profile's share of the error of the "
                 "quantities projected from the profile."
             ),
@@ -406,9 +412,9 @@ FIELDS: dict[str, dict[str, Field]] = {
                 "The number of Gauss-Legendre nodes of the dispersion integral that "
                 "gives the radial dispersion of a superposition of components "
                 "(superpose) at one radius. The observables' "
-                "profile does not use n_jeans_nodes: the profile sums panels "
-                "between the profile's radii and doubles each panel's nodes until "
-                "sigma_r changes by less than profile_tolerance."
+                "profile does not use n_jeans_nodes: the profile sums subintervals "
+                "between the profile's radii and doubles each subinterval's nodes "
+                "until sigma_r changes by less than profile_tolerance."
             ),
         ),
         "n_projection_nodes": Field(
@@ -421,17 +427,17 @@ FIELDS: dict[str, dict[str, Field]] = {
         "n_aperture_nodes": Field(
             100,
             (
-                "The smallest number of Gauss-Legendre nodes of each panel of an "
+                "The smallest number of Gauss-Legendre nodes of each subinterval of an "
                 "aperture's radial integral."
             ),
         ),
         "aperture_nodes_per_decade": Field(
             8,
             (
-                "The number of nodes per decade of projected radius of a panel of "
-                "an aperture's radial integral: a panel spanning d decades takes "
-                "aperture_nodes_per_decade times d nodes, rounded up to a multiple "
-                "of 20, if that number exceeds n_aperture_nodes."
+                "The number of nodes per decade of projected radius of a subinterval "
+                "of an aperture's radial integral: a subinterval spanning d decades "
+                "takes aperture_nodes_per_decade times d nodes, rounded up to a "
+                "multiple of 20, if that number exceeds n_aperture_nodes."
             ),
         ),
         "rows_route": Field(
@@ -445,16 +451,21 @@ FIELDS: dict[str, dict[str, Field]] = {
         "n_velocity_angle_nodes": Field(
             16,
             (
-                "The number of Gauss-Legendre nodes of each panel of the angle "
-                "integral of the local velocity distribution (pdf_v), in t = cos(eta)."
+                "The number of Gauss-Legendre nodes of each subinterval of the "
+                "velocity integral of the local velocity distribution (pdf_v), and the "
+                "starting number of each subinterval of its angle integral, which is "
+                "doubled up to three times until the distribution moves by less "
+                "than the tolerance. The angle integral is in t = cos(eta), except "
+                "that for b > 0 the piece that ends at t = 1 is in w, with "
+                "1 - t = w^(1/(1 - b))."
             ),
         ),
         "n_velocity_angle_panels": Field(
             16,
             (
-                "The number of panels of the angle integral of the local velocity "
-                "distribution (pdf_v) graded toward each end of each of the "
-                "integral's intervals, and the number of panels of the velocity "
+                "The number of subintervals of the angle integral of the local "
+                "velocity distribution (pdf_v) graded toward each end of each of the "
+                "integral's intervals, and the number of subintervals of the velocity "
                 "integral of the distribution's norm and second moment graded "
                 "toward each break of that velocity integral."
             ),
@@ -484,23 +495,23 @@ FIELDS: dict[str, dict[str, Field]] = {
         "n_k_nodes": Field(
             8,
             (
-                "The number of Gauss-Legendre nodes of each panel of the integral "
-                "over K at one node of the table."
+                "The number of Gauss-Legendre nodes of each subinterval of the "
+                "integral over K at one node of the table."
             ),
         ),
         "n_floor_layers": Field(
             4,
             (
-                "The number of Gauss-Legendre panels of the integral over K graded "
-                "toward K = 0, where the DF's rule below its table takes over."
+                "The number of Gauss-Legendre subintervals of the integral over K "
+                "graded toward K = 0, where the DF's rule below its table takes over."
             ),
             quick=2,
         ),
         "k_layer_ratio": Field(
             0.2,
             (
-                "The ratio of the widths of successive graded panels of the integral "
-                "over K."
+                "The ratio of the widths of successive graded subintervals of the "
+                "integral over K."
             ),
         ),
         "n_angle_nodes": Field(
@@ -513,7 +524,7 @@ FIELDS: dict[str, dict[str, Field]] = {
         "n_sightline_nodes": Field(
             12,
             (
-                "The number of Gauss-Legendre nodes of each panel of the line-of-"
+                "The number of Gauss-Legendre nodes of each subinterval of the line-of-"
                 "sight integral."
             ),
             quick=8,
@@ -521,28 +532,28 @@ FIELDS: dict[str, dict[str, Field]] = {
         "n_sightline_panels": Field(
             8,
             (
-                "The number of panels of each interval of the support along the "
+                "The number of subintervals of each interval of the support along the "
                 "line of sight."
             ),
         ),
         "sightline_panels_refined": Field(
             6,
             (
-                "The number of doublings of the line-of-sight panels allowed before"
-                " a projected radius is recorded as not converged."
+                "The number of doublings of the line-of-sight subintervals allowed "
+                "before a projected radius is recorded as not converged."
             ),
         ),
         "sightline_layer_ratio": Field(
             0.3,
             (
-                "The ratio of the widths of successive line-of-sight panels graded "
-                "toward the axis."
+                "The ratio of the widths of successive line-of-sight subintervals "
+                "graded toward the axis."
             ),
         ),
         "n_sightline_layers": Field(
             4,
             (
-                "The number of line-of-sight panels graded toward the axis that "
+                "The number of line-of-sight subintervals graded toward the axis that "
                 "each doubling adds."
             ),
         ),
@@ -563,26 +574,31 @@ FIELDS: dict[str, dict[str, Field]] = {
         "n_velocity_nodes": Field(
             16,
             (
-                "The number of Gauss-Legendre nodes of each velocity sub-panel at "
-                "one projected radius."
+                "The number of Gauss-Legendre nodes of each part of a velocity "
+                "subinterval at one projected radius."
             ),
             quick=8,
         ),
         "velocity_layer_ratio": Field(
             0.3,
             (
-                "The ratio of the widths of successive velocity sub-panels graded "
-                "toward a break of the distribution."
+                "The ratio of the widths of successive parts of a velocity "
+                "subinterval graded toward a break of the distribution, except for "
+                "the two parts nearest the break."
             ),
         ),
         "n_velocity_layers_zero": Field(
-            12, "The number of velocity sub-panels graded toward zero velocity."
+            12,
+            (
+                "One less than the number of parts graded toward zero velocity in "
+                "the velocity subinterval that starts at zero velocity."
+            ),
         ),
         "n_velocity_layers_break": Field(
             8,
             (
-                "The number of velocity sub-panels graded toward each break of the "
-                "distribution at one projected radius."
+                "One less than the number of parts graded toward a break of the "
+                "distribution in a velocity subinterval at one projected radius."
             ),
         ),
         "n_break_scan": Field(
@@ -665,9 +681,10 @@ FIELDS: dict[str, dict[str, Field]] = {
             (
                 "The smallest projected radius at which the table will be read, in "
                 "the model's internal length unit. The table starts at the last "
-                "base projected radius inside the radius whose disk holds "
-                ":math:`10^{-6}` times the projected mass inside "
-                "innermost_read_radius, and a read inside the table's first "
+                "projected radius of the table's full grid (the base radii and the "
+                "radii the table adds to them) inside the projected radius within "
+                "which :math:`10^{-6}` of the projected mass inside "
+                "innermost_read_radius lies, and a read inside the table's first "
                 "projected radius raises InputError. The value 0 keeps the table's "
                 "full depth, from the innermost radius of the profile."
             ),
@@ -676,8 +693,10 @@ FIELDS: dict[str, dict[str, Field]] = {
             TIER_BOUNDS[0],
             (
                 "The share of the total projected mass that may lie beyond the "
-                "table's last projected radius. The table ends at the first base "
-                "projected radius beyond the radius outside which outer_mass_share "
+                "table's last projected radius. The table ends at the first "
+                "projected radius of the table's full grid (the base radii and the "
+                "radii the table adds to them) beyond the radius outside which "
+                "outer_mass_share "
                 "of the projected mass lies, and a read beyond the table's last "
                 "projected radius raises InputError. The value 0 keeps the table "
                 "out to the model's edge."
@@ -738,14 +757,13 @@ FIELDS: dict[str, dict[str, Field]] = {
 }
 
 
-# The fields that accept the value 0, which turns the field's limit off:
-# innermost_read_radius = 0 keeps the projected table's full depth, and
-# outer_mass_share = 0 keeps the projected table out to the model's edge.
+# List the fields that accept the value 0.
+# --> The value 0 turns off the limit that the field sets; the description of each
+#     field in FIELDS states the limit.
 OFF_AT_ZERO = ("innermost_read_radius", "outer_mass_share")
-# The fields renamed since ver. 1.0.0, by group: the former name and the
-# current name. An override given under a former name is recorded under the
-# current name, so that settings files of ver. 1.0.0 still read. The former
-# names are removed in ver. 1.1.0.
+# Map the former name of each renamed field to the current name, by group.
+# --> `Settings` accepts an override under a former name and records the override
+#     under the current name.
 FORMER_FIELDS = {
     "losvd": {"n_energy_nodes": "n_k_nodes", "energy_layer_ratio": "k_layer_ratio"}
 }
@@ -814,9 +832,9 @@ class Settings:
         Whether a computation returns a result whose own check is above
         :math:`10^{-2}` instead of raising `AccuracyError`. The returned
         result's validation report has the band ``"refused"``, and an
-        `AccuracyWarning` is issued in place of the error. A model that
-        is not a physical equilibrium raises `UnphysicalModelError`
-        whatever the value of `write_anyway`. Default: ``False``, which
+        `AccuracyWarning` is issued in place of the error. A request for
+        which no model exists raises `UnphysicalModelError` whatever the
+        value of `write_anyway`. Default: ``False``, which
         means a result above :math:`10^{-2}` raises `AccuracyError`.
     check_rows : bool, optional
         Whether a gradient through a `LosTable` recomputes each
@@ -1144,8 +1162,9 @@ class Settings:
         >>> Settings.from_dict(settings.to_dict()) == settings
         True
         """
-        # Result files written with the former entry name "tier" for the
-        # settings level are read through that entry.
+        # Take the settings level from the entry "level", or from the entry "tier"
+        # where "level" is missing.
+        # --> Some result files store the settings level under the name "tier".
         level = record.get("level", record.get("tier", "default"))
         if level not in LEVELS:
             raise InputError(

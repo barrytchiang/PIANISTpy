@@ -42,7 +42,7 @@ QUICK = Settings(quick=True)
 H = 1e-3
 RADII = np.array([0.3, 0.3, 1.0, 2.5])
 VELOCITIES = np.array([0.1, -0.35, 0.2, 0.05])
-APERTURE = Aperture.circle(r_ape=1.0)
+APERTURE = Aperture.circle(r_ap=1.0)
 AP_VELOCITIES = np.array([0.0, 0.15, -0.3, 0.6])
 
 

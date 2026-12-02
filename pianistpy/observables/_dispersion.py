@@ -39,9 +39,9 @@ from ..exceptions import InputError, ResultError
 from ..runtime import log
 from ..typing import Array, ArrayLike
 
-# The largest number of quadrature nodes evaluated at once in the dispersion
-# integral. The rows of one chunk share one array of nodes, so _CHUNK_NODES
-# bounds the memory of the array of nodes.
+# Set the largest number of quadrature nodes evaluated at once in the
+# dispersion integral.
+# --> The number bounds the memory of the array of nodes.
 _CHUNK_NODES = 500_000
 
 
@@ -56,14 +56,11 @@ def _inverse_factor(anisotropy: Anisotropy, r: Array) -> Array:
     return h
 
 
-# The anisotropy parameters in which each family's tangent rows are taken.
-# The set holds three groups of parameters. First, the parameters of the DF
-# gradient (df.gradient.PARAMETERS). Second, beta_c and r_a of COM Type II:
-# the dispersion integral reads no DF, so the dispersion integral differentiates
-# a COM Type II model although the DF gradient does not. Third, beta_c of an
-# Osipkov-Merritt (OM) model: an OM model's g(R) equals the COM g(R) at
-# beta_c = 0, and the COM g(R) is smooth in beta_c at beta_c = 0, so the OM
-# derivative in beta_c is the COM derivative of the same type at beta_c = 0.
+# List the parameters in which the tangent rows of each anisotropy family are
+# taken.
+# --> The dispersion integral does not use the DF, so these are more than
+#     df.gradient.PARAMETERS: beta_c and r_a of COM Type II, and beta_c of the
+#     Osipkov-Merritt types as the COM types at beta_c = 0.
 TANGENT_PARAMETERS = {
     "isotropic": ("beta_c",),
     "constant": ("beta_c",),
@@ -293,13 +290,12 @@ def _knot_integrals(
     Where `weight` is given, the integrand is :math:`\varrho_{\rm aux}`
     times `weight`, both evaluated at the same radius. The integral uses
     `n_nodes` Gauss-Legendre nodes in the variable ``d`` of `_depth` on each
-    panel between consecutive knots. Each panel is integrated once, and the
-    panel integrals are summed from `p_outer` inward. A row adds the integral
-    over the part of a panel between the row's potential and the next knot
-    toward `p_outer`.
-    So the value of one row does not depend on the other rows of the call.
-    `panel_cache` holds the summed panel integrals of the unweighted
-    integrand only.
+    subinterval between consecutive knots. Each subinterval is integrated once,
+    and the subinterval integrals are summed from `p_outer` inward. A row adds
+    the integral over the part of a subinterval between the row's potential and
+    the next knot toward `p_outer`. So the value of one row does not depend on
+    the other rows of the call. `panel_cache` holds the summed subinterval
+    integrals of the unweighted integrand only.
     """
     xi, weights = np.polynomial.legendre.leggauss(n_nodes)
     t_nodes = 0.5 * (xi + 1.0)
@@ -307,8 +303,7 @@ def _knot_integrals(
     d_hi = _depth(p_outer, p_0)
 
     def panel_sums(a: Array, b: Array) -> Array:
-        # The integral over each interval [a, b] of d, by the Gauss-Legendre
-        # nodes.
+        # Integrate over each interval [a, b] of d with the Gauss-Legendre nodes.
         out = np.zeros(a.size)
         per_chunk = max(1, _CHUNK_NODES // n_nodes)
         for start in range(0, a.size, per_chunk):
@@ -376,20 +371,20 @@ def radial_dispersion(
         :math:`\int_0^{P_{\rm outer}}\varrho_{\rm aux}\,{\rm d}K`. The
         boundary term is zero on a model with compact support.
     n_nodes : int
-        Gauss-Legendre node count of each row's integral, or of each panel
-        where `knots` is given.
+        Gauss-Legendre node count of each row's integral, or of each
+        subinterval where `knots` is given.
     knots : array-like, optional
         Relative potentials where the integrand may not be smooth, such as
         the potentials of the profile's own table. Where `knots` is given,
-        the integral runs over panels between consecutive knots
+        the integral runs over subintervals between consecutive knots
         (`_knot_integrals`). Default: ``None``, which means that each row's
         integral from `p_outer` to the row's potential uses `n_nodes` nodes
         of its own.
     panel_cache : dict, optional
-        The summed panel integrals of `_knot_integrals`, keyed by `n_nodes`.
-        The summed panel integrals do not depend on `r`, so one cache serves
-        every call with the same profile and `knots`. Default: ``None``,
-        which means that no cache is kept.
+        The summed subinterval integrals of `_knot_integrals`, keyed by
+        `n_nodes`. The summed subinterval integrals do not depend on `r`, so
+        one cache serves every call with the same profile and `knots`. Default:
+        ``None``, which means that no cache is kept.
 
     Returns
     -------
@@ -432,10 +427,9 @@ def radial_dispersion(
     xi, weights = np.polynomial.legendre.leggauss(n_nodes)
     t_nodes = 0.5 * (xi + 1.0)
     weights = 0.5 * weights
-    # The profile's reader continues the potential below its first node by the
-    # inner series, whose depth vanishes at R = 1e-300, so the value read there
-    # is the central relative potential P_0 (the first node's potential before
-    # ver. 1.0.1, when the reader clamped the radius to the first node).
+    # Evaluate the central relative potential P_0.
+    # --> The potential continues below the first node of the profile by its inner
+    #     series.
     p_0 = float(potential(np.array([1e-300]))[0])
 
     p_grid = potential(r)
@@ -452,8 +446,8 @@ def radial_dispersion(
             f"radial dispersion can be computed."
         )
 
-    # The integral of each row whose potential is above p_outer. The profile's
-    # readers are called once per chunk of rows, on all nodes of the chunk.
+    # Select the rows with a positive density and a potential above p_outer, and
+    # compute the integral of each, in chunks.
     empty = (rho_grid <= 0.0) | ((p_grid <= p_outer) & (boundary_term == 0.0))
     inside = np.flatnonzero(~empty & (p_grid > p_outer))
     integrals = np.full(len(r), boundary_term)
@@ -563,9 +557,9 @@ def radial_dispersion_tangent(
         The lowest relative potential :math:`P_{\rm outer}` of the profile's
         table. The quadrature starts at `p_outer`.
     n_nodes : int
-        Gauss-Legendre node count of each panel.
+        Gauss-Legendre node count of each subinterval.
     knots : array-like
-        The relative potentials at the panel ends, the `knots` given to
+        The relative potentials at the subinterval ends, the `knots` given to
         `radial_dispersion`.
     parameter : {"beta_c", "r_a"}
         The anisotropy parameter :math:`\theta`, one of the entries of
@@ -597,7 +591,7 @@ def radial_dispersion_tangent(
         -\int_{P_{\rm outer}}^{P(R)}\varrho_{\rm aux}\frac{\partial\ln g}
         {\partial\theta}\,{\rm d}K,
 
-    with the integral on the panels and nodes of `radial_dispersion` with
+    with the integral on the subintervals and nodes of `radial_dispersion` with
     `knots`. The derivative omits the boundary term of `radial_dispersion`.
     The boundary term is zero on a spatially finite model, and
     `stages.dispersion_profile` takes tangent rows only on a spatially finite
@@ -695,9 +689,10 @@ def radial_integral_reader(
     rho_rows = rho_aux(r)
     alive = (sigma_r2 > 0.0) & (rho_rows > 0.0) & np.isfinite(rho_rows)
     if spatially_finite:
-        # The reader takes the outermost row of a spatially finite model as
-        # the edge row. The linear boundary form reads up to the edge row, so the
-        # edge row is never a node of the Hermite interpolant.
+        # Leave the edge row, the outermost row of a spatially finite model, out of the
+        # nodes of the Hermite interpolant.
+        # --> Where at_boundary is True, the linear boundary form extends to the
+        #     edge row.
         alive[np.argmax(r)] = False
     p_nodes, i_unique = np.unique(p_rows[alive], return_index=True)
     slope = rho_rows[alive][i_unique]
@@ -708,9 +703,9 @@ def radial_integral_reader(
     h_outer = sigma_outer / float(p_nodes[0])
     r_read = r[alive]
     at_boundary = spatially_finite and bool(np.isfinite(edge_limit))
-    # The radius of the edge row ends the linear boundary form. The potential
-    # continues beyond the edge row, so the InputError test beyond the edge
-    # row compares radii, not potentials.
+    # Set the largest radius of the table, beyond which _refuse_outside_radial
+    # raises InputError where at_boundary is True.
+    # --> The potential continues beyond the edge row, so radii are compared.
     r_edge = float(np.max(r))
 
     def read(r_any: ArrayLike) -> Array:
@@ -729,8 +724,9 @@ def radial_integral_reader(
             read_between = spline(np.clip(p_at, p_nodes[0], p_nodes[-1])) / rho_aux(
                 r_any
             )
-        # Without the boundary form, _refuse_outside_radial lets through, below
-        # the outermost node, only radii whose potential equals p_nodes[0].
+        # Form the value for a potential at or below the outermost node's.
+        # --> Without at_boundary, _refuse_outside_radial has raised InputError for
+        #     a potential below the outermost node's, so only the equal one is left.
         if at_boundary:
             outer = p_at * (edge_limit + (h_outer - edge_limit) * p_at / p_nodes[0])
         elif spatially_finite:

@@ -36,9 +36,10 @@ the level set :math:`Q = Q_c - s`. Where the DF carries no L factor,
     D(R_{\rm 2D}, V) = 2\int_0^{u_{\rm max}} I(u)\,{\rm d}u,
 
 with :math:`u_{\rm max} = (R_{\rm t}^2 - R_{\rm 2D}^2)^{1/2}` and
-:math:`R_{\rm t}` the radius where the lines of sight end. The panels of the
-integral in u double until the row changes by at most :math:`10^{-6}`
-(`T_TOL`). Notes Section T:6.4 describes the method.
+:math:`R_{\rm t}` the radius where the lines of sight end. The integral in u is
+taken in t, with :math:`u = R_{\rm 2D} \sinh t`. The number of subintervals in
+t doubles, at most ``rules.t_levels`` times, until the row changes by at most
+:math:`10^{-6}` (`T_TOL`). Notes Section T:6.4 describes the method.
 """
 
 __all__ = ["EllipseRoute"]
@@ -73,7 +74,7 @@ from ._ellipse_rules import (
 )
 from ._layout import BREAK_LABELS, LAYOUT_SEQ, Lattice
 
-# The sign SGN in q = 1 + SGN (R / R_a)^2 for each anisotropy family.
+# Set the sign SGN in q = 1 + SGN (R / R_a)^2 of each anisotropy family.
 _SGN = {
     "isotropic": 0.0,
     "constant": 0.0,
@@ -82,16 +83,14 @@ _SGN = {
     "OM_II": -1.0,
     "COM_II": -1.0,
 }
-# The codes of the test that passed last when the panels in t of a row
-# converged (`EllipseRoute.row`). Code 1: both tests passed at the first
-# doubling. Code 2: the L1 test passed last. Code 3: the pointwise test passed
-# last. Code 4: both tests passed at the same doubling after both failed at
-# the doubling before. The readers of T_SET_BY write 0 for a row whose panels
-# in t did not converge.
+# Number the tests of `EllipseRoute.row` that can pass last when the row converges under
+# the doubling in t: 1 where neither test failed before, 2 for the L1 test, 3 for the
+# pointwise test, 4 where both failed at the doubling before the last.
 T_SET_BY = {"first": 1, "l1": 2, "pointwise": 3, "both": 4}
-# The approximate number of starting intervals in one chunk of radii of
-# `EllipseRoute.f_extrema_many`. The chunk size bounds the memory of the call.
-_EXTREMA_CHUNK = 2_000_000
+# Set the approximate number of starting intervals in one chunk of radii of
+# `EllipseRoute.f_extrema_many`.
+# --> The number bounds the memory of one chunk.
+_EXTREMA_CHUNK = 100_000
 _T_ZERO = np.zeros(1)
 
 
@@ -117,7 +116,7 @@ def _velocities_kept(
         if kind != "P":
             out.append((kind, velocity[rows], k[rows], w[rows]))
             continue
-        # The new index of each kept pair, in the order of the kept pairs.
+        # Renumber the kept pairs in their own order.
         new = np.cumsum(rows) - 1
         groups = []
         for at, layers in k["groups"]:
@@ -186,16 +185,14 @@ class EllipseRoute:
         )
         self.lfac = model.family in ("constant", "COM_I", "COM_II") and self.BC != 0.0
         self.powm = power_of(self.BC)
-        # At beta_c = 1/2 and beta_c = -1/2 the angle integral has a closed
-        # form, a complete elliptic integral.
+        # Mark the two values of beta_c at which the angle integral has a closed form,
+        # a complete elliptic integral.
         self.lam_closed = self.lfac and self.BC in (0.5, -0.5)
         self.angle_counts = np.zeros(len(rules.angle_counts) + 1, dtype=np.int64)
         if self.lfac and not self.lam_closed:
             angle_table()
-        # The ranges of R_2D, shape (n, 2), where V_rad and V_k may be velocity
-        # breaks. None means that no range was computed. With None, only the
-        # tests of the lattice (Lattice.resolved_breaks) decide whether the
-        # break is kept.
+        # Set the ranges of R_2D, shape (n, 2), where V_rad and V_k may be velocity
+        # breaks, to not computed. vrad_break and vk_break then change no break.
         self.vrad_kept: Array | None = None
         self.vk_kept: Array | None = None
         self._fext: dict[float, Array] = {}
@@ -218,7 +215,7 @@ class EllipseRoute:
             )
         return self.df
 
-    # The geometry of a line of sight.
+    # Evaluate quantities along a line of sight.
 
     def q_of(self, r: Array) -> Array:
         r"""Return :math:`q = 1 + s_A (r/R_{\rm a})^2` at the radii `r`.
@@ -239,6 +236,19 @@ class EllipseRoute:
         cusp = df.Qtop - float(self.psi(np.array([r2d]))[0]) < CUSP_FRAC * df.Qtop
         return (self.rules.rule_cusp if cusp else self.rules.rule_regular), cusp
 
+    def _top_distance(self, qc: Array, dqc: Array) -> Array:
+        """Return the distance Q_end - Q_c from Q_c to the top of F.
+
+        Where `EllipseDF.depth_end` holds (Q_end is the lookup's P0) and the
+        depth `dqc` of Q_c below P0 is finite, the distance is `dqc`, which
+        the route holds exactly; elsewhere it is the difference
+        ``Q_end - Q_c``, which loses the depth's digits near the top. This
+        is the rule `EllipseDF.G` applies to its upper branch."""
+        df = self._df()
+        if not df.depth_end:
+            return df.Qend - qc
+        return np.where(np.isfinite(dqc), dqc, df.Qend - qc)
+
     def _s_layers(
         self,
         r2d: float,
@@ -247,21 +257,24 @@ class EllipseRoute:
         u: Array,
         v: Array,
         qc: Array,
+        dqc: Array,
         split: Array,
         m: int,
         floor: int,
     ) -> Array:
         """Return the layer count toward s = 0 of piece a for each node pair.
 
-        Piece a covers [0, split] with ``h = split / 2``. Its innermost panel
-        at s = 0 has width ``h s_ratio^K`` with K layers. The count is the
-        least K whose innermost panel is no wider than the distance from
-        s = 0 to the nearer of two singularities at s < 0, and at least
-        `floor`. The first singularity is the top of F, at the distance
+        Piece a covers [0, split] with ``h = split / 2``. Its innermost
+        subinterval at s = 0 has width ``h s_ratio^K`` with K layers. The count
+        is the least K whose innermost subinterval is no wider than the
+        distance from s = 0 to the nearer of two singularities at s < 0, and at
+        least `floor`. The first singularity is the top of F, at the distance
         ``(Q_end - Q_c) min(1, m / |kappa|)``. Here Q_end is the end value of
-        `EllipseDF`, and kappa is the exponent of F at the top. The second
-        singularity is the pinch of the angle integral at ``s = -s_star``,
-        with s_star the kinetic term ``q V^2 R^2 / (2 (R_2D^2 + q u^2))``.
+        `EllipseDF`, and kappa is the exponent of F at the top. The distance
+        ``Q_end - Q_c`` is the depth `dqc` where the route holds it
+        (`_top_distance`). The second singularity is the pinch of the angle
+        integral at ``s = -s_star``, with s_star the kinetic term
+        ``q V^2 R^2 / (2 (R_2D^2 + q u^2))``.
 
         Raises
         ------
@@ -271,7 +284,8 @@ class EllipseRoute:
         df = self._df()
         k = abs(df.kappa_top)
         s_star = 0.5 * q * v * v * r * r / (r2d * r2d + q * u * u)
-        dist = np.minimum((df.Qend - qc) * min(1.0, m / k if k > 0.0 else 1.0), s_star)
+        top = self._top_distance(qc, dqc)
+        dist = np.minimum(top * min(1.0, m / k if k > 0.0 else 1.0), s_star)
         h = 0.5 * split
         with np.errstate(divide="ignore", invalid="ignore"):
             x = np.where(h > 0.0, dist / h, 1.0)
@@ -294,6 +308,7 @@ class EllipseRoute:
         u: Array,
         v: Array,
         qc: Array,
+        dqc: Array,
         split: Array,
         s0: Array,
         m: int,
@@ -310,24 +325,25 @@ class EllipseRoute:
         The count ka of piece a is 0 except at an L = 0 pair that is not a
         V = 0 pair. At such a pair, ka is the larger of two counts. The first
         count is ``model.k_end``. The second count is the least K whose
-        innermost panel of piece a at the split, of width
+        innermost subinterval of piece a at the split, of width
         ``0.5 split s_ratio^K``, is no wider than Q_c - split, the distance from
         the split to the end s = Q_c.
 
         The count kb of piece b is the largest of three counts. The first
-        count is the least K whose innermost panel at the split, of width
+        count is the least K whose innermost subinterval at the split, of width
         ``hb s_ratio^K`` with ``hb = (Q_c - split) / 2``, is no wider than the
         distance from the split to the nearest singularity below the split.
         That distance is ``(split + Q_end - Q_c) min(1, m / |kappa|)`` from the
-        top of F, or ``split + s_star`` from the pinch of the angle integral
-        where nearer. At a V = 0 pair only the top of F counts. The second
+        top of F, with ``Q_end - Q_c`` the depth `dqc` where the route holds
+        it (`_top_distance`), or ``split + s_star`` from the pinch of the angle
+        integral where nearer. At a V = 0 pair only the top of F counts. The second
         count is 0 except at an L = 0 pair. At an L = 0 pair the second count
         is a shrink count plus the larger of ``model.k_map`` and the L = 0
-        count. The shrink count is the least K whose innermost panel is no
-        wider than the split, and 0 at a V = 0 pair. The L = 0 count is
+        count. The shrink count is the least K whose innermost subinterval is
+        no wider than the split, and 0 at a V = 0 pair. The L = 0 count is
         ``model.k_end_v0`` at a V = 0 pair and ``model.k_end`` otherwise. The
-        third count is ``model.k_map``, which the map of the first panel of
-        piece b needs where :math:`0 < \beta_{\rm c} < 1`.
+        third count is ``model.k_map``, which the map of the first subinterval
+        of piece b needs where :math:`0 < \beta_{\rm c} < 1`.
 
         Raises
         ------
@@ -343,7 +359,7 @@ class EllipseRoute:
         v0 = at0 & ~(split > 0.0)
         s_star = 0.5 * q * v * v * r * r / (r2d * r2d + q * u * u)
         hb = 0.5 * (qc - split)
-        fd = (split + df.Qend - qc) * min(1.0, m / k if k > 0.0 else 1.0)
+        fd = (split + self._top_distance(qc, dqc)) * min(1.0, m / k if k > 0.0 else 1.0)
         dist = np.where(v0, fd, np.minimum(fd, split + s_star))
         with np.errstate(divide="ignore", invalid="ignore"):
             xd = np.where(hb > 0.0, dist / np.where(hb > 0.0, hb, 1.0), 1.0)
@@ -466,13 +482,13 @@ class EllipseRoute:
         kn = np.exp(sp.x)
         lo = np.searchsorted(kn, vals, side="right")
         hi = np.maximum(np.searchsorted(kn, self.R_t, side="left"), lo)
-        # A radius needs the knots between R_2D and R_t that border a knot
-        # interval that `_live_bound` keeps.
+        # Count, for each radius, the needed knots between R_2D and R_t
+        # (`_needed_knots`).
         needed = self._needed_knots(sp)
         i0 = np.searchsorted(needed, lo)
         n_kn = np.searchsorted(needed, hi) - i0
-        # Each chunk takes radii until the chunk's starting intervals number
-        # about _EXTREMA_CHUNK.
+        # Take radii into one chunk until it has about _EXTREMA_CHUNK starting
+        # intervals.
         ends = np.cumsum(n_kn + 3)
         start = 0
         while start < vals.size:
@@ -577,10 +593,8 @@ class EllipseRoute:
         i0: Array,
         n_kn: Array,
     ) -> list[Array]:
-        # Compute `f_extrema` at the radii v together. Every element equals the
-        # element computed at its radius alone. The starting points, the
-        # bisection, the merged runs and the removal of duplicates carry the
-        # index of their radius. Only the knots in `needed` start intervals.
+        # Compute `f_extrema` at the radii v together, with the index s of its radius
+        # beside every point and interval, and the same result as for one radius alone.
         tmax = np.arccosh(self.R_t / v)
         a2, sg = self.RA * self.RA, self.SGN
         sp_left = getattr(sp, "left", sp)
@@ -588,10 +602,8 @@ class EllipseRoute:
         def parts(
             t: Array, s: Array, end: bool = False
         ) -> tuple[Array, Array, Array, Array]:
-            # The clip to the knots takes the rounding of the end point to the
-            # last knot: R_2D cosh(arccosh(R_t / R_2D)) can exceed R_t by one
-            # unit in the last place. A line of sight that leaves the knots
-            # raises ResultError in `f_extrema_many`.
+            # Clip ln r to the range of the knots of the potential's spline.
+            # --> R_2D cosh(arccosh(R_t / R_2D)) can exceed R_t by a rounding error.
             r2d, r2s = v[s], v[s] * v[s]
             y = np.clip(
                 np.log(r2d) + np.log1p(2.0 * np.sinh(0.5 * t) ** 2), sp.x[0], sp.x[-1]
@@ -610,9 +622,8 @@ class EllipseRoute:
 
         m_r = v.size
         idx = np.arange(m_r)
-        # The starting points are t = 0, t_max, the needed knots between them,
-        # and the turning point of gamma where SGN > 0. Each starting point
-        # carries the index of the knot interval that the point starts.
+        # Collect the starting points: t = 0, t_max, the needed knots between them and,
+        # where SGN > 0, the turning point of gamma, each with its knot interval.
         s_kn = np.repeat(idx, n_kn)
         pos = np.arange(s_kn.size) - np.repeat(np.cumsum(n_kn) - n_kn, n_kn)
         k_kn = needed[np.repeat(i0, n_kn) + pos]
@@ -637,18 +648,17 @@ class EllipseRoute:
         te, st, kt = te[keep], st[keep], kt[keep]
         pair = st[1:] == st[:-1]
         a, b, s = te[:-1][pair], te[1:][pair], st[:-1][pair]
-        # An interval inside a knot interval that `_live_bound` drops would fail
-        # the first bound test below. Such an interval is not formed.
+        # Drop the intervals inside a knot interval that `_live_bound` drops.
+        # --> The test of the bisection below would drop them too.
         can = self._live_bound(sp)
         ja = np.clip(kt[:-1][pair], 0, can.size - 1)
         alive = can[ja]
         a, b, s, ja = a[alive], b[alive], s[alive], ja[alive]
         if sg and a.size:
-            # At the interval's own radius, gamma is monotone on each side of
-            # its turning point x_t where SGN > 0, and increases below a^2
-            # where SGN < 0. The largest gamma over the knot interval and its
-            # neighbors therefore lies at an end or at x_t. An interval that
-            # holds a pole of gamma is kept.
+            # Drop the intervals where a bound on s' + gamma, at the R_2D of the
+            # interval, is negative by more than a rounding margin.
+            # --> Where SGN > 0, gamma increases up to x = `xt` and decreases above
+            #     it, so its largest value is at an end of [xl, xh] or at `xt`.
             top_nb = self._top if self._top is not None else np.full(can.size, np.inf)
             r2s = v[s] * v[s]
             xl = kn[np.clip(ja - 1, 0, kn.size - 1)] ** 2
@@ -664,9 +674,10 @@ class EllipseRoute:
                 xt = np.sqrt(np.maximum((a2 - r2s) * a2, 0.0))
                 gmax = np.where(xh <= xt, gam(xh), np.where(xl >= xt, gam(xl), gam(xt)))
             else:
-                # Where SGN < 0, gamma increases for x below a^2 and has poles at
-                # x = a^2 and x = a^2 + R_2D^2. Above a^2 + R_2D^2, gamma is
-                # positive and decreasing, and q <= 0.
+                # Bound gamma by its value at the upper end below its poles, at the
+                # lower end above them, and by infinity otherwise.
+                # --> Where SGN < 0, gamma has poles at x = a^2 and a^2 + R_2D^2,
+                #     increases below them and decreases above them.
                 gmax = np.where(
                     xh < a2,
                     gam(xh),
@@ -693,7 +704,7 @@ class EllipseRoute:
             if not a.size or lev == n_bisect:
                 break
             m = 0.5 * (a + b)
-            # An interval whose midpoint equals an end in doubles is final.
+            # Finish an interval whose midpoint rounds to one of its ends.
             ok = (m > a) & (m < b)
             fin_a = np.concatenate([fin_a, a[~ok]])
             fin_b = np.concatenate([fin_b, b[~ok]])
@@ -751,7 +762,7 @@ class EllipseRoute:
             return np.full(r2.shape, np.nan)
         return np.sqrt(2.0 * np.maximum(self.model.p0_top - self.psi(r2), 0.0))
 
-    # The breaks and the layout of a row.
+    # Compute the breaks and the layout of a row.
 
     def breaks(self, r2d: float) -> tuple[list[float], float, float, float, float, int]:
         """Return the velocity breaks and the layout of the row at `r2d`.
@@ -792,8 +803,8 @@ class EllipseRoute:
 
         The result is the tuple (V, w, br, v_esc, V_k, V_end, V_rad, code),
         with br to code as in `breaks`. The nodes V cover :math:`V \ge 0` and are
-        ordered by panel, then sub-panel, then node. The outer edges of each
-        panel equal the break values exactly.
+        ordered by subinterval, then by part of the subinterval, then by node.
+        The outer edges of each subinterval equal the break values exactly.
 
         Raises
         ------
@@ -852,7 +863,7 @@ class EllipseRoute:
             )
 
         def f_end_many(r2d: Array, t: Array) -> Array:
-            # f at each pair (R_2D, t), equal to f computed for one radius alone.
+            # Compute f at each pair (R_2D, t).
             r, u = r2d * np.cosh(t), r2d * np.sinh(t)
             q = self.q_of(r)
             return 2.0 * self.psi(r) * (r2d * r2d + q * u * u) / (q * r * r)
@@ -886,10 +897,8 @@ class EllipseRoute:
             return np.sqrt(np.maximum(best, 0.0)), tb
 
         vk = np.sqrt(np.maximum(f_end(np.zeros((len(r2), 1)))[:, 0], 0.0))
-        # V_end takes f at t = 0, at the extrema of each radius and at the end
-        # of each line of sight, for all radii together. Each radius takes the
-        # first largest value of f. A NaN value of f is taken first, as
-        # np.argmax takes a NaN.
+        # Set V_end from the first largest value of f at t = 0, at the extrema and at
+        # t_max, for all radii together. A NaN value of f is taken first.
         ext = self.f_extrema_many(r2)
         pieces: list[Array] = []
         for e, tm in zip(ext, tmax.tolist(), strict=True):
@@ -925,8 +934,9 @@ class EllipseRoute:
 
         The candidate breaks are V_k and V_rad inside their kept ranges
         (`vk_break`, `vrad_break`), V_edge and V_c. The lattice then drops each
-        candidate whose panel the lattice does not resolve (`Lattice.resolved_breaks`).
-        The code orders the remaining breaks (`Lattice.layout_code`).
+        candidate whose subinterval the lattice does not resolve
+        (`Lattice.resolved_breaks`). The code orders the remaining breaks
+        (`Lattice.layout_code`).
         """
         vk, vend, vr = self.breaks_many(r2d_arr)
         k_, r_, e_, c_ = self.lattice.resolved_breaks(
@@ -983,7 +993,7 @@ class EllipseRoute:
         gap between neighboring velocity nodes over the value of the upper
         node. A row is stored where three conditions hold: `breaks` raises no
         ResultError with the marker BREAK_PAST_END; the gap is at least
-        RB_MIN_GAP; and no graded side of a panel needs more layers than
+        RB_MIN_GAP; and no graded side of a subinterval needs more layers than
         `l_max` allows. The reason is empty for a stored row, and states the
         failed condition otherwise.
 
@@ -1032,10 +1042,10 @@ class EllipseRoute:
                     return (
                         False,
                         gap,
-                        f"the panel [{nm[i]}, {nm[i + 1]}], whose width over {side} "
-                        f"is {w / v:.3e} and which needs {need} layers toward "
-                        f"{side}, more than the {l_max(w / v, self.rules)} layers "
-                        f"that double precision resolves",
+                        f"the velocity subinterval [{nm[i]}, {nm[i + 1]}], whose width "
+                        f"over {side} is {w / v:.3e} and which needs {need} layers "
+                        f"toward {side}, more than the {l_max(w / v, self.rules)} "
+                        f"layers that double precision resolves",
                     )
         return True, gap, ""
 
@@ -1048,8 +1058,8 @@ class EllipseRoute:
         between neighboring points of the set formed by the first radius of
         `rs`, the R-breaks and the last radius of `rs`. Two neighboring
         samples are compared where both samples have one layout code and the
-        merged break lies in one panel at both samples. The merged break
-        crosses every velocity node of the panel that lies between the
+        merged break lies in one subinterval at both samples. The merged break
+        crosses every velocity node of the subinterval that lies between the
         break's positions at the two samples. Each crossing is bisected
         ``rules.rb_bisect`` times in :math:`R_{\rm 2D}`. Each crossing radius becomes an
         R-break, where the slope of D in :math:`R_{\rm 2D}` may jump.
@@ -1165,7 +1175,7 @@ class EllipseRoute:
             same = (xm < node_xi) == below
             lo, hi = np.where(same, mid, lo), np.where(same, hi, mid)
         rx = np.sqrt(lo * hi)
-        # A crossing of V_rad or V_k outside its kept ranges is no R-break.
+        # Drop the crossings of V_rad or V_k outside the kept ranges.
         one = np.ones(len(rx))
         kept = {"r": self.vrad_break(rx, one), "k": self.vk_break(rx, one)}
         split = np.array(
@@ -1276,17 +1286,13 @@ class EllipseRoute:
         rb, _, rb_code = changes(self.layout_many, rs, lay)
         lr_ = self.raw_layout_many(rs)
         raw = changes(self.raw_layout_many, rs, lr_)
-        # Between two samples the layout can leave a code and return to the code
-        # of the far sample, for example the codes 3, 2, 4, 2. The bisection
-        # finds only the first change of such a sequence. The layout changes
-        # where a raw break changes, where a kept range ends, or where the
-        # lattice merges a break near a raw change or a range end. The raw
-        # changes and the ends of the kept ranges cut the samples into
-        # intervals. The layout is read at the midpoint of each interval next
-        # to such a cut, and compared with the code that the changes found so
-        # far give at the midpoint. Where the two codes differ, the changes
-        # between the two samples around the midpoint are searched again with
-        # the midpoint added.
+        # Look for layout changes that the bisection between two samples misses, where
+        # the layout leaves a code and returns to it.
+        # 1. Cut the samples at the raw changes and at the ends of the kept ranges.
+        # 2. Compare the layout at the midpoint of each interval next to such a cut
+        #    with the code that the changes found so far give there.
+        # 3. Where they differ, search the changes between the two samples again, with
+        #    the midpoint added.
         ends = [
             x
             for ranges in (self.vk_kept, self.vrad_kept)
@@ -1393,8 +1399,8 @@ class EllipseRoute:
             log.debug(
                 "The table drops %d candidate projected radii, of which %d are base "
                 "radii. At each dropped radius, two velocity nodes are "
-                "closer than RB_MIN_GAP, or a graded side of a velocity panel needs "
-                "more layers than double precision resolves.",
+                "closer than RB_MIN_GAP, or a graded side of a velocity subinterval "
+                "needs more layers than double precision resolves.",
                 len(bad),
                 len(badb),
             )
@@ -1407,7 +1413,7 @@ class EllipseRoute:
                 )
         return ok
 
-    # The row.
+    # Compute the row.
 
     def supports(self, r2d: float, va: Array) -> tuple[Array, Array, Array]:
         """Return the intervals in t where Q_c > 0, for every velocity of `va`.
@@ -1534,10 +1540,11 @@ class EllipseRoute:
 
         Each support interval maps to xi in [0, 1] by
         ``t = t_lo + (t_hi - t_lo) sin^2(pi xi / 2)``. The rule in xi has
-        `n_panels` equal Gauss-Legendre panels of ``rules.t_nodes`` nodes.
-        Where `n_lay` is positive, `n_lay` panels graded toward xi = 0 at the
-        ratio ``rules.t_ratio`` replace the first panel. The pieces of an
-        interval that `cut` marks take ``max(n_panels // 2, 1)`` panels.
+        `n_panels` equal Gauss-Legendre subintervals of ``rules.t_nodes``
+        nodes. Where `n_lay` is positive, `n_lay` subintervals graded toward xi
+        = 0 at the ratio ``rules.t_ratio`` replace the first subinterval. The
+        pieces of an interval that `cut` marks take ``max(n_panels // 2, 1)``
+        subintervals.
 
         With `collect`, the function appends the reads of `plane` to
         `collect`. Each read of F or G carries the index into `va` of its
@@ -1593,7 +1600,7 @@ class EllipseRoute:
             for kind, at, k, w in nodes:
                 if kind in ("F", "G"):
                     collect.append((kind, velocity[at], k, weight[at][:, None] * w))
-            # The node pairs, with the layer groups and angle counts of `plane`.
+            # Record the node pairs, with the layer groups and angle counts of `plane`.
             pairs = dict(
                 r2d=r2d,
                 u=u_pairs,
@@ -1620,31 +1627,31 @@ class EllipseRoute:
         r"""Return :math:`D(R_{\rm 2D}, V)` at the velocities `v` of the row at `r2d`.
 
         The velocities `v` may have either sign. D is computed at the distinct
-        values of |V|. Each level of the rule in t doubles the panel count and
-        adds ``rules.t_layers`` graded panels toward the lower end of each
-        support interval, up to ``rules.t_levels`` doublings. The doubling
-        stops once the change of the row from the previous level is at most
-        T_TOL in two tests. With the row's weights `w`, the L1 test takes the
-        weighted sum of the changes over the weighted sum of |D|, and the
-        pointwise test takes the largest relative change at the nodes where
-        |D| exceeds :math:`10^{-12}` times the largest |D|. With `w`, a velocity
-        is recomputed at the next level only while its own relative change
-        exceeds T_TOL. Without `w`, both tests take the largest change over
-        the largest |D|.
+        values of |V|. Each level of the rule in t doubles the subinterval
+        count and adds ``rules.t_layers`` graded subintervals toward the lower
+        end of each support interval, up to ``rules.t_levels`` doublings. The
+        doubling stops once the change of the row from the previous level is at
+        most T_TOL in two tests. With the row's weights `w`, the L1 test takes
+        the weighted sum of the changes over the weighted sum of |D|, and the
+        pointwise test takes the largest relative change at the nodes where |D|
+        exceeds :math:`10^{-12}` times the largest |D|. With `w`, a velocity is
+        recomputed at the next level only while its own relative change exceeds
+        T_TOL. Without `w`, both tests take the largest change over the largest
+        |D|.
 
-        On a Type I model, the first level adds graded panels until the outer
-        edge of the innermost graded panel lies at or below
+        On a Type I model, the first level adds graded subintervals until the
+        outer edge of the innermost graded subinterval lies at or below
         ``t_a = arcsinh(R_a / R_2D)``. That edge is mapped to t on [0, t_m],
         with t_m the largest upper end of the support intervals.
 
-        `report`, where given, receives the panel count, the node count, the
-        changes, the convergence flag, the test that passed last (`T_SET_BY`)
-        and the layer counts. `trace`, where given, receives at each level the
-        panel count, the layer count and the mask of the velocities computed at
-        that level. With `collect`, each level's reads (`_row_at`) are kept
-        for the velocities whose value comes from that level. Each kept read
-        equals the read that `_row_at` at the level collects on the kept velocities
-        alone.
+        `report`, where given, receives the subinterval count, the node count,
+        the changes, the convergence flag, the test that passed last
+        (`T_SET_BY`) and the layer counts. `trace`, where given, receives at
+        each level the subinterval count, the layer count and the mask of the
+        velocities computed at that level. With `collect`, each level's reads
+        (`_row_at`) are kept for the velocities whose value comes from that
+        level. Each kept read equals the read that `_row_at` at the level
+        collects on the kept velocities alone.
         """
         rr = self.rules
         va, inv = np.unique(
@@ -1653,8 +1660,8 @@ class EllipseRoute:
         jv, tl, th = self.supports(r2d, va)
         jv, tl, th, cut = self.l0_split(r2d, va, jv, tl, th)
         tm = float(th.max()) if th.size else 0.0
-        # On a Type I model, the graded panels of level 0 reach t at or below
-        # t_a = arcsinh(R_a / R_2D), with at most 400 layers.
+        # Count the graded subintervals of level 0 that bring the first subinterval to t
+        # at or below t_a = arcsinh(R_a / R_2D), up to 400, on a Type I model.
         n0 = 0
         if self.SGN > 0.0 and np.isfinite(self.RA) and tm > 0.0:
             t_a = float(np.arcsinh(self.RA / r2d))
@@ -1669,9 +1676,8 @@ class EllipseRoute:
             ):
                 n0 += 1
         n_p, n_lay = rr.t_panels, n0
-        # `level` holds the reads of the last level computed, and `computed`
-        # marks the velocities that the last level computed. The reads of a level
-        # are kept for the velocities of that level that no later level computes.
+        # Collect in `level` what the last level computed evaluates, and mark its
+        # velocities in `computed`.
         level: list[tuple[Any, ...]] = []
         d = self._row_at(
             r2d,
@@ -1818,9 +1824,14 @@ class EllipseRoute:
         and each group is integrated by `_plane_s`.
 
         With `collect`, the function appends four kinds of reads to
-        `collect`. A read ``("F", pairs, K, W)`` gives the value at each pair
-        as the sum over the pair's row of W F(K). A read
-        ``("G", pairs, Q_c, W)`` gives the value at each pair as W G(Q_c). A
+        `collect`. A read ``("F", pairs, KU, W)`` gives the value at each
+        pair as the sum over the pair's row of W F(K), with K = ``KU[..., 0]``
+        and F read by the depth u = ``KU[..., 1]`` where u is finite, as the
+        route reads it. A read ``("G", pairs, QD, W)`` gives the value at each
+        pair as W G(Q_c), with Q_c = ``QD[..., 0]`` and G read by the depth
+        dqc = ``QD[..., 1]`` where dqc is finite. Each value and its depth sit
+        side by side on the last axis, so the reads of a row joined in order
+        do not depend on how the row's reads are split. A
         read ``("S", pairs, None, (k0, ka, kb, kq, m, nphi))`` gives the layer
         counts of a group. A read ``("K", pairs, None, index)`` gives the
         index of the angle count of each node, -1 where the node is not read.
@@ -1832,7 +1843,7 @@ class EllipseRoute:
         a = 1.0 + q * (u / r2d) ** 2
         kinetic = 0.5 * q * v * v * r * r / (r2d * r2d + q * u * u)
         qc = np.maximum(self.psi(r) - kinetic, 0.0)
-        # The depth of Q_c below P0, from the depth of the potential
+        # Form the depth of Q_c below P0: the depth of the potential
         # (`PotentialReading.depth`) plus the kinetic term.
         depth = getattr(self.psi, "depth", None)
         dqc = depth(r) + kinetic if depth is not None else np.full(len(u), np.nan)
@@ -1840,14 +1851,21 @@ class EllipseRoute:
         if not self.lfac:
             if collect is not None:
                 at = np.arange(len(u))
-                collect.append(("G", at, qc[:, None], (jac * 2.0 * np.pi)[:, None]))
+                collect.append(
+                    (
+                        "G",
+                        at,
+                        np.stack((qc[:, None], dqc[:, None]), axis=-1),
+                        (jac * 2.0 * np.pi)[:, None],
+                    )
+                )
             return jac * 2.0 * np.pi * df.G(qc, dqc)
         v = np.broadcast_to(np.asarray(v, dtype=np.float64), np.shape(u))
         with np.errstate(divide="ignore", invalid="ignore"):
             s0 = np.where(u > 0.0, v * v * r * r / (2.0 * a * u * u), np.inf)
         split = np.where((s0 >= 0.0) & (s0 < qc), s0, 0.5 * qc)
-        kp = self._s_layers(r2d, r, q, u, v, qc, split, m, k0)
-        ka, kb = self._ks_layers(r2d, r, q, u, v, qc, split, s0, m, ks)
+        kp = self._s_layers(r2d, r, q, u, v, qc, dqc, split, m, k0)
+        ka, kb = self._ks_layers(r2d, r, q, u, v, qc, dqc, split, s0, m, ks)
         key = (kp * 1000 + ka) * 1000 + kb
         out = np.empty(len(u))
         for k in np.unique(key):
@@ -1903,17 +1921,18 @@ class EllipseRoute:
     ) -> Array:
         r"""Return the (s, phi) quadrature of `plane` on pairs that share layers.
 
-        Piece a covers s in [0, split] on the panels of
-        ``seg_unit(k0, ksa)``. Piece b covers s in [split, Q_c] on the panels
-        of ``seg_unit(ksb, kq)``. Where :math:`0 < \beta_{\rm c} < 1`, the
-        first panel of piece b is mapped by ``s - split = d w^p`` with
-        :math:`p = 1/(1 - \beta_{\rm c})`. Where `EllipseDF.zero_map` asks,
-        the last panel of piece b is mapped so that the map carries
-        :math:`F \sim K^p` at K = 0 exactly. Piece a reads F by the depth
-        ``dqc + s`` at the values K = Q_c - s above half the end value of
-        the DF. `dqc` is the depth of Q_c below P0, NaN where the potential
-        gives no depth. With `collect`, the function appends the reads of
-        `plane`.
+        Piece a covers s in [0, split] on the subintervals of
+        ``seg_unit(k0, ksa)``. Piece b covers s in [split, Q_c] on the
+        subintervals of ``seg_unit(ksb, kq)``. Where
+        :math:`0 < \beta_{\rm c} < 1`, the first subinterval of piece b is
+        mapped by ``s - split = d w^p`` with :math:`p = 1/(1 - \beta_{\rm c})`.
+        Where `EllipseDF.zero_map` asks, the last subinterval of piece b is
+        mapped so that the map carries :math:`F \sim K^p` at K = 0 exactly.
+        Pieces a and b read F by the depth ``dqc + s`` at the values K = Q_c -
+        s above half the end value of the DF (on piece b, K is formed as
+        ``(Q_c - split)(1 - x)`` and ``s = Q_c - K``). `dqc` is the depth of
+        Q_c below P0, NaN where the potential gives no depth. With `collect`,
+        the function appends the reads of `plane`.
         """
         df = self._df()
         rr = self.rules
@@ -1968,10 +1987,9 @@ class EllipseRoute:
         c3a = 2.0 / q
         pre = jac * 2.0 * r ** (-2.0 * self.BC)
         out = np.empty(len(u))
-        # The numpy rule forms a block of shape (s nodes, angle nodes) for each
-        # pair, so a chunk of pairs is sized by both counts. The JAX kernel and
-        # the closed form form no such block, so a chunk is sized by the s
-        # nodes alone.
+        # Set the number of pairs in one chunk from the number of s nodes, and for
+        # `lam_rule` also from the number of angle nodes.
+        # --> Only `lam_rule` forms an array of s nodes times angle nodes per pair.
         step = max(
             1, rr.chunk // (ns * (1 if (self.lam_closed or rr.kernel) else nphi))
         )
@@ -1982,9 +2000,7 @@ class EllipseRoute:
             s = sp * sa + rest * sb
             ws = sp * wa_ + rest * wb_
             k_s = np.where(isb[None, :], rest * omb_all[None, :], qc[sl, None] - s)
-            u_s = np.where(
-                ~isb[None, :] & (k_s > 0.5 * df.Qend), dqc[sl, None] + s, np.nan
-            )
+            u_s = np.where(k_s > 0.5 * df.Qend, dqc[sl, None] + s, np.nan)
             fs = df.F(k_s, u_s) if np.any(np.isfinite(u_s)) else df.F(k_s)
             c1 = c1a[sl, None]
             c2 = c2a[sl, None] * np.sqrt(s)
@@ -2065,5 +2081,5 @@ class EllipseRoute:
             if collect is not None:
                 at = np.arange(len(u))[sl]
                 weight = pre[sl, None] * ws * np.where(ws > 0.0, lam_v, 0.0)
-                collect.append(("F", at, k_s, weight))
+                collect.append(("F", at, np.stack((k_s, u_s), axis=-1), weight))
         return out

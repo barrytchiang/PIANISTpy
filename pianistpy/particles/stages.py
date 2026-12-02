@@ -64,14 +64,14 @@ from ..typing import Array
 from ..validation import Check, ValidationReport
 from .velocity import build_velocity_table
 
-# Relative tolerance within which a user-specified r_sample counts as the
-# profile's last radius: an r_sample within a factor of 1 +/- 1e-12 of the last
-# radius is sampled to the last radius, so an r_sample equal to the last radius
-# up to rounding is accepted and is not interpolated.
+# Treat an r_sample within this relative tolerance of the profile's last radius as
+# the last radius.
+# --> An r_sample that differs from the last radius only by rounding error is
+#     accepted, and the profile is not interpolated at r_sample.
 PROFILE_END_SLACK = 1e-12
-# The channel of a particle's random key from which each random variable is
-# drawn. Each variable has a channel of its own, so the numbers of one variable
-# do not depend on which other variables a draw uses.
+# Assign each random variable its own channel of a particle's random key.
+# --> The random numbers of one variable then do not depend on which other variables
+#     a draw uses.
 RNG_CHANNELS = dict(
     radius=0,
     velocity_magnitude=1,
@@ -81,28 +81,22 @@ RNG_CHANNELS = dict(
     velocity=5,
     component=6,
 )
-# Smallest argument of a logarithm, and smallest norm of a direction, in the
-# draws. The floor 1e-300 keeps the logarithm and the division finite where a
-# uniform number is 0 or 1 and in the branch of jnp.where that a draw discards;
-# at every other uniform number the floor changes no value.
+# Bound the arguments of logarithms, and the norms and radii used as divisors, from
+# below in the draws.
+# --> The logarithm and the division stay finite for an argument of zero, also in
+#     the branch of jnp.where that is not selected.
 LOG_ARGUMENT_MIN = 1e-300
-# The velocity rebuilt from a particle's position and velocity arrays must
-# satisfy the draw's bound v^2 + sigma xi v_t^2 <= 2 Psi within BOUND_SAFETY
-# times the bound's rounding floor eps (1 + xi), where eps is the spacing of
-# doubles at 1 and xi = (r / r_a)^2. BOUND_SAFETY = 1 accepts an excess up to
-# the rounding floor itself.
+# Set the factor by which `validate_particles` multiplies the rounding error
+# eps (1 + xi) that it allows in v^2 + sigma xi v_t^2 relative to 2 Psi.
+# --> eps is the float64 machine epsilon and xi = (r / r_a)^2.
 BOUND_SAFETY = 1.0
 
 
-# Number of bisection halvings that find the logit of the mass fraction at a
-# radius bound. The logit spans about 83, twice ln(1e18) for
-# sampling["tail_mass_min"] = 1e-18, and 100 halvings shrink an interval of
-# width 83 below the spacing of doubles at every point of the logit's span.
+# Set the number of bisections that find the logit of the mass fraction at a radius
+# bound (`_radius_bounds_kernel`).
 RADIUS_BOUND_HALVINGS = 100
-# Number of bisection halvings that find the logit of the velocity number at a
-# velocity bound. The logit spans the velocity table's lambda_u range, also twice
-# ln(1e18), so 100 halvings also shrink the interval below the spacing of
-# doubles.
+# Set the number of bisections that find the logit of the velocity number at a
+# velocity bound (`_velocity_bounds_kernel`).
 VELOCITY_BOUND_HALVINGS = 100
 
 
@@ -357,8 +351,9 @@ def radius_table(
         )
         t = 0.5 ** np.arange(1, int(math.ceil(math.log2(q_0 / q_min))) + 2)
         t2, t3 = t * t, t * t * t
-        # The last interval's cubic Hermite interpolant of 1 - u in r_e - r,
-        # with 1 - u = 0 at r_e.
+        # Evaluate, at the distances t d_0 from the edge r_e, the cubic Hermite
+        # interpolant of 1 - u in r_e - r on the last interval (q_k) and the slope
+        # of the interpolant (g_k); 1 - u is 0 at r_e.
         q_k = (
             (t3 - 2 * t2 + t) * d_0 * g_e
             + (-2 * t3 + 3 * t2) * q_0
@@ -389,9 +384,9 @@ def radius_table(
     lambda_end = -math.log(sampling["tail_mass_min"])
     lambda_u = np.linspace(-lambda_end, lambda_end, sampling["n_radius_nodes"])
     s, _ = hermite_inverse(lambda_u, s_n, lambda_n, dlambda_ds_n)
-    # The exact slope of the inverse: du/dr between the profile's radii comes
-    # from linear interpolation of ln(du/dr) in s, and beyond the first and the
-    # last profile radius the slope is the end radius's slope.
+    # Form the slope ds/dlambda of the inverse from du/dr, with ln(du/dr)
+    # interpolated linearly in s between the nodes s_n; below the first and above
+    # the last of the nodes s_n use the slope of the end node.
     u_t, q_t = 1.0 / (1.0 + np.exp(-lambda_u)), 1.0 / (1.0 + np.exp(lambda_u))
     r_t, d_t = r_edge / (1.0 + np.exp(-s)), r_edge / (1.0 + np.exp(s))
     g_t = np.exp(np.interp(s, s_n, np.log(g_n)))
@@ -1086,8 +1081,9 @@ def velocity_bounds(
         )
         return special.expit(np.asarray(lam))
 
-    # Each bound's bisection runs only where some radius needs the bound; the
-    # whole distribution, v_lo = 0 and v_hi infinite, needs neither bisection.
+    # Run the bisection of each bound only where some radius needs the bound.
+    # --> The whole distribution, v_lo = 0 and v_hi infinite, needs neither
+    #     bisection.
     below, beyond = x_lo <= ends[0], x_hi >= ends[1]
     u_lo = np.where(below, 0.0, variate(x_lo) if not np.all(below) else 0.0)
     u_hi = np.where(beyond, 1.0, variate(x_hi) if not np.all(beyond) else 1.0)
@@ -1203,8 +1199,10 @@ def _psi_kernel(
         log_p = jnp.where(
             above, y_nodes[n - 1] + m_nodes[n - 1] * (x - x_nodes[n - 1]), inside
         )
-        # Inside the first radius, the inner depth series; the series is
-        # evaluated at the first radius elsewhere, so that no power overflows.
+        # Evaluate the potential inside the first radius from the inner depth
+        # series.
+        # --> Elsewhere the argument r_series of the series is set to the first
+        #     radius, so that no power overflows.
         r_series = jnp.where(below, r_i, jnp.exp(x_nodes[0]))
         depth = jnp.sum(inner_c * r_series**inner_p)
         psi = jnp.where(below, p_0 - depth, jnp.exp(log_p))

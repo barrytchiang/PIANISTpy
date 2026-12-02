@@ -6,20 +6,19 @@ import numpy as np
 
 from ..typing import Array, ArrayLike
 
-# Number of bisections of a root's bracket in hermite_inverse. Sixty halvings
-# shrink the bracket's width by the factor 2^-60, about 8.7e-19, which is
-# below the relative spacing 2^-52 of doubles. The bisection thereby serves
-# the 1e-6 bound with a wide margin.
+# Set the number of bisections of the bracket of a root in `hermite_inverse`.
+# --> Each bisection halves the bracket, and 2^-60 is below the float64 machine
+#     epsilon, 2^-52.
 BISECTIONS = 60
-# Number of Newton steps that refine the bisection's midpoint toward the root
-# of the interpolant.
+# Set the number of Newton steps that refine the midpoint of the final bracket in
+# `hermite_inverse`.
 NEWTON_STEPS = 2
-# The Newton step divides by the interpolant's slope, which is clamped from
-# below at SLOPE_MIN so that a zero slope gives no division by zero.
+# Bound the slope by which the Newton step in `hermite_inverse` divides from below.
+# --> A slope of zero then gives no division by zero.
 SLOPE_MIN = 1e-300
-# A Newton step is taken only when the step's size is below the width of the
-# final bracket plus BRACKET_SLACK, so that a Newton step never moves a root
-# out of the root's bracket by more than BRACKET_SLACK.
+# Take a Newton step in `hermite_inverse` only if the size of the step is below the
+# width of the final bracket plus this value.
+# --> A larger step could move the estimate of the root far out of the bracket.
 BRACKET_SLACK = 1e-12
 
 

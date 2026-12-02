@@ -290,6 +290,13 @@ def test_the_mass_scale_through_the_bin_edges(case):
     # length scale is NaN.
     assert float(function(scale=[MASS_0, 0.9 * R_0])) == -np.inf
     assert np.isnan(np.asarray(jax.grad(lambda s: function(scale=s))(scale))[1])
+    # At the other length scale the log-likelihood is minus infinity, and the
+    # gradient there is zero in every entry, as for every other point of
+    # minus infinity.
+    other = jnp.asarray([MASS_0, 0.9 * R_0])
+    np.testing.assert_array_equal(
+        np.asarray(jax.grad(lambda s: function(scale=s))(other)), 0.0
+    )
 
 
 def test_a_free_component_with_binned_data_is_refused_with_cause(case):

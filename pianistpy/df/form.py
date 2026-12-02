@@ -36,11 +36,11 @@ from ..profiles import DoublePowerLaw
 from .inversion import interior_point, order_pair
 from .stages import InversionForm, KGrid, PotentialDensityPair
 
-# The integer code of each row form in `InversionForm.form`.
+# Number the row forms of `InversionForm.form`.
 FORMS = {"local": 0, "surface": 1, "general": 2}
-# For an unbounded outer end, the rows with K at or above
-# OUTER_FROM_FACTOR times the table's first K leave the surface form for
-# the general form.
+# Use the general form instead of the surface form, at an unbounded outer end,
+# for the rows with K at or above this factor times the smallest K of the
+# table.
 OUTER_FROM_FACTOR = 10.0
 
 

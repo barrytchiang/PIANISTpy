@@ -37,19 +37,17 @@ from scipy.special import gamma as gamma_function
 
 from ..typing import Array, ArrayLike
 
-# The argument x from which `scaled_upper_gamma` sums the asymptotic series
-# in 1/x, for orders s outside (-1, 0). Below SERIES_ARGUMENT_MIN,
-# `scaled_upper_gamma` uses the regularized incomplete gamma function for
-# s > 0, the exponential integral for s = 0, and the recurrence in s for
-# s <= -1. The asymptotic series sums at most SERIES_TERMS_MAX terms, and the
-# series about s = 0 at most SERIES_TERMS_MAX - 1 terms.
+# Use the asymptotic series in 1/x of `scaled_upper_gamma` from this argument x
+# on, for orders s outside (-1, 0).
 SERIES_ARGUMENT_MIN = 30.0
+# Limit the asymptotic series to this many terms, and the series about s = 0 to
+# one term fewer.
 SERIES_TERMS_MAX = 80
-# For an order -1 < s < 0, the continued fraction is used from the argument
-# FRACTION_ARGUMENT_MIN up, and the series about s = 0 below
-# FRACTION_ARGUMENT_MIN. The continued fraction takes at most
-# FRACTION_TERMS_MAX - 1 modified Lentz steps.
+# Use the continued fraction of `_scaled_upper_gamma_small_order` from this
+# argument x on, and the series about s = 0 below this x, for orders -1 < s <
+# 0.
 FRACTION_ARGUMENT_MIN = 1.0
+# Limit the continued fraction to one step fewer than this number.
 FRACTION_TERMS_MAX = 500
 
 
@@ -185,9 +183,9 @@ def scaled_upper_gamma(s: float, x: ArrayLike) -> Array:
     """
     x = np.atleast_1d(np.asarray(x, dtype=np.float64))
     out = np.empty(x.shape)
-    # For an order -1 < s < 0, the continued fraction serves every argument
-    # from FRACTION_ARGUMENT_MIN up, so the asymptotic series is never used
-    # at orders -1 < s < 0.
+    # Select the arguments that do not use the asymptotic series.
+    # --> For an order -1 < s < 0, `_scaled_upper_gamma_small_order` covers
+    #     every argument.
     small = (x < SERIES_ARGUMENT_MIN) | (-1.0 < s < 0.0)
     if np.any(small):
         x_small = x[small]

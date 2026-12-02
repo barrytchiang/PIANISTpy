@@ -52,35 +52,30 @@ from .stages import INNER_DISK_TOLERANCE
 
 PROJECTED_KEYS = ("v_table", "window", "radius_quadrature", "row_norm", "annulus_cut")
 
-# The mechanics of the sampler. The LosTable's stencil (PanelTable)
-# interpolates the velocity distributions between the table's rows of
-# projected radius. The stencil uses a Lagrange polynomial, in the stencil's
-# own variable of a stretch (PanelTable._coord), through a set of
-# PanelTable.order successive rows. The set of rows shifts by one row at
-# fixed radii, so the interpolant is one smooth function between two
-# successive shifts. _Part cuts the annulus into stretches at the table's
-# radius breaks (R_breaks). _Stretch cuts each stretch into pieces at the
-# radii where the set of rows shifts. Every table of the sampler is
-# interpolated inside one piece only.
+# Cut the annulus into pieces for the interpolation between the rows of the
+# LosTable: `_Part` cuts it at PanelTable.R_breaks, and `_Stretch` at the radii
+# where the set of PanelTable.order rows used by the interpolation shifts.
+# --> The interpolation is smooth only between two such radii.
 
-# The nodes in lambda_u = ln(u / (1 - u)) cover [-LAMBDA_END, LAMBDA_END].
-# Beyond LAMBDA_END, u or 1 - u is below 1e-12, and the table of s continues
-# linearly with the slope at the end node.
+# Set the end of the nodes in lambda_u = ln(u / (1 - u)).
+# --> Beyond the end, the table of s continues linearly.
 LAMBDA_END = 28.0
-# The node count in lambda_u starts at 33 and doubles (n to 2 n - 1) up to
-# 1025, until the Hermite interpolant of s meets 1e-6 at the midpoints.
+# Set the first and the largest node count in lambda_u. The count n goes to
+# 2 n - 1 until, at the midpoints between the nodes, the cumulative probability
+# of the interpolated velocity differs from u by at most TIER_BOUNDS[0], or the
+# largest count is reached.
 N_LAMBDA_START, N_LAMBDA_MAX = 33, 1025
-# The node count of a piece starts at 4 and triples up to 108, until the
-# barycentric interpolant across the piece meets 1e-6 at the new nodes.
+# Set the first and the largest node count of a piece. The count is tripled
+# until both `_Piece.err_v` and `_Piece.err_window` are within TIER_BOUNDS[0],
+# or a tripling exceeds the largest count.
 N_PIECE_START, N_PIECE_MAX = 4, 108
-# The Gauss-Legendre node count of the mass integral on each piece, and the
-# node count of the finer rule that checks the mass integral against 1e-6.
+# Set the Gauss-Legendre node counts of the mass integral on each piece and of
+# its check.
 N_RADIUS_GAUSS, N_RADIUS_CHECK = 8, 16
-# The largest number of bracketed Newton steps of one root solve.
+# Set the largest number of bracketed Newton steps of one root solve.
 NEWTON_STEPS = 60
-# The number of radii whose velocity breaks are scanned in one array. Each
-# radius's scan holds the rules' brk_scan points (4001 by default), so
-# CURVE_CHUNK bounds the memory of one scan.
+# Set the number of radii whose velocity breaks are scanned in one array.
+# --> The number bounds the memory of one scan.
 CURVE_CHUNK = 1024
 TINY = np.finfo(np.float64).tiny
 EPS = np.finfo(np.float64).eps
@@ -221,14 +216,15 @@ class _Row:
     stencil interpolates it, with its exact cumulative distribution.
 
     `PanelTable.predict` returns the distribution of the velocity ``|v|`` on
-    ``|v| >= 0`` as values at m Gauss-Legendre nodes on each sub-panel. On a
-    sub-panel, the distribution is the polynomial of degree m - 1 through
-    the m values. An m-point Gauss-Legendre rule integrates the sub-panel's polynomial
-    exactly over a whole sub-panel or over part of a sub-panel. So the
-    cumulative distribution ``H(|v|)`` is exact for the interpolated
-    distribution. ``total`` is the integral of the distribution over
-    ``|v| >= 0``, which is 1/2 for a distribution of ``v`` normalized to 1.
-    ``v_end`` is the largest velocity of the distribution.
+    ``|v| >= 0`` as values at m Gauss-Legendre nodes on each part of the
+    table's velocity subintervals. Each such part is one subinterval of `_Row`.
+    On a subinterval, the distribution is the polynomial of degree m - 1
+    through the m values. An m-point Gauss-Legendre rule integrates the
+    subinterval's polynomial exactly over a whole subinterval and over any
+    range inside a subinterval. So the cumulative distribution ``H(|v|)`` is
+    exact for the interpolated distribution. ``total`` is the integral of the
+    distribution over ``|v| >= 0``, which is 1/2 for a distribution of ``v``
+    normalized to 1. ``v_end`` is the largest velocity of the distribution.
     """
 
     def __init__(self, stencil: PanelTable, route: Any, r: float, curves: dict) -> None:
@@ -250,11 +246,11 @@ class _Row:
         self._tables: dict[int, tuple[Array, Array]] = {}
 
     def _poly(self, k: Array, t: Array) -> Array:
-        """Return the polynomial of sub-panel ``k[i]`` at the unit positions
-        ``t[i]`` on sub-panel ``k[i]``, with the shape (n, q) of `t`.
+        """Return the polynomial of subinterval ``k[i]`` at the unit positions
+        ``t[i]`` on subinterval ``k[i]``, with the shape (n, q) of `t`.
 
-        A unit position is 0 at the sub-panel's lower end and 1 at the
-        sub-panel's upper end.
+        A unit position is 0 at the subinterval's lower end and 1 at the
+        subinterval's upper end.
         """
         dd = t[..., None] - self.xg
         hit = dd == 0.0
@@ -291,7 +287,7 @@ class _Row:
         At a node, ``u = 1 / (1 + exp(-lambda_u))`` is the target value of
         ``H``, and ``v`` is the velocity where ``H(v) = u``. The table holds
         ``s = ln(v / (v_end - v))``. A bracketed Newton solve finds ``v``
-        inside one sub-panel. For ``lambda_u > 0``, the solve measures the
+        inside one subinterval. For ``lambda_u > 0``, the solve measures the
         mass from ``v_end`` downward, so that the solve keeps the relative
         precision of ``1 - u``. The slope ``ds / d lambda_u`` is computed from the
         distribution's value at ``v``. The result is cached by the number of
@@ -316,9 +312,8 @@ class _Row:
         k = np.clip(np.where(top, k_hi, k_lo), 0, n_sub - 1)
         rest = np.where(top, mass - above[k + 1], mass - self.cum[k])
         w = self.width[k]
-        # tau is the unit position inside sub-panel k, measured from the end
-        # of sub-panel k nearer to the end of the distribution the solve
-        # starts from.
+        # Solve for tau, the position in subinterval k, measured from its lower end, or
+        # from its upper end where `top` is True.
         tau, a, b = np.full(len(lam), 0.5), np.zeros(len(lam)), np.ones(len(lam))
         done = np.zeros(len(lam), dtype=bool)
         for _ in range(NEWTON_STEPS):
@@ -453,7 +448,7 @@ class _Stretch:
         and the node count in ``lambda_u``."""
         return len(self.pieces), max(p.n for p in self.pieces), len(self.lam)
 
-    # The interpolants of one piece, built from the rows at the piece's nodes.
+    # Define the interpolants of one piece, built from the rows at its nodes.
 
     def _values(self, piece: _Piece, theta: Array, lam: Array) -> Array:
         """Return the velocity ``|v|`` at the pairs ``(theta[i], lam[i])``, all
@@ -631,9 +626,9 @@ class _Part:
                 f"losvd.outer_mass_share sets; the table is not extrapolated."
             )
         self.r_lo, self.r_hi = max(r_lo, first), min(r_hi, last)
-        # The annulus's mass outside the table's rows, which the sampler cuts
-        # off. Inside the first row, the estimate adds the inner disk of the
-        # surface density, as the aperture calls do.
+        # Estimate the mass that the annulus loses outside the table's rows: all the
+        # mass inside the first row for an annulus that starts inside the first row,
+        # and the mass from the last row to r_hi.
         cut_in = (
             self.surface.inner_disk + self._sigma_mass(self.surface.r_min, first)
             if r_lo < first
@@ -687,8 +682,9 @@ class _Part:
             return 0.0
         t, w = np.polynomial.legendre.leggauss(64)
         t = 0.5 * (t + 1.0)
-        # The map r = a + (b - a) (1 - (1 - t)^2) clusters the nodes at the
-        # upper end b, where Sigma can go as a square root of R_t - R.
+        # Cluster the nodes at the upper end b.
+        # --> Where b is the edge radius of the surface density (the attribute r_t of
+        #     the surface reader), Sigma can go to zero there as a square root.
         r = a + (b - a) * (1.0 - (1.0 - t) ** 2)
         jac = (b - a) * 2.0 * (1.0 - t)
         return float(np.sum(0.5 * w * jac * r * self.surface(r)))
@@ -754,9 +750,8 @@ class _Part:
         offsets = np.concatenate([[0.0], np.cumsum([c[-1] for c in cums])])
         self.cums, self.offsets = cums, offsets
         total = float(offsets[-1])
-        # The internal unit of density carries a factor 4 pi, so the mass in
-        # internal units is the integral divided by 4 pi. Sampler's
-        # particles carry their mass in the same unit.
+        # Convert the integral to a mass in internal units.
+        # --> The internal unit of density contains the factor 4 pi.
         self.mass = total / (4.0 * np.pi)
         self.err_radius = err / total if total > 0.0 else 0.0
 
@@ -788,8 +783,8 @@ class _Part:
             a, b = start.copy(), sx.edges[i + 1].copy()
             rest = local - cum[i]
             th = 0.5 * (a + b)
-            # Each pair stops at the pair's own convergence, so a pair's radius
-            # does not depend on the other pairs of the draw.
+            # Stop each pair at its own convergence.
+            # --> The radius of a pair then does not depend on the other pairs.
             done = np.zeros(sel.size, dtype=bool)
             for _ in range(NEWTON_STEPS):
                 g = self._gauss(sx, start, th, N_RADIUS_GAUSS) - rest
@@ -803,8 +798,8 @@ class _Part:
                     break
             r[sel] = sx.radius(th)
             if self.full:
-                # The velocity range holds the whole distribution, so the
-                # cumulative probabilities at the range's ends are 0 and 1.
+                # Use the cumulative probabilities 0 and 1.
+                # --> The velocity range contains the whole distribution.
                 lo, hi = np.zeros(sel.size), np.ones(sel.size)
             else:
                 lo, hi = sx.window(th)
@@ -956,7 +951,7 @@ class ProjectedSampler:
             )
         model = table.model
         refuse_unless_asked("The LosTable", table.validation, model.settings)
-        r_lo, r_hi = (float(_internal_length(model, x)) for x in R_range)
+        r_lo, r_hi = (float(_internal_length(model, x, "R_range")) for x in R_range)
         if not (0.0 <= r_lo < r_hi):
             raise InputError(
                 "R_range must satisfy 0 <= R_lo < R_hi; the range given, in internal "
@@ -965,7 +960,9 @@ class ProjectedSampler:
         if v_range is None:
             v_lo, v_hi = -np.inf, np.inf
         else:
-            v_lo, v_hi = (float(_internal_velocity(model, x)) for x in v_range)
+            v_lo, v_hi = (
+                float(_internal_velocity(model, x, "v_range")) for x in v_range
+            )
             if not v_lo < v_hi:
                 raise InputError(
                     "v_range must satisfy v_lo < v_hi; the range given, in internal "

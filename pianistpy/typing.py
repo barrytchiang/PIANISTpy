@@ -7,8 +7,8 @@ __all__ = ["Array", "ArrayLike"]
 
 from typing import Any, TypeAlias
 
-# An array of JAX or of NumPy.
+# Denote an array of JAX or of NumPy.
 Array: TypeAlias = Any
-# A value that converts to an array: a number, a sequence of numbers, or an
+# Denote a value that converts to an array: a number, a sequence of numbers, or an
 # array.
 ArrayLike: TypeAlias = Any

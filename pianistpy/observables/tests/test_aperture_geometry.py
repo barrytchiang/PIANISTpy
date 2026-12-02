@@ -28,7 +28,7 @@ def _counted_arc(aperture, r):
     for i, rv in np.ndenumerate(np.asarray(r, dtype=np.float64)):
         if aperture.shape == "circle":
             x, y = rv * np.cos(phi), rv * np.sin(phi)
-            inside = np.hypot(x - aperture.r_off, y) <= aperture.r_ape
+            inside = np.hypot(x - aperture.r_off, y) <= aperture.r_ap
         else:
             cx = aperture.r_off * np.cos(aperture.angle)
             cy = aperture.r_off * np.sin(aperture.angle)

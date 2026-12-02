@@ -86,10 +86,10 @@ def sums(members):
         nodes.append((r, w))
     a_points = np.array([s(RADII / R_0) * d(RADII / R_0) for s, d in readers])
     b_points = np.array([s(RADII / R_0) for s, _ in readers])
-    a_ape = np.array([[w @ (s(r) * d(r)) for r, w in nodes] for s, d in readers])
-    b_ape = np.array([[w @ s(r) for r, w in nodes] for s, _ in readers])
+    a_ap = np.array([[w @ (s(r) * d(r)) for r, w in nodes] for s, d in readers])
+    b_ap = np.array([[w @ s(r) for r, w in nodes] for s, _ in readers])
     v = members[0].units.factors(members[0].components[0].unit_profile)
-    return (a_points, b_points), (a_ape, b_ape), float(v.physical_v_kms)
+    return (a_points, b_points), (a_ap, b_ap), float(v.physical_v_kms)
 
 
 def _predict(w, a, b, v):

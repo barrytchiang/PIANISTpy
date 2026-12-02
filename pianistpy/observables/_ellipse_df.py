@@ -108,8 +108,8 @@ class EllipseDF:
         gl = self._cum(f(np.exp(lq)) * np.exp(lq), lq[1] - lq[0], base)
         p0 = float(info.get("P0", float("nan")))
         self.Qend = p0 if np.isfinite(p0) and p0 > self.Qtop else self.Qtop
-        # Where Q_end is the lookup's P0, the depth P0 - Q given to G replaces the
-        # difference Q_end - Q as the variable of the upper branch.
+        # Mark whether Q_end is the lookup's P0. Where it is, `EllipseDF.G` uses a
+        # finite depth P0 - Q given to it, on the upper branch, instead of Q_end - Q.
         self.depth_end = bool(np.isfinite(p0) and p0 > self.Qtop)
         y = np.linspace(np.log(self.Qend - self.Qmid), np.log(1e-13 * self.Qend), n)
         gu = self._cum(f(self.Qend - np.exp(y)) * np.exp(y), y[0] - y[1], gl[-1])
@@ -134,8 +134,8 @@ class EllipseDF:
             self.Qend,
         )
         bf = info.get("below_floor")
-        # The exponent p_zero of F ~ K^p at K -> 0, as the lookup states it, and
-        # the exponent k_zero of the logarithmic factor of the tail.
+        # Set the exponent p_zero of F ~ K^p as K goes to 0, and the exponent k_zero of
+        # the logarithmic factor of the tail.
         self.p_zero = (
             -float(info.get("tail_a", 0.0))
             if bf == "tail"
@@ -151,7 +151,7 @@ class EllipseDF:
                 f"integrable at K = 0."
             )
         self._zmap: dict[tuple[int, int], bool] = {}
-        # The exponent kappa_top of F ~ (P0 - Q)^kappa at the top value P0.
+        # Set the exponent kappa_top of F ~ (P0 - Q)^kappa at the top value P0.
         self.kappa_top = float(info.get("kappa", 0.0))
 
     @property
@@ -165,17 +165,18 @@ class EllipseDF:
         return self._scale
 
     def zero_map(self, m: int, kq: int) -> bool:
-        r"""Return whether the s panel that touches K = 0 takes the map for F ~ K^p.
+        r"""Return whether the subinterval in s = Q_c - K that touches K = 0
+        takes the map for F ~ K^p.
 
         The map carries the power :math:`F \sim K^p` at :math:`K \to 0`
-        exactly. The panel takes the map where the error estimate e exceeds
-        :math:`10^{-8}`. The estimate is
-        :math:`e = |(p + 1)\sum_i w_i x_i^p - 1|\,(0.5\,r^{k_q})^{p + 1}`,
-        with :math:`x_i` and :math:`w_i` the `m`-node Gauss-Legendre nodes and
+        exactly. The subinterval takes the map where the error estimate e
+        exceeds :math:`10^{-8}`. The estimate is
+        :math:`e = |(p + 1)\sum_i w_i x_i^p - 1|\,(0.5\,r^{k_q})^{p + 1}`, with
+        :math:`x_i` and :math:`w_i` the `m`-node Gauss-Legendre nodes and
         weights on [0, 1], r = ``rules.s_ratio`` and :math:`k_q` = `kq`. The
         first factor is the relative error of the rule on :math:`x^p`. The
         second factor is the share of the integral of :math:`K^p` that the
-        panel carries. The result is cached for each pair (`m`, `kq`).
+        subinterval carries. The result is cached for each pair (`m`, `kq`).
         """
         key = (int(m), int(kq))
         if key not in self._zmap:

@@ -1,8 +1,8 @@
-The grid of ver. 1.0.1 is published as three files, each of which opens with a comment block that repeats the definitions below (``#`` lines, which ``pandas.read_csv(path, comment='#')`` skips):
+The grid of ver. 1.0.2 is published as three files, each of which opens with a comment block that repeats the definitions below (``#`` lines, which ``pandas.read_csv(path, comment='#')`` skips):
 
-- :download:`grid_default.csv <../_extra/accuracy/1.0.1/grid_default.csv>`: the grid with the default settings level. One row is one model of the grid.
-- :download:`grid_quick.csv <../_extra/accuracy/1.0.1/grid_quick.csv>`: the same grid with the quick settings level, in the same columns.
-- :download:`members.csv <../_extra/accuracy/1.0.1/members.csv>`: the list of the grid's models with the place of each in the tables above and the outcome the grid expects of it. One row is one model.
+- :download:`grid_default.csv <../_extra/accuracy/1.0.2/grid_default.csv>`: the grid with the default settings level. One row is one model of the grid.
+- :download:`grid_quick.csv <../_extra/accuracy/1.0.2/grid_quick.csv>`: the same grid with the quick settings level, in the same columns.
+- :download:`members.csv <../_extra/accuracy/1.0.2/members.csv>`: the list of the grid's models with the place of each in the tables above and the outcome the grid expects of it. One row is one model.
 
 The columns of the grid files, in their order:
 
@@ -29,9 +29,9 @@ The columns of the grid files, in their order:
 ``source model``
    for a Method II model, the Method I model whose truncated density it is built on (its profile, anisotropy model and truncation value); blank otherwise
 ``expected outcome``
-   what the grid expects of the model: "value" (a result is served), "value: not physical" (a result is served for a model that is not a physical equilibrium), "value: the Method I model's DF within :math:`10^{-6}`, read by the package's rule" (a Method II model whose distribution function equals its Method I model's), or a refusal with the error the package raises (its kind, then the opening words of its message)
+   what the grid expects of the model: "value" (a result is served), "value: not physical" (a result is served for a model whose distribution function is negative or not monotonic somewhere), "value: the Method I model's DF within :math:`10^{-6}`, read by the package's rule" (a Method II model whose distribution function equals its Method I model's), or a refusal with the error the package raises (its kind, then the opening words of its message)
 ``physical``
-   whether the model is a physical equilibrium by the grid's own criteria: True, False, or blank where the model is refused before the criteria apply; a result can be served for a model that is not physical
+   whether the model's distribution function is non-negative and monotonic by the grid's own criteria: True, False, or blank where the model is refused before the criteria apply; a result can be served for a model that is not physical
 ``outcome``
    what the package did: "value" (the model was computed and the error of the density computed back from its distribution function measured); "refused: the package's tier (checks)" (the model was computed and its validation report is in the tier refused, with the checks beyond :math:`10^{-2}` listed); "refusal: <error>: <message>" (the package raised that error; no model exists)
 ``outcome as expected``

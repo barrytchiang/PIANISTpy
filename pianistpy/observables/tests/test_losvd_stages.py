@@ -10,6 +10,7 @@ model, the floor of the DF, and the process pools that the stages start.
 
 import math
 import re
+import sys
 
 import numpy as np
 import pytest
@@ -801,9 +802,10 @@ def test_a_pool_whose_worker_ends_raises_by_name():
     A task that ends its own process with exit code 3 makes `map` raise
     WorkerError with a message that gives the exit code, memory and
     PIANISTPY_CORES. A process ended from outside the pool, namely the
-    process that the pool started in place of the first ended process, makes
-    `imap_unordered` raise WorkerError. After each WorkerError, the pool's
-    next call of `abs` returns the absolute values of the call's inputs.
+    process that the pool started in place of the first ended process, once
+    that process has started, makes `imap_unordered` raise WorkerError. After
+    each WorkerError, the pool's next call of `abs` returns the absolute
+    values of the call's inputs.
     """
     import os
     import time
@@ -823,11 +825,195 @@ def test_a_pool_whose_worker_ends_raises_by_name():
         while len(pool.workers_started) < 3:
             time.sleep(0.01)
         replacement = pool.workers_started[-1]
+        # The pool records the replacement before the standard library starts
+        # it; its pid is None until then, and kill() needs a started process.
+        # Where the start raises, the pool's worker thread ends and the
+        # replacement never starts, and the test fails by that name.
+        while replacement.pid is None and pool._worker_handler.is_alive():
+            time.sleep(0.01)
+        if replacement.pid is None:
+            pytest.fail(
+                "The pool's worker thread ended before it started the "
+                "replacement process; its error is in the thread warning."
+            )
         replacement.kill()
         while replacement.exitcode is None:
             time.sleep(0.01)
         with pytest.raises(WorkerError, match="A parallel process ended"):
             list(pool.imap_unordered(time.sleep, [5, 5]))
+        assert sorted(pool.imap_unordered(abs, [-6, 7])) == [6, 7]
+
+
+def test_a_pool_whose_worker_thread_ended_raises_by_name(monkeypatch):
+    """Assert that a pool of `new_pool` raises WorkerError naming the pool's
+    worker thread where that thread has ended while tasks are pending.
+
+    The start of every process the pool records after its first two raises
+    FileNotFoundError, as a start does where the working directory cannot be
+    read. A task ends its own process with exit code 3; the call raises
+    WorkerError for that process, and the worker thread ends on the
+    replacement's start. The test then ends the pool's other process, and the
+    next call raises WorkerError for it. With no process left and none to
+    come, each of the next two calls of `map` and `imap_unordered` raises
+    WorkerError naming the worker thread, instead of waiting without end.
+    The thread's exception is the start's FileNotFoundError.
+    """
+    import os
+    import threading
+    import time
+
+    from pianistpy.exceptions import WorkerError
+    from pianistpy.observables import _losvd_table as table
+
+    from ._pools import bounded
+
+    hook = table._RoutePool.Process
+
+    def refuse():
+        raise FileNotFoundError(2, "the start is refused by the test")
+
+    def process(self, ctx, *args, **kwds):
+        p = hook(self, ctx, *args, **kwds)
+        if len(self.workers_started) > 2:
+            p.start = refuse
+        return p
+
+    errors = []
+    monkeypatch.setattr(table._RoutePool, "Process", process)
+    monkeypatch.setattr(threading, "excepthook", errors.append)
+    with table.new_pool(2, None) as pool, bounded():
+        assert pool.map(abs, [-1, -2, 3]) == [1, 2, 3]
+        with pytest.raises(WorkerError, match="exit code 3"):
+            pool.map(os._exit, [3])
+        while pool._worker_handler.is_alive():
+            time.sleep(0.01)
+        other = next(p for p in pool.workers_started if p.exitcode is None and p.pid)
+        other.kill()
+        while other.exitcode is None:
+            time.sleep(0.01)
+        with pytest.raises(WorkerError, match="A parallel process ended"):
+            pool.map(abs, [-4, 5])
+        with pytest.raises(WorkerError, match="The thread of the pool"):
+            pool.map(abs, [-6, 7])
+        with pytest.raises(WorkerError, match="The thread of the pool"):
+            list(pool.imap_unordered(abs, [-8, 9]))
+    assert [type(e.exc_value) for e in errors] == [FileNotFoundError]
+    assert "refused by the test" in str(errors[0].exc_value)
+
+
+def test_a_result_queue_without_a_write_lock_takes_a_result_whole():
+    """Assert that the pool's put on its result pipe writes a message whole
+    to a queue with no write lock, as Python's queue has on Windows
+    (``_wlock`` is None), and acquires nothing.
+
+    The queue's own ``get`` reads back the object put. Python's
+    ``SimpleQueue`` on Windows has no write lock, so this is the path that
+    every pool's termination takes there; the test sets the lock to None on
+    any system.
+    """
+    import multiprocessing
+
+    from pianistpy.observables._losvd_table import _put_result
+
+    queue = multiprocessing.get_context("spawn").SimpleQueue()
+    queue._wlock = None
+    _put_result(queue, [], ("result", [1.5, -2.0]))
+    assert queue.get() == ("result", [1.5, -2.0])
+
+
+def test_a_pool_whose_result_queue_has_no_write_lock_terminates():
+    """Assert that a pool of `new_pool` whose result queue has no write lock
+    in the pool's own process, as on Windows, serves a call and terminates
+    without an error.
+
+    The pool's own threads send their sentinels on the result pipe at the
+    termination through `_put_result`. The pool's processes keep their own
+    locks; the sentinels are short messages, which a pipe writes whole. The
+    test holds the lock until the pool has ended: a spawned process rebuilds
+    the lock by its name, and the name goes when the last holder drops it.
+    """
+    from pianistpy.observables._losvd_table import new_pool
+
+    from ._pools import bounded
+
+    with bounded():
+        with new_pool(2, None) as pool:
+            held = pool._outqueue._wlock
+            pool._outqueue._wlock = None
+            assert pool.map(abs, [-1, -2, 3]) == [1, 2, 3]
+        assert all(p.exitcode is not None for p in pool.workers_started)
+        del held
+
+
+def test_a_pool_whose_waiting_worker_ends_serves_the_next_call():
+    """Assert that a pool of `new_pool` serves the next call after the
+    process that waits for a task ends.
+
+    An idle process of the pool waits for a task while holding the lock of
+    the pool's task pipe. The test ends that process from outside the pool,
+    once the pool's record of the lock's holder names it. The pool's next
+    call raises WorkerError, and the call after returns the absolute values
+    of its inputs. Without the pool's release of the lock, no process could
+    read a task again, and the call after would wait without end.
+    """
+    import time
+
+    from pianistpy.exceptions import WorkerError
+    from pianistpy.observables._losvd_table import new_pool
+
+    from ._pools import bounded
+
+    with new_pool(2, None) as pool, bounded():
+        assert pool.map(abs, [-1, -2, 3]) == [1, 2, 3]
+        holder = pool._inqueue._holder
+        while holder.value == 0:
+            time.sleep(0.01)
+        waiting = next(p for p in pool.workers_started if p.pid == holder.value)
+        waiting.kill()
+        while waiting.exitcode is None:
+            time.sleep(0.01)
+        with pytest.raises(WorkerError, match="A parallel process ended"):
+            pool.map(abs, [-4, 5])
+        assert sorted(pool.imap_unordered(abs, [-6, 7])) == [6, 7]
+
+
+def _end_holding_the_result_lock(_: object) -> None:
+    """End the calling process of a pool with exit code 3 while the process
+    holds the write lock of the pool's result pipe, as a process that ends
+    between sending a result and releasing the lock does. The pool gives
+    each process its result queue as the process's second argument."""
+    import multiprocessing
+    import os
+
+    results = multiprocessing.current_process()._args[1]
+    results._wlock.acquire()
+    results._holder.value = os.getpid()
+    os._exit(3)
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="the result pipe of a pool has no write lock on Windows",
+)
+def test_a_pool_whose_worker_ends_holding_the_result_lock_serves_the_next_call():
+    """Assert that a pool of `new_pool` serves the next call after a process
+    ends while holding the write lock of the pool's result pipe.
+
+    A process of the pool holds the write lock while it sends a result. A
+    task takes the lock and ends its own process with exit code 3. The call
+    raises WorkerError, and the pool's next call returns the absolute values
+    of its inputs. Without the pool's release of the lock, no process could
+    send a result again, and the next call would wait without end.
+    """
+    from pianistpy.exceptions import WorkerError
+    from pianistpy.observables._losvd_table import new_pool
+
+    from ._pools import bounded
+
+    with new_pool(2, None) as pool, bounded():
+        assert pool.map(abs, [-1, -2, 3]) == [1, 2, 3]
+        with pytest.raises(WorkerError, match="exit code 3"):
+            pool.map(_end_holding_the_result_lock, [0])
         assert sorted(pool.imap_unordered(abs, [-6, 7])) == [6, 7]
 
 
@@ -842,6 +1028,14 @@ def test_a_pool_whose_task_pipe_lock_is_lost_terminates(caplog):
     termination returns within `_pools.BOUND` seconds, logs nothing, and leaves every
     process ended. The termination of the standard library's pool would
     wait on the lock without end.
+
+    "Ended" is the package's word (`_every_process_ended`): a started process
+    has an exit code, and a process the pool recorded but never started
+    counts as ended once the pool's worker thread has ended. The worker
+    thread records a replacement for the ended process and then starts it;
+    where that start raises, the worker thread ends on the exception, the
+    record keeps no exit code, and pytest reports the thread's exception
+    as a warning.
     """
     import time
 
@@ -859,7 +1053,10 @@ def test_a_pool_whose_task_pipe_lock_is_lost_terminates(caplog):
                 time.sleep(0.01)
             caplog.clear()
         assert not caplog.records
-        assert all(p.exitcode is not None for p in pool.workers_started)
+        started = [p for p in pool.workers_started if p._popen is not None]
+        assert all(p.exitcode is not None for p in started)
+        if len(started) < len(pool.workers_started):
+            assert not pool._worker_handler.is_alive()
 
 
 def test_the_builds_pool_raises_when_a_worker_ends(plummer, plummer_table, monkeypatch):

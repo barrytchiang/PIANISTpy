@@ -73,8 +73,8 @@ def _p_0(profile: TruncatedProfile) -> float:
     return float(profile.p_trunc[0]) + u_0
 
 
-# The source note of a check that formed its depths as p_0 - Phi, because the
-# profile has no depth column that matches its rows.
+# Name the source of a check that formed its depths as P_0 - Phi.
+# --> The profile has no depth column that matches its rows (`_row_depths`).
 DEPTH_FALLBACK = (
     "depth formed from p_0 - Phi: no depth column for these rows (no u column, "
     "or the solve's u record does not match the rows)"
@@ -212,22 +212,23 @@ def round_trip(
     """
     radii = _check_radii(profile, 0.0)
     phi = np.asarray(profile.potential(radii), dtype=np.float64)
-    # The DF near the center is read by the rows' own depths from the depth
-    # column, which keep the digits that Phi loses near P_0. Without the
-    # depth column, _log_density_from_df forms the depth as P_0 - Phi where
-    # Phi >= P_0 / 2, and reads the DF by K elsewhere.
+    # Pass a row's depth to `_log_density_from_df` only where Phi >= P_0 / 2.
+    # --> Near the center, the depth column avoids the cancellation in
+    #     P_0 - Phi; at the other rows, `_log_density_from_df` evaluates the DF
+    #     by the energy-like variable Q.
     depth = None
     n = _interior(profile)
     u_rows = _row_depths(profile, n)
     if u_rows is not None:
         rows = np.asarray(profile.r[:n], dtype=np.float64)
         i = np.clip(np.searchsorted(rows, radii), 0, n - 1)
-        depth = np.where(rows[i] == radii, u_rows[i], np.nan)
+        near_center = phi >= 0.5 * float(form.p_0)
+        depth = np.where((rows[i] == radii) & near_center, u_rows[i], np.nan)
     log_df = _log_density_from_df(radii, phi, table, form, anisotropy, depth)
     rho = np.sum(np.atleast_2d(profile.density(radii)), axis=0)
-    # The difference is formed from logarithms, so that a row with a finite
-    # density is checked even where the DF's integral in linear form would
-    # leave the range of float64.
+    # Form the relative difference from the logarithms of the two densities.
+    # --> The DF's integral in linear form can leave the range of float64 at a
+    #     row whose density is finite.
     e = np.abs(np.expm1(log_df - np.log(rho)))
     j = int(np.nanargmax(e))
     source = DEPTH_FALLBACK if u_rows is None else None
@@ -235,18 +236,29 @@ def round_trip(
 
 
 _PANEL_X, _PANEL_W = np.polynomial.legendre.leggauss(64)
+_COARSE_X, _COARSE_W = np.polynomial.legendre.leggauss(8)
+
+# Skip the 64-node evaluation of a subinterval whose 8-node estimate is positive
+# and below this share of the row's 8-node total.
+# --> The share is four decades below the float64 resolution, 2^-53.
+_AUX_SHARE = 1e-20
 
 
-def _gauss(lo: Array, hi: Array) -> tuple[Array, Array]:
-    """Return the nodes and weights of 64-point Gauss-Legendre on [lo, hi]."""
+def _gauss(
+    lo: Array, hi: Array, x0: Array = _PANEL_X, w0: Array = _PANEL_W
+) -> tuple[Array, Array]:
+    """Return the nodes and weights of Gauss-Legendre on [lo, hi].
+
+    The rule is the 64-point one unless the nodes `x0` and weights `w0` on
+    [-1, 1] of another are given.
+    """
     half = 0.5 * (hi - lo)
-    x = (0.5 * (lo + hi))[..., None] + half[..., None] * _PANEL_X
-    return x, half[..., None] * _PANEL_W
+    x = (0.5 * (lo + hi))[..., None] + half[..., None] * x0
+    return x, half[..., None] * w0
 
 
-# The number of radii in one lookup call of `_log_aux`. Each radius has at
-# least 33 panels of 64 nodes, so one chunk holds at least 4.3e6 nodes; the
-# chunk size limits the size of the arrays of one lookup call.
+# Limit the number of potentials in one call of `_log_aux_rows`.
+# --> The limit bounds the size of the arrays of that call.
 _AUX_CHUNK = 2048
 
 
@@ -257,6 +269,7 @@ def _log_aux(
     kinds: Any,
     n: float,
     depth: Array,
+    panels: tuple[int, int] = (1, 1),
 ) -> Array:
     r"""Return :math:`\ln \rho_{\rm aux}(\Phi)` at each potential :math:`\Phi`.
 
@@ -267,15 +280,25 @@ def _log_aux(
     Below :math:`Q_{\rm b}`, the smaller of :math:`10^{-20} \Phi` and the
     table's first K `first`, the part is the closed-form mass of
     the below-floor form times :math:`(2 \Phi)^n`. From :math:`Q_{\rm b}` to
-    :math:`0.9 \Phi`, the part is Gauss-Legendre quadrature on panels equal
-    in :math:`\ln Q`, each at most a decade wide. Above :math:`0.9 \Phi`,
+    :math:`0.9 \Phi`, the part is Gauss-Legendre quadrature on subintervals
+    equal in :math:`\ln Q`, each at most a decade wide. Above :math:`0.9 \Phi`,
     the substitution :math:`Q = \Phi - u^k`, with :math:`k = 2` where
     :math:`n \geq 0` and :math:`k = 1 / (1 + n)` otherwise, makes the
     integrand finite at :math:`u = 0`. The part above :math:`0.9 \Phi` is
-    Gauss-Legendre quadrature on 13 panels in :math:`u`: the first panel
-    from 0 to :math:`10^{-12}` times the largest :math:`u`, and each later
-    panel a decade wide. The three parts' quadrature terms are summed in
-    logarithms with the largest term factored out.
+    Gauss-Legendre quadrature on 13 subintervals in :math:`u`: the first
+    subinterval from 0 to :math:`10^{-12}` times the largest :math:`u`, and each later
+    subinterval a decade wide. The terms of the three parts are summed in
+    logarithms with the largest term factored out. A subinterval whose 8-node
+    estimate is positive and below `_AUX_SHARE` of the potential's 8-node total
+    (the first part and the 8-node estimates) is not evaluated at its 64
+    nodes (`_log_aux_rows`).
+
+    `panels` is a pair of numbers: the number of parts, equal in :math:`\ln Q`,
+    into which each subinterval below :math:`0.9 \Phi` is divided, and the number
+    of parts, equal in :math:`\ln u`, into which each decade-wide subinterval
+    above :math:`0.9 \Phi` is divided. The
+    rule as described above is ``(1, 1)``, the validation checks' rule; the
+    round trip (`pianistpy.df.round_trip`) passes a finer one.
 
     Where `depth`, the depth :math:`P_0 - \Phi` with :math:`P_0` the central
     potential, is finite, the DF above :math:`0.9 \Phi` is read by the
@@ -284,9 +307,9 @@ def _log_aux(
     of one ulp of :math:`P_0`. NaN entries of `depth` mark the potentials
     whose DF is read by :math:`Q`.
 
-    The potentials with the same number of panels below :math:`0.9 \Phi`
-    are read together, in chunks of `_AUX_CHUNK` potentials, with one lookup
-    call per chunk.
+    The potentials with the same number of subintervals below :math:`0.9 \Phi`
+    are evaluated together, in chunks of at most `_AUX_CHUNK` potentials, with
+    one call of `_log_aux_rows` per chunk.
     """
     phi = np.asarray(phi, dtype=np.float64).ravel()
     depth = np.asarray(depth, dtype=np.float64).ravel()
@@ -299,7 +322,7 @@ def _log_aux(
         for start in range(0, rows.size, _AUX_CHUNK):
             i = rows[start : start + _AUX_CHUNK]
             out[i] = _log_aux_rows(
-                phi[i], below[i], split[i], depth[i], int(c), arrays, kinds, n
+                phi[i], below[i], split[i], depth[i], int(c), arrays, kinds, n, panels
             )
     return out
 
@@ -313,10 +336,58 @@ def _log_aux_rows(
     arrays: Any,
     kinds: Any,
     n: float,
+    panels: tuple[int, int] = (1, 1),
 ) -> Array:
-    """Return `_log_aux` for potentials that share the panel count `count`."""
+    """Return `_log_aux` for potentials that share the number of subintervals `count`.
+
+    `panels` divides each subinterval as in `_log_aux`: below 0.9 Phi there
+    are `count` times ``panels[0]`` subintervals, and above 0.9 Phi the first
+    subinterval and 12 times ``panels[1]`` subintervals.
+
+    Each subinterval is first evaluated at 8 nodes. A subinterval whose
+    8-node estimate is positive and below `_AUX_SHARE` of the 8-node total
+    of its row (one potential) is left out; every other subinterval is
+    evaluated at 64 nodes. The terms of the subintervals left out enter the
+    sum as zeros, so the sum has the same number of terms, in the same
+    order, as when every subinterval is evaluated.
+    """
     ln10 = np.log(10.0)
-    p = phi[:, None, None]
+    k = 2.0 if n >= 0.0 else 1.0 / (1.0 + n)
+
+    def lo_terms(p, a, b, x0, w0):
+        x, w = _gauss(a, b, x0, w0)
+        q = np.exp(x)
+        log_f = ln10 * np.asarray(
+            evaluate_lookup(arrays, kinds, q.ravel(), np), dtype=np.float64
+        ).reshape(q.shape)
+        return np.log(w) + log_f + x + n * np.log(2.0 * (p - q))
+
+    def hi_terms(p, d, a, b, x0, w0):
+        x, w = _gauss(a, b, x0, w0)
+        q = p - x**k
+        by_depth = np.where(np.isfinite(d), d + x**k, np.nan)
+        log_f = ln10 * np.asarray(
+            evaluate_lookup(arrays, kinds, q.ravel(), np, u=by_depth.ravel()),
+            dtype=np.float64,
+        ).reshape(q.shape)
+        return (
+            np.log(w)
+            + log_f
+            + np.log(k)
+            + (k - 1.0) * np.log(x)
+            + n * np.log(2.0 * x**k)
+        )
+
+    def finite(t):
+        return np.where(np.isfinite(t), t, -np.inf)
+
+    def log_sum(t, axis):
+        top = np.max(t, axis=axis, keepdims=True)
+        held = np.isfinite(top)
+        top_s = np.where(held, top, 0.0)
+        total = top_s + np.log(np.sum(np.exp(t - top_s), axis=axis, keepdims=True))
+        return np.squeeze(np.where(held, total, -np.inf), axis=axis)
+
     with np.errstate(divide="ignore", invalid="ignore"):
         mass = np.where(
             below > 0.0,
@@ -324,44 +395,41 @@ def _log_aux_rows(
             0.0,
         )
         t_mass = np.where(mass > 0.0, np.log(mass) + n * np.log(2.0 * phi), -np.inf)
-        edges = np.linspace(np.log(below), np.log(split), count + 1, axis=1)
-        x, w = _gauss(edges[:, :-1], edges[:, 1:])
-        q = np.exp(x)
-        log_f = ln10 * np.asarray(
-            evaluate_lookup(arrays, kinds, q.ravel(), np), dtype=np.float64
-        ).reshape(q.shape)
-        t_lo = np.log(w) + log_f + x + n * np.log(2.0 * (p - q))
-        k = 2.0 if n >= 0.0 else 1.0 / (1.0 + n)
+        n_lo = count * panels[0]
+        edges = np.linspace(np.log(below), np.log(split), n_lo + 1, axis=1)
         u_max = (phi - split) ** (1.0 / k)
         u_edges = np.concatenate(
-            [np.zeros((phi.size, 1)), u_max[:, None] * np.logspace(-12.0, 0.0, 13)],
-            axis=1,
-        )
-        x, w = _gauss(u_edges[:, :-1], u_edges[:, 1:])
-        q = p - x**k
-        by_depth = np.where(
-            np.isfinite(depth)[:, None, None], depth[:, None, None] + x**k, np.nan
-        )
-        log_f = ln10 * np.asarray(
-            evaluate_lookup(arrays, kinds, q.ravel(), np, u=by_depth.ravel()),
-            dtype=np.float64,
-        ).reshape(q.shape)
-        t_hi = (
-            np.log(w)
-            + log_f
-            + np.log(k)
-            + (k - 1.0) * np.log(x)
-            + n * np.log(2.0 * x**k)
-        )
-        t = np.concatenate(
             [
-                t_mass[:, None],
-                t_lo.reshape(phi.size, -1),
-                t_hi.reshape(phi.size, -1),
+                np.zeros((phi.size, 1)),
+                u_max[:, None] * np.logspace(-12.0, 0.0, 12 * panels[1] + 1),
             ],
             axis=1,
         )
-        t = np.where(np.isfinite(t), t, -np.inf)
+        lo_a, lo_b = edges[:, :-1], edges[:, 1:]
+        hi_a, hi_b = u_edges[:, :-1], u_edges[:, 1:]
+        p = phi[:, None, None]
+        d = depth[:, None, None]
+        coarse = np.concatenate(
+            [
+                log_sum(finite(lo_terms(p, lo_a, lo_b, _COARSE_X, _COARSE_W)), 2),
+                log_sum(finite(hi_terms(p, d, hi_a, hi_b, _COARSE_X, _COARSE_W)), 2),
+            ],
+            axis=1,
+        )
+        estimate = log_sum(np.concatenate([t_mass[:, None], coarse], axis=1), 1)
+        share = coarse - estimate[:, None]
+        keep = ~(np.isfinite(share) & (share < np.log(_AUX_SHARE)))
+        t = np.full((phi.size, n_lo + hi_a.shape[1], _PANEL_X.size), -np.inf)
+        r, j = np.nonzero(keep[:, :n_lo])
+        if r.size:
+            t[r, j] = lo_terms(phi[r, None], lo_a[r, j], lo_b[r, j], _PANEL_X, _PANEL_W)
+        r, j = np.nonzero(keep[:, n_lo:])
+        if r.size:
+            t[r, n_lo + j] = hi_terms(
+                phi[r, None], depth[r, None], hi_a[r, j], hi_b[r, j], _PANEL_X, _PANEL_W
+            )
+        t = np.concatenate([t_mass[:, None], t.reshape(phi.size, -1)], axis=1)
+        t = finite(t)
         top = np.max(t, axis=1)
         held = np.isfinite(top)
         top_s = np.where(held, top, 0.0)
@@ -405,8 +473,9 @@ def _log_density_from_df(
     arrays, kinds = prepare_lookup(table, form, 0)
     first = float(table.k[0, 0])
     log_aux = _log_aux(phi, first, arrays, kinds, n, held).reshape(phi.shape)
-    # The density is the DF's integral times the anisotropy factor g(R) of
-    # `Anisotropy.factor`, the package's one definition of g(R).
+    # Form the logarithm of the anisotropy factor g(R).
+    # --> The density is the DF's integral times the prefactor of the model type
+    #     and g(R).
     log_g = np.log(anisotropy.factor(radii))
     if model_type in ("OM_I", "OM_II"):
         return np.log(4.0 * np.pi) + log_aux + log_g
@@ -461,8 +530,8 @@ def row_density(profile: TruncatedProfile, settings: Mapping[str, Any]) -> Check
     kept = np.isfinite(phi) & (phi >= K_FLOOR)
     phi = phi[kept]
     p_0 = _p_0(profile)
-    # The depths come from the depth column, or from P_0 - Phi where the
-    # profile has no depth column for its rows.
+    # Take the depths from the depth column, or form them as P_0 - Phi where
+    # the profile has no depth column that matches its rows.
     u_rows = _row_depths(profile, n)
     u = u_rows[kept] if u_rows is not None else p_0 - phi
     source = DEPTH_FALLBACK if u_rows is None else None
@@ -480,9 +549,9 @@ def row_density(profile: TruncatedProfile, settings: Mapping[str, Any]) -> Check
     if bins.u_edges is not None and bins.u_top > u_first:
         edges_u = bins.u_edges
         count_u, _ = np.histogram(u, bins=edges_u)
-        # Only whole depth bins count: a depth bin whose upper edge lies above
-        # ROW_BINS_TOP * P_0, with a relative slack of 1e-12 for rounding, is
-        # not judged.
+        # Judge only the depth bins whose upper edge is at or below
+        # ROW_BINS_TOP * P_0.
+        # --> The relative slack of 1e-12 allows for rounding.
         whole = edges_u[1:] <= ROW_BINS_TOP * p_0 * (1.0 + 1e-12)
         inside_u = (edges_u[:-1] >= u_first) & whole
         short = np.flatnonzero(inside_u & (count_u < need))

@@ -38,20 +38,21 @@ the aperture:
 Accuracy report
 ---------------
 
-The report of ``aperture_losvd`` checks the second moment of :math:`\overline{D}` against
-:math:`\overline{\sigma}_{\rm los}^2` computed from the projected dispersion, without the velocity distributions. The
-tier of the result is the worse of the aperture's check and the tier of the ``LosTable`` (:doc:`lostable`).
+The report of ``aperture_losvd`` holds two checks: ``norm``, the integral of :math:`\overline{D}` against 1, and
+``second_moment``, the second moment of :math:`\overline{D}` against :math:`\overline{\sigma}_{\rm los}^2` computed
+from the projected dispersion, without the velocity distributions. The tier of the result is the worst of the two
+checks and the tier of the ``LosTable`` (:doc:`lostable`).
 ``aperture_losvd`` issues an :class:`~pianistpy.AccuracyWarning` if the relative error of :math:`\overline{D}` or
 of the ``LosTable`` is above :math:`10^{-4}`.
 
 The quick settings lose the most accuracy in a small aperture. Take an NFW halo of concentration 30 with a
 Cuddeford-Osipkov-Merritt (COM) Type I anisotropy (:math:`\beta_{\rm c} = -0.25`, :math:`R_{\rm a} = 10`):
 
-- In a centered circle of radius 0.05 scale radii, the second moment with the quick settings differs from the
+- In a centered circular aperture of radius 0.05 scale radii, the second moment with the quick settings differs from the
   second moment with the default settings by a relative :math:`6.7 \times 10^{-6}`. The check of the
   quick-settings result reports :math:`6.2 \times 10^{-6}` (tier ``"recorded"``). With the default settings the
   check reports :math:`1.0 \times 10^{-7}`.
-- In a circle of radius 1 scale radius, the second moments with the quick and with the default settings differ by
+- In a centered circular aperture of radius 1 scale radius, the second moments with the quick and with the default settings differ by
   a relative :math:`1.5 \times 10^{-6}`. With the default settings the check reports :math:`6.4 \times 10^{-8}`.
 
 For this NFW model, the quick settings build the ``LosTable`` in about a quarter of the time that the default
@@ -71,7 +72,7 @@ Example
        settings=pp.Settings(quick=True),
    )
    table = pp.LosTable(model)
-   circle = pp.Aperture.circle(r_ape=1.0)
+   circle = pp.Aperture.circle(r_ap=1.0)
 
    v = np.linspace(-1.5, 1.5, 3001)
    d = pp.aperture_losvd(table, circle, v)       # shape (3001,)
@@ -79,4 +80,4 @@ Example
    d.sum() * dv                                   # one, to the accuracy of the sum on this grid
    np.sqrt((v**2 * d).sum() * dv), pp.sigma_los_aperture(table, circle)
 
-   pp.aperture_losvd(table, pp.Aperture.circle(r_ape=1.0, r_off=10.0), v)   # an offset circle
+   pp.aperture_losvd(table, pp.Aperture.circle(r_ap=1.0, r_off=10.0), v)   # an offset circular aperture

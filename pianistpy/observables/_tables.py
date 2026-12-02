@@ -46,29 +46,23 @@ from ..settings import Settings
 from ._dispersion import radial_dispersion, radial_integral_reader
 from ._projection import certify_projection, project
 
-# The projected table's starting radii end at _EDGE_FRACTION times the radius
-# r_t of the profile's last row. The surface density of a spatially finite model
-# is zero at r_t and positive at 0.9999 r_t.
+# Set the end of the starting radii of the projected table, as a fraction of
+# the radius r_t of the profile's last row.
+# --> The surface density of a spatially finite model is zero at r_t.
 _EDGE_FRACTION = 0.9999
-# The lower limit of the boundary term's integral, as a fraction of its upper
-# limit P_outer. The auxiliary density falls as a positive power of K toward
-# K = 0, so the integral below 1e-20 P_outer is below 1e-20 of the integral
-# for a pure power law, below the bound 1e-6.
+# Set the lower limit of the boundary term's integral, as a fraction of its
+# upper limit P_outer.
 _LOWER_FRACTION = 1e-20
-# Gauss-Legendre nodes on each decade in K of the boundary term's integral.
+# Set the number of Gauss-Legendre nodes on each decade in K of the boundary
+# term's integral.
 _NODES_PER_DECADE = 64
-# The radial table stalls after _PROFILE_IDLE_ROUNDS successive rounds without
-# progress.
-# A round makes progress when the round halves the largest midpoint error,
-# leaves fewer intervals above profile_tolerance, or halves the error of the
-# last interval. Near the edge of a spatially finite model, the largest error
-# can hold for several rounds while the last interval's error falls.
+# Set the number of successive rounds without progress after which the radial
+# table stops adding rows.
 _PROFILE_IDLE_ROUNDS = 3
-# The largest number of rounds in which the radial table adds rows.
+# Set the largest number of rounds in which the radial table adds rows.
 _PROFILE_ROUNDS = 40
-# The Gauss-Legendre node count of each panel of the dispersion integral at
-# the start, 8, and the largest number of doublings of that count, 6. After 6
-# doublings (512 nodes) the node count is logged as not converged.
+# Set the first node count of each subinterval of the dispersion integral, and the
+# largest number of doublings of that count.
 _PANEL_NODES = 8
 _RULE_DOUBLINGS = 6
 
@@ -112,14 +106,15 @@ def boundary_term(model: Model, p_outer: float) -> float:
     both at one radius, half the smaller of 1 and :math:`r_{\rm a}`, where
     :math:`g` is finite for every anisotropy model. The integral runs in
     :math:`\ln K` from :math:`10^{-20}P_{\rm outer}` to
-    :math:`P_{\rm outer}`, on panels of one decade in :math:`K`, with 64
-    Gauss-Legendre nodes on each panel.
+    :math:`P_{\rm outer}`, on subintervals of one decade in :math:`K`, with 64
+    Gauss-Legendre nodes on each subinterval.
     """
     if model.spatially_finite or not p_outer > 0.0:
         return 0.0
     anisotropy = model.components[0].anisotropy
-    # The radius r_any lies inside R_a, so the separability factor of a Type II
-    # model, like that of every other model, is finite at r_any.
+    # Choose a radius inside the anisotropy radius r_a.
+    # --> The separability factor of the Type II families OM_II and COM_II is
+    #     finite at such a radius.
     r_any = 0.5 * min(1.0, float(anisotropy.r_a))
     k_lo = _LOWER_FRACTION * p_outer
     n_panels = int(math.ceil(math.log10(p_outer / k_lo)))
@@ -192,27 +187,27 @@ def radial_table(model: Model, settings: Settings) -> dict[str, Any]:
         - ``certificate``: the record of the table, a dict described below.
 
         The record holds ``tolerance`` (``profile_tolerance``),
-        ``n_jeans_nodes`` (the Gauss-Legendre node count of each panel of the
-        dispersion integral), ``rule_end`` (``"tolerance"`` where the node count
-        converged and ``"stalled"`` where the node count did not converge),
-        ``rule_change`` (the last relative change of :math:`\sigma_r` between
-        n and 2n nodes), ``end`` (``"tolerance"`` where every interval met
-        ``profile_tolerance`` and ``"stalled"`` otherwise), ``rounds`` (the
-        rounds that added rows), ``rows`` (the final number of rows),
-        ``worst_first`` and ``worst_last`` (the largest midpoint error in the
-        first round and in the last round), and ``uncertified`` (the
-        intervals whose midpoint error is above ``profile_tolerance`` when the
-        table stalls, as pairs of radii).
+        ``n_jeans_nodes`` (the Gauss-Legendre node count of each subinterval of
+        the dispersion integral), ``rule_end`` (``"tolerance"`` where the node
+        count converged and ``"stalled"`` where the node count did not
+        converge), ``rule_change`` (the last relative change of
+        :math:`\sigma_r` between n and 2n nodes), ``end`` (``"tolerance"``
+        where every interval met ``profile_tolerance`` and ``"stalled"``
+        otherwise), ``rounds`` (the rounds that added rows), ``rows`` (the
+        final number of rows), ``worst_first`` and ``worst_last`` (the largest
+        midpoint error in the first round and in the last round), and
+        ``uncertified`` (the intervals whose midpoint error is above
+        ``profile_tolerance`` when the table stalls, as pairs of radii).
 
     Notes
     -----
     The dispersion integral (`radial_dispersion` with ``knots``) integrates
-    over panels between the potentials of the profile's own table, summed from
-    ``p_outer``. Each row adds the partial panel from its own potential to the
-    next knot. A row's value therefore does not depend on the other radii of
-    the call.
+    over subintervals between the potentials of the profile's own table, summed
+    from ``p_outer``. Each row adds the integral from the nearest of these
+    potentials toward ``p_outer`` up to the row's own potential. A row's value
+    therefore does not depend on the other radii of the call.
 
-    The node count of each panel is set first. The count starts at 8 and
+    The node count of each subinterval is set first. The count starts at 8 and
     doubles until :math:`\sigma_r` changes by at most ``profile_tolerance``
     between n and 2n nodes, at every midpoint of the starting radii. The count
     doubles at most 6 times. A node count that has not converged after 6
@@ -271,9 +266,9 @@ def radial_table(model: Model, settings: Settings) -> dict[str, Any]:
         int(observables["n_profile_start"]),
     )
 
-    # The node count of each panel is set first. The count doubles until the
-    # largest relative change of sigma_r between n and 2n nodes, over the
-    # midpoints of the starting radii, is at most profile_tolerance.
+    # Double the node count of each subinterval, at most _RULE_DOUBLINGS times, until
+    # the largest relative change of sigma_r between n and 2n nodes, at the midpoints of
+    # the starting radii, is at most profile_tolerance.
     n_nodes = _PANEL_NODES
     mid = np.exp(0.5 * (np.log(r[:-1]) + np.log(r[1:])))
     sigma_n = rule_of(n_nodes, mid)
@@ -331,10 +326,9 @@ def radial_table(model: Model, settings: Settings) -> dict[str, Any]:
         if not np.any(miss):
             break
         if len(worst) >= 2:
-            # Near the edge of a spatially finite model, the largest error can
-            # hold while the last interval's error falls from round to round.
-            # A halving of the last interval's error therefore counts as
-            # progress.
+            # Count a halving of the last interval's error as progress.
+            # --> Near the edge of a spatially finite model, the largest error can stay
+            #     constant while the last interval's error falls.
             progress = (
                 worst[-1] <= 0.5 * worst[-2]
                 or misses[-1] < misses[-2]

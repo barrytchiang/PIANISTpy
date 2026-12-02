@@ -60,6 +60,7 @@ from .form import tail_exponent_analytic
 from .gates import truncation_gates
 from .inputs import Truncation
 from .inversion import order_pair
+from .lookup import ln_k_from_depth
 from .poisson import density_cut, profile_density, run_poisson_ode, source_slopes
 from .profile_checks import PROFILE_CHECK_KEYS, _model_type, profile_checks
 from .results import DistributionFunction, Model
@@ -73,17 +74,17 @@ from .truncation import (
 )
 from .validate import validate_rows
 
-# The number of nodes per decade of depth on which `center_amplitude`
-# resolves the center of the truncated model.
+# Resolve the center of the truncated model with this number of nodes per
+# decade of depth in `center_amplitude`.
 _CENTER_NODES_PER_DECADE = 200
-# The bisection of `log10_r_max` for the outer end of the radial grid: the
-# upper bound in log10 R, the number of bisection steps, and the target
-# potential as a fraction of K_FLOOR.
+# Set the upper bound in log10 R of the bisection of `log10_r_max`.
 _R_MAX_BOUND = 60.0
+# Set the number of bisection steps of `log10_r_max`.
 _R_MAX_STEPS = 200
+# Set the target potential of `log10_r_max`, as a fraction of K_FLOOR.
 _R_MAX_DEPTH = 0.5
-# The fewest and the most nodes that `_extend` adds above a table's last
-# row.
+# Bound the number of candidate nodes of `_extend`, before `_extend` drops
+# those outside the range above the table's last row.
 _EXTENSION_MIN = 500
 _EXTENSION_MAX = 50000
 
@@ -211,9 +212,8 @@ def _extend(
         + b
         + d * np.maximum(p_0 - q_ext, 0.0)
     )
-    # A value of the form beyond the range of a double is +inf, which
-    # `truncated_source` reads as the table's top band. A NaN or -inf value
-    # raises AccuracyError.
+    # Keep a value of the form that is +inf, which `truncated_source` drops from
+    # the top of the table, and refuse a value that is NaN or -inf.
     bad = np.isnan(f_ext) | np.isneginf(f_ext)
     if bad.any():
         err = AccuracyError(
@@ -286,8 +286,9 @@ def base_table(df: DistributionFunction) -> tuple[np.ndarray, np.ndarray]:
             max_order=order + 1,
         )
         exact = np.zeros_like(q)
-        # The exact DF is used only at depths where the exact derivatives of
-        # the auxiliary density are finite in double precision.
+        # Use the exact DF only at depths above the limit of `_top_limit`.
+        # --> The exact derivatives of the auxiliary density are finite in double
+        #     precision only at these depths.
         u_min = _top_limit(component, (0, 1, order))
         inside = (q > 0.0) & (q < 1.0) & (1.0 - q > u_min)
         exact[inside] = np.asarray(
@@ -503,7 +504,7 @@ def truncation_chain(df: DistributionFunction, k_t: float) -> dict[str, Any]:
     refusals(df, k_t)
     q, f = base_table(df)
 
-    # The gates read both the DF's rows and the base table.
+    # Evaluate the gates on both the DF's rows and the base table.
     gates_in: dict[str, Any] = dict(
         q_sign=q_sign,
         f_sign=f_sign,
@@ -528,7 +529,7 @@ def truncation_chain(df: DistributionFunction, k_t: float) -> dict[str, Any]:
             result=df,
         )
 
-    # The truncated DF and the auxiliary density that the truncated DF gives.
+    # Truncate the DF, and form the auxiliary density that the truncated DF gives.
     model_type = _model_type(aniso)
     is_om = model_type.startswith("OM")
     beta_c = 0.0 if is_om else float(aniso.beta_c)
@@ -548,7 +549,7 @@ def truncation_chain(df: DistributionFunction, k_t: float) -> dict[str, Any]:
     trunc_settings = dict(settings.truncation, log10_r_max=r_max)
     source = truncated_source(**source_in, settings=trunc_settings)
 
-    # The Poisson solve.
+    # Solve the Poisson equation.
     p_0 = 1.0 - float(k_t)
     alpha, beta, gamma = profile.rho_alpha, profile.rho_beta, profile.rho_gamma
     is_nfw = (alpha, beta, gamma) == (1.0, 3.0, 1.0)
@@ -595,7 +596,9 @@ def truncation_chain(df: DistributionFunction, k_t: float) -> dict[str, Any]:
             f"The truncation at K_t = {k_t!r} is refused: {exc}.", result=df
         ) from exc
 
-    # The density on the solve's radii, and the center of the truncated model.
+    # Evaluate the density on the solve's radii, the amplitude of the density's
+    # inner series, and the central deficit by which the profile's fill lowers
+    # that series (`center_amplitude`).
     m = source_slopes(ode_in["q"], ode_in["p_rhs"], p_0, p_s, "cubic")
     rho = profile_density(
         solve.r,
@@ -640,7 +643,8 @@ def truncation_chain(df: DistributionFunction, k_t: float) -> dict[str, Any]:
         n_per_decade=_CENTER_NODES_PER_DECADE,
     )
 
-    # The fills, the profile's radii and the validation of the radii.
+    # Replace the solve's rows at the two ends of the profile (`fill_profile`),
+    # form the profile's rows, and validate them.
     taylor = source.taylor
     edge = None if taylor is None else (*taylor, beta_c, model_type, ra)
     ode_record = dict(ode_in, R_MAX_EXP=r_max)
@@ -674,8 +678,6 @@ def truncation_chain(df: DistributionFunction, k_t: float) -> dict[str, Any]:
         solve,
         float(k_t),
         1.0,
-        DoublePowerLaw(alpha, beta, gamma),
-        trunc_settings,
     )
     return dict(
         gates_in=gates_in,
@@ -779,8 +781,10 @@ def _exact(component: Any, q: np.ndarray, order: int, derivative: bool) -> np.nd
         max_order=order + 1,
     )
     out = np.full(q.size, np.nan) if derivative else np.zeros_like(q)
-    # The exact derivatives are evaluated only at depths where they are
-    # finite in double precision.
+    # Evaluate the exact derivatives only at depths above the limit of
+    # `_top_limit`.
+    # --> The exact derivatives are finite in double precision only at these
+    #     depths.
     u_min = _top_limit(component, (0, 1, n))
     inside = (q > 0.0) & (q < 1.0) & (1.0 - q > u_min)
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
@@ -923,7 +927,7 @@ def truncated_table(
         keep &= p_0 - k > u_top
     k, f = k[keep], f[keep]
 
-    # The top patch at the central potential P_0 = 1 - K_t, for a model that
+    # Apply the top patch at the central potential P_0 = 1 - K_t to a model that
     # is not Type II and whose center's branch is "regular" or
     # "critical_divergent".
     center = center_form(profile, aniso)
@@ -982,15 +986,19 @@ def truncated_table(
         ok = (shifted > 0.0) & (k + float(k_t) < 1.0)
         f = np.where(ok, shifted, f)
         if source.taylor is not None:
-            # Below the switch of the Taylor form, the difference
-            # F_u(K + K_t) - F_u(K_t) cancels, so the closed form's Taylor sum
-            # at K_t replaces the difference there.
+            # Use the closed form's Taylor sum at K_t at and below the switch of the
+            # Taylor form.
+            # --> The difference F_u(K + K_t) - F_u(K_t) of the untruncated DF F_u has
+            #     a cancellation at these K.
             low = k <= float(source.taylor[2])
             f = np.where(low, _exact_taylor(component, float(k_t), k, order), f)
     with np.errstate(divide="ignore"):
         log_f = np.where(f > 0.0, np.log10(np.maximum(f, 1e-320)), -np.inf)
 
-    # The table's dF/dK is the untruncated rows' derivative at K + K_t.
+    # Interpolate the untruncated rows at Q = K + K_t, where dF/dK equals the
+    # untruncated dF/dQ.
+    # --> The interpolation coordinate (`ln_k_from_depth`) uses the depth p_0 - K,
+    #     which equals the depth 1 - Q below the untruncated center.
     q_s, f_s = base_table(df)
     d_raw = np.asarray(rows.ddf[0], dtype=np.float64)
     q_s, f_s = q_s[: d_raw.size], f_s[: d_raw.size]
@@ -999,13 +1007,14 @@ def truncated_table(
     ddf = np.full(k.shape, np.nan)
     if int(ok.sum()) >= 4:
         s_r = d_raw[ok] * q_s[ok] / f_s[ok]
-        p_s_lin = PchipInterpolator(np.log(q_s[ok]), s_r)
-        p_f = PchipInterpolator(np.log(q_s[ok]), np.log(f_s[ok]))
+        q_d = q_s[ok]
+        x_d = ln_k_from_depth(q_d, 1.0, np)
+        p_s_lin = PchipInterpolator(x_d, s_r)
+        p_f = PchipInterpolator(x_d, np.log(f_s[ok]))
         qq = k + float(k_t)
-        inside = (qq >= q_s[ok][0]) & (qq <= q_s[ok][-1])
-        lq = np.log(np.clip(qq, q_s[ok][0], q_s[ok][-1]))
-        q_d, x_d = q_s[ok], np.log(q_s[ok])
-        x_q = np.log(np.maximum(qq, 1e-300))
+        inside = (qq >= q_d[0]) & (qq <= q_d[-1])
+        x_q = ln_k_from_depth(qq, 1.0, np, p_0 - k)
+        lq = np.clip(x_q, x_d[0], x_d[-1])
         s_d = np.array(p_s_lin(lq), dtype=np.float64)
         runs = np.cumsum(np.r_[0, np.diff(np.flatnonzero(ok)) != 1])
         p_int = (
@@ -1023,13 +1032,13 @@ def truncated_table(
         if look is not None:
             f_q = np.array(
                 interp1d(
-                    jnp.array(np.where(inside, qq, q_d[0])),
-                    look["xp"],
+                    jnp.array(np.where(inside, x_q, x_d[0])),
+                    ln_k_from_depth(jnp.asarray(look["xp"]), 1.0, jnp),
                     look["fp"],
                     0.0,
                     look["right"],
                     order="cubic",
-                    logx=True,
+                    logx=False,
                     logf=look["logf"],
                     m=None if look["m"] is None else jnp.asarray(look["m"]),
                 ),
@@ -1038,7 +1047,8 @@ def truncated_table(
         else:
             f_q = np.exp(p_f(lq))
         ddf = np.where(inside, f_q * s_d / np.maximum(qq, 1e-300), 0.0)
-        # The rows at or below the splice of the edge.
+        # Replace dF/dK at K <= K_splice, where `truncated_source` integrates dF/dQ
+        # to form F, with the Lagrange interpolation of the same dF/dQ nodes.
         nodes = source.edge_nodes
         if float(k_t) > 0.0 and nodes is not None and source.taylor_check is not None:
             x_e, y_e = nodes
@@ -1049,8 +1059,9 @@ def truncated_table(
                 fe = np.asarray(_lagrange4(x_e, y_e, qq[on]), dtype=np.float64)
                 good = np.isfinite(fe) & (fe > 0)
                 ddf[np.flatnonzero(on)[good]] = fe[good]
-        # The rows whose K + K_t lies within a factor 3 of a sign change of
-        # the untruncated rows' dF/dQ at an untruncated Q of at least 1e-3.
+        # Replace dF/dK with the Lagrange interpolation of the untruncated rows' dF/dQ
+        # where K + K_t lies within a factor 3 of a sign change of dF/dQ at an
+        # untruncated Q of at least 1e-3.
         q_z, d_z = q_s[ok], d_raw[ok]
         cross = np.flatnonzero(np.sign(d_z[1:]) * np.sign(d_z[:-1]) < 0.0)
         cross = cross[q_z[cross] >= 1e-3]
@@ -1061,14 +1072,14 @@ def truncated_table(
                 near |= (qq >= q_0 / 3.0) & (qq <= 3.0 * q_0)
             if near.any():
                 ddf[near] = np.asarray(_lagrange4(q_z, d_z, qq[near]), dtype=np.float64)
-        # The closed form at a half-integer constant beta_c.
+        # Use the closed form at a half-integer constant beta_c.
         if order is not None:
             d_x = _exact(component, np.where(inside, qq, q_d[0]), order, True)
             good = inside & np.isfinite(d_x)
             ddf[good] = d_x[good]
-        # The derivative of the last top patch's form, at and above the
-        # patch's anchor. The last patch is the truncated table's patch, or
-        # else the untruncated DF's patch at P_0 = 1.
+        # Use the derivative of the top patch's form at and above the patch's anchor.
+        # --> The patch is the truncated table's, or else the untruncated DF's at
+        #     P_0 = 1.
         last = override
         if last is None and math.isfinite(float(df.form.central_anchor[0])):
             b, d = df.form.central_regular[0]
@@ -1098,7 +1109,7 @@ def truncated_table(
     return dict(k=k, f=f, log_f=log_f, ddf=ddf, override=override)
 
 
-# The keys of the center's form under the names that `table_checks` reads.
+# Map the keys that `table_checks` uses to the keys of `center_form`.
 _TOP_KEYS = (
     ("top_kappa", "kappa"),
     ("top_kappa_branch", "branch"),
@@ -1112,7 +1123,7 @@ _TOP_KEYS = (
     ("top_next_coefficient", "next_coef"),
     ("top_next_rho_power", "next_s"),
 )
-# The checks of a truncated Method I model's report.
+# List the checks of a truncated Method I model's report.
 _MODEL_KEYS = ("top_form", "slope_column", "edge_join", "df_clip", *PROFILE_CHECK_KEYS)
 
 
@@ -1199,8 +1210,7 @@ def truncate_model(df: DistributionFunction, truncation: Truncation) -> Model:
         carries the model as its result.
     """
     if truncation.k_t is None:
-        # A target mass or a target radius: the search finds the truncation
-        # value that reaches the target.
+        # Search for the truncation value that reaches the target mass or radius.
         from .target import _solve_target
 
         kind = "mass" if truncation.mass_t is not None else "radius"
@@ -1213,8 +1223,8 @@ def truncate_model(df: DistributionFunction, truncation: Truncation) -> Model:
         k_t, chain = float(truncation.k_t), None
     component = df.components[0]
     profile, aniso = component.unit_profile, component.anisotropy
-    # The target search returns the truncation chain at the root, which is
-    # reused here; with a given k_t, the chain is computed here.
+    # Compute the truncation chain, unless the target search returned the chain at
+    # its root.
     if chain is None:
         chain = truncation_chain(df, k_t)
     made = truncated_table(df, k_t, chain)
@@ -1222,7 +1232,7 @@ def truncate_model(df: DistributionFunction, truncation: Truncation) -> Model:
     p_0 = 1.0 - k_t
     beta_c = chain["source_in"]["beta_c"]
 
-    # The truncated DF's table and the table's checks.
+    # Form the truncated DF's table, and check the table.
     k, log_f, ddf = made["k"], made["log_f"], made["ddf"]
     with np.errstate(all="ignore"):
         slope = k * ddf * 10.0 ** (-log_f) / np.log(10.0)
@@ -1263,9 +1273,9 @@ def truncate_model(df: DistributionFunction, truncation: Truncation) -> Model:
         central_regular=((math.nan, math.nan),),
     )
 
-    # The profile keeps the validated radii where the potential is at or
-    # above K_FLOOR and the density is positive, and keeps the last validated
-    # radius where the edge radius validated.r_t is finite.
+    # Keep the validated radii where the potential is at or above K_FLOOR and the
+    # density is positive, and the last validated radius where the edge radius
+    # validated.r_t is finite.
     finite_model = k_t > 0.0 and bool(solve.event_hit)
     r_t = float(validated.r_t) if finite_model else math.inf
     mask = (validated.phi >= K_FLOOR) & (validated.rho > 0)
@@ -1308,7 +1318,7 @@ def truncate_model(df: DistributionFunction, truncation: Truncation) -> Model:
         ),
     )
 
-    # The validation report.
+    # Assemble the validation report.
     common = {
         "top_form": Check(
             error=abs(float(checks.kappa_residual)), where=float(checks.k_top)
@@ -1323,9 +1333,9 @@ def truncate_model(df: DistributionFunction, truncation: Truncation) -> Model:
         ),
         where=None,
     )
-    # The error of the df_clip check is the magnitude of the most negative
-    # difference F(K + K_t) - F(K_t) that `truncated_source` set to zero as
-    # rounding, divided by |F(K_t)|.
+    # Take the error of the df_clip check from source.clip: the magnitude of the
+    # most negative difference F(K + K_t) - F(K_t) that `truncated_source` set to
+    # zero as rounding, divided by |F(K_t)|.
     clip_error, clip_at = source.clip
     common["df_clip"] = Check(
         error=float(clip_error), where=None if math.isnan(clip_at) else float(clip_at)
@@ -1336,7 +1346,7 @@ def truncate_model(df: DistributionFunction, truncation: Truncation) -> Model:
     report = ValidationReport(
         _MODEL_KEYS, {key: common[key] for key in _MODEL_KEYS}, parents_level
     )
-    # The inversion record holds the top patch of the truncated table.
+    # Record the top patch of the truncated table in the inversion record.
     over = made["override"]
     if over is not None:
         k_c = float(over["K_anchor"])
@@ -1373,11 +1383,11 @@ def truncate_model(df: DistributionFunction, truncation: Truncation) -> Model:
         r_trust={},
         inversion=inversion,
     )
-    # A model whose report is in the band "refused" (a check beyond 1e-2, or a
-    # parent in that band) raises AccuracyError, unless the settings set
-    # write_anyway. With write_anyway, the model is returned, the model's
-    # report records the band, and `announce` states that the model is
-    # returned on request.
+    # Refuse a model whose report is in the band "refused", unless the settings set
+    # write_anyway.
+    # --> The report is in that band where a check is beyond 1e-2, or where the
+    #     report of the DF that the model is built from is in that band and the
+    #     DF's table has an empty array `sign` (`parents_level`).
     round_trip = common["round_trip"]
     if report.level >= 3 and not df.settings.write_anyway:
         raise AccuracyError(
@@ -1400,12 +1410,11 @@ def truncate_model(df: DistributionFunction, truncation: Truncation) -> Model:
         ),
     )
     if not finite_model:
-        # The truncation value is not above 0, or the Poisson solve reached
-        # the solve's outer radius with the potential above K_FLOOR; either
-        # way the truncation has no edge and the model is not a truncated
-        # model. The logarithmic slope of the potential at the last
-        # radius is -M / (r Phi), with M the enclosed mass.
+        # Refuse a truncation without an edge: the truncation value is not above 0, or
+        # the Poisson solve reached its outer radius with the potential above K_FLOOR.
         r_end, phi_end = float(r[-1]), float(phi[-1])
+        # Form the logarithmic slope of the potential at the last radius, with
+        # mass / (4 pi) the enclosed mass in the units of the profile.
         slope_end = -float(mass[-1]) / (4.0 * np.pi) / (r_end * phi_end)
         raise UnphysicalModelError(
             f"NO EDGE: the solve reaches R = {r_end:.6e} with Phi = {phi_end:.6e} "
@@ -1417,11 +1426,10 @@ def truncate_model(df: DistributionFunction, truncation: Truncation) -> Model:
     return model
 
 
-# The checks of an untruncated model. The join of the outer radii and the
-# offset of the potential at large radii are not judged, because the profile
-# is the closed form on every radius. The profile's checks
-# (PROFILE_CHECK_KEYS) follow the two unjudged checks. The DF's report
-# supplies the level that the model's report inherits.
+# List the checks of an untruncated model.
+# --> "outer_join" (the join of the profile to rows of a Poisson solve) and
+#     "eps" (the offset of the potential at large radii) are not judged,
+#     because the profile is the closed form at every radius.
 _UNTRUNCATED_KEYS = ("outer_join", "eps", *PROFILE_CHECK_KEYS)
 _CLOSED_FORM_OUTER_JOIN = (
     "the profile is the closed form on every row: no rows of a solve join it"
@@ -1432,7 +1440,7 @@ _CLOSED_FORM_EPS = (
 
 
 def untruncated_model(df: DistributionFunction) -> Model:
-    r"""Return the untruncated model of an analytic DF that is a valid equilibrium.
+    r"""Return the untruncated model of a non-negative, monotonic analytic DF.
 
     The model's profile is the analytic pair the DF was inverted from: the
     closed-form density, potential and mass on radii of the settings'
@@ -1491,7 +1499,7 @@ def untruncated_model(df: DistributionFunction) -> Model:
             "domain_edge": "its support ends at the anisotropy's domain edge",
         }.get(gates.set_by, "it admits no truncation value at zero")
         raise UnphysicalModelError(
-            f"UNTRUNCATED: the DF is not a valid equilibrium as it stands: "
+            f"UNTRUNCATED: the DF gives no model without a truncation: "
             f"{feature}, so its lowest admissible truncation value is k_t_min = "
             f"{df.k_t_min!r} (set by {gates.set_by}); truncate at K_t >= k_t_min.",
             result=df,
@@ -1514,12 +1522,12 @@ def untruncated_model(df: DistributionFunction) -> Model:
         u = np.where(r <= r_join, np.asarray(inner_depth(profile, r)), 1.0 - p)
         return p, u
 
-    # The radii are geometric in R. In addition, each sub-interval of the bins
-    # of `row_bin_edges` (at P_0 = 1), in the potential and in the depth,
-    # receives one radius at the sub-interval's center in log10, placed by log-log
-    # interpolation of the geometric radii.
+    # Place the radii geometrically in R.
     r = np.logspace(lo, hi, int(round(per * (hi - lo))) + 1)
     p, u = rows_at(r)
+    # Add one radius at the center of each interval of 1 / per decades in the
+    # potential, and of each in the depth, counted from the lowest bin edge
+    # of `row_bin_edges`, by log-log interpolation of the geometric radii.
     placed = [r]
     bins = row_bin_edges(1.0, settings)
     base = np.log10(bins.psi_edges[0])
@@ -1535,8 +1543,8 @@ def untruncated_model(df: DistributionFunction) -> Model:
         placed.append(10.0 ** np.interp(mid, x, y))
     r = np.unique(np.concatenate(placed))
     p, u = rows_at(r)
-    # The profile keeps the radii where the potential is at or above K_FLOOR,
-    # as a truncated model's profile does.
+    # Keep the radii where the potential is at or above K_FLOOR, as in the profile
+    # of a truncated model.
     r, p, u = r[p >= K_FLOOR], p[p >= K_FLOOR], u[p >= K_FLOOR]
     identity = model_identity(df.components, None, df.settings)
     model_profile = TruncatedProfile(
@@ -1583,8 +1591,8 @@ def untruncated_model(df: DistributionFunction) -> Model:
         r_trust={"silent": math.inf, "recorded": math.inf},
         inversion=df.inversion,
     )
-    # A model whose report is in the band "refused" raises AccuracyError,
-    # unless the settings set write_anyway.
+    # Refuse a model whose report is in the band "refused", unless the settings
+    # set write_anyway.
     round_trip = checks["round_trip"]
     if report.level >= 3 and not df.settings.write_anyway:
         raise AccuracyError(
@@ -1613,8 +1621,8 @@ def _refused_message(what: str, report: ValidationReport, round_trip: Check) -> 
     """Return the AccuracyError message of a model in the band "refused".
 
     The message states the round trip first where the round trip is beyond
-    0.01, then every other check beyond 0.01, and the parents' band where only
-    the parents are in the band "refused".
+    0.01, then every other check beyond 0.01, and the band of the result that the
+    model is built from where only that result is in the band "refused".
     """
     parts = []
     if round_trip.level >= 3:

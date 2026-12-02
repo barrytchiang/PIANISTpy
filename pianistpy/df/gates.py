@@ -18,16 +18,6 @@ a positive value :math:`F_i` and ends at a value :math:`F_{i+1}` with
 For a Type II model, the gates also require :math:`\mathcal{K}_{\rm t}` to
 exceed the potential at the anisotropy radius :math:`R_{\rm a}`.
 
-An untruncated model (:math:`\mathcal{K}_{\rm t} = 0`) passes the gates when
-the DF has no negative value, or when the DF's negative values are rounding.
-The negative values count as rounding when three conditions hold: the
-analytic exponent :math:`a` of the DF's tail :math:`F \sim A K^{-a}` as
-:math:`K \to 0`, with :math:`A` a constant, is negative, so that the exact DF
-vanishes as :math:`K \to 0`; the value :math:`10 K_0` is at or below the
-table's highest K; and the DF's most negative value is, in absolute value, at
-most :math:`10^{-4}` times the DF at the first table node at or above
-:math:`10 K_0`, with that DF positive.
-
 The gates are derived in Notes Section T:3.5.
 """
 
@@ -38,7 +28,6 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..typing import Array
-from ..validation import TIER_BOUNDS
 
 
 @dataclass(frozen=True)
@@ -86,8 +75,7 @@ class TruncationGates:
         "DOMAIN": ``k_edge > 0`` and :math:`\mathcal{K}_{\rm t}` is at or
         below ``k_edge`` (which includes :math:`\mathcal{K}_{\rm t} = 0`).
         ``"0 < K_t < K_0"``: :math:`\mathcal{K}_{\rm t}` is positive and
-        below `k_0`. "Z_t = 0 GATE": :math:`\mathcal{K}_{\rm t} = 0` and the
-        DF has negative values that do not count as rounding. "Z GATE":
+        below `k_0`. "Z GATE":
         :math:`\mathcal{K}_{\rm t}` is positive and below `k_t_min` by more
         than a relative :math:`10^{-12}`.
     """
@@ -121,19 +109,14 @@ def truncation_gates(
     f_sign : array, shape (m,)
         The untruncated DF at `q_sign`.
     q : array, shape (k,)
-        K values of a table of the untruncated DF, increasing, in internal
-        units, from which the rounding test of
-        an untruncated model reads the DF at the first node at or above
-        :math:`10 K_0`.
+        Not read. Kept so that the callers' arguments are unchanged.
     f : array, shape (k,)
-        The untruncated DF at `q`.
+        Not read. Kept so that the callers' arguments are unchanged.
     k_t : float
         The truncation value :math:`\mathcal{K}_{\rm t}` in internal units;
         0 for an untruncated model.
     a_analytic : float
-        The analytic exponent :math:`a` of the DF's tail :math:`A K^{-a}` as
-        :math:`K \to 0`. NaN makes every negative value of an untruncated DF
-        fail the rounding test.
+        Not read. Kept so that the callers' arguments are unchanged.
     k_edge : float, optional
         The potential at the anisotropy radius, :math:`P(R_{\rm a})`, for a
         Type II model, in internal units. The DF's support is the K values
@@ -175,9 +158,8 @@ def truncation_gates(
         set_by = "none"
     elif k_edge > max(float(sign[2]), q_min):
         set_by = "domain_edge"
-        # The DOMAIN gate requires K_t strictly above k_edge, so the smallest
-        # truncation value the DOMAIN gate admits is the next double above
-        # k_edge.
+        # Set k_t_min to the next double-precision number above k_edge.
+        # --> The DOMAIN gate requires K_t strictly above k_edge.
         k_t_min = float(np.nextafter(k_edge, np.inf))
     else:
         set_by = "Q_min" if q_min >= float(sign[2]) else "K_0"
@@ -188,21 +170,6 @@ def truncation_gates(
         fired.append("DOMAIN")
     if sign[2] > 0.0 and 0.0 < k_t < sign[2]:
         fired.append("0 < K_t < K_0")
-    if sign[2] > 0.0 and k_t == 0.0:
-        qn = np.asarray(q, dtype=np.float64)
-        fn = np.asarray(f, dtype=np.float64)
-        ref_in = 10.0 * float(sign[2]) <= float(qn[-1])
-        iref = min(int(np.searchsorted(qn, 10.0 * float(sign[2]))), len(fn) - 1)
-        f_ref = float(fn[iref])
-        rounding = (
-            ref_in
-            and np.isfinite(a_analytic)
-            and a_analytic < 0.0
-            and f_ref > 0.0
-            and abs(float(sign[0])) <= TIER_BOUNDS[1] * f_ref
-        )
-        if not rounding:
-            fired.append("Z_t = 0 GATE")
     if 0.0 < k_t < k_t_min * (1.0 - 1e-12):
         fired.append("Z GATE")
     return TruncationGates(

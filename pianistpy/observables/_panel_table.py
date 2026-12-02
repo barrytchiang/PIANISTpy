@@ -4,11 +4,11 @@ projected radius between its rows.
 `pianistpy.losvd`, `pianistpy.aperture_losvd`, `pianistpy.LosTable` and
 `ProjectedSampler` read the distribution :math:`D(R_{\rm 2D}, V)` at a
 projected radius :math:`R_{\rm 2D}` and a line-of-sight velocity :math:`V`
-through `PanelTable`. Each row holds D on its own velocity panels at one
-radius. The radii where the panel layout changes split the rows into
+through `PanelTable`. Each row holds D on its own velocity subintervals at one
+radius. The radii where the subinterval layout changes split the rows into
 stretches, and the rows of one stretch share one layout. Between rows, D at
-the panel position :math:`\xi` (in units of the panel's width) is the
-Lagrange interpolation over :math:`k` neighboring rows of the stretch,
+the subinterval position :math:`\xi` (in units of the subinterval's width) is
+the Lagrange interpolation over :math:`k` neighboring rows of the stretch,
 
 .. math::
 
@@ -16,20 +16,20 @@ Lagrange interpolation over :math:`k` neighboring rows of the stretch,
     D_i(p, \xi),
 
 with :math:`\ell_i` the Lagrange basis polynomial of row :math:`i` in the
-interpolation variable :math:`x`, :math:`p` the panel that holds
-:math:`V`, :math:`w_{p,i}` the width of panel :math:`p` in row :math:`i`,
-:math:`w_p(R_{\rm 2D})` the width of panel :math:`p` at :math:`R_{\rm 2D}`,
-and :math:`D_i(p, \xi)` row :math:`i`'s value at position :math:`\xi` of
-panel :math:`p`. The width ratio keeps the integral of D over each panel
-continuous between rows. Let :math:`\eta` be the position of
-:math:`\ln R_{\rm 2D}` across the stretch's range of :math:`\ln R`, from 0 at
-the stretch's lower end to 1 at the stretch's upper end. The interpolation
+interpolation variable :math:`x`, :math:`p` the subinterval that holds
+:math:`V`, :math:`w_{p,i}` the width of subinterval :math:`p` in row :math:`i`,
+:math:`w_p(R_{\rm 2D})` the width of subinterval :math:`p` at
+:math:`R_{\rm 2D}`, and :math:`D_i(p, \xi)` row :math:`i`'s value at position
+:math:`\xi` of subinterval :math:`p`. The width ratio keeps the integral of D
+over each subinterval continuous between rows. Let :math:`\eta` be the position
+of :math:`\ln R_{\rm 2D}` across the stretch's range of :math:`\ln R`, from 0
+at the stretch's lower end to 1 at the stretch's upper end. The interpolation
 variable is :math:`x = \arccos(1 - 2\eta)` where both ends of the stretch are
 true ends, :math:`x = \eta^{1/2}` where only the lower end is a true end,
 :math:`x = 1 - (1 - \eta)^{1/2}` where only the upper end is a true end, and
 :math:`x = \eta` where neither end is a true end. A true end is a radius where
-the layout changes, or the table's finite edge. Notes Section T:6.5 treats
-the table of rows."""
+the layout changes, or the table's finite edge. Notes Section T:6.5 treats the
+table of rows."""
 
 __all__ = ["PanelTable"]
 
@@ -80,21 +80,23 @@ def refuse_outside_rows(r2: Array, first: float, last: float) -> None:
 
 
 class PanelTable:
-    r"""The table of rows of D, each row on its own velocity panels, read at
-    any projected radius between the rows.
+    r"""The table of rows of D, each row on its own velocity subintervals, read
+    at any projected radius between the rows.
 
     The arrays `v`, `w` and `d` hold all rows one after another. Row i
     occupies the index range ``[off[i], off[i + 1])``. Each row holds the
     velocities ``-V`` in reverse order, then the velocities ``V >= 0`` in the order
-    (panel, sub-panel, node), with the weights and values of D to match. The
-    radii `r_breaks` split the rows into stretches. The rows of one stretch
-    share one layout code. The table reads D between rows by Lagrange
-    interpolation over neighboring rows of one stretch (`at_pairs`).
+    (subinterval, part of the subinterval, node), with the weights and values
+    of D to match. The radii `r_breaks` split the rows into stretches. The rows
+    of one stretch share one layout code. The table reads D between rows by
+    Lagrange interpolation over neighboring rows of one stretch (`at_pairs`).
 
     Parameters
     ----------
     lattice : Lattice
-        The sub-panel grading of the rows' panels.
+        The rule that divides each velocity subinterval of a row into parts
+        graded toward the subinterval's ends, with the same number of
+        Gauss-Legendre nodes on each part.
     r_2d : array, shape (n_rows,)
         The projected radius of each row, increasing.
     off : array, shape (n_rows + 1,)
@@ -115,7 +117,7 @@ class PanelTable:
     vrad : array, shape (n_rows,)
         V_rad of each row.
     npan : array, shape (n_rows,)
-        The number of velocity panels of each row.
+        The number of velocity subintervals of each row.
     r_breaks : array-like, optional
         The projected radii where the layout changes. Default: ``()``, which
         means one stretch.
@@ -208,8 +210,8 @@ class PanelTable:
         self.R_breaks = np.asarray(r_breaks, dtype=np.float64)
         self.stretch = np.searchsorted(self.R_breaks, self.R_2D)
         self.R_edge = float(r_edge)
-        # The last radius the table reads: r_edge where r_edge is finite, else
-        # the last row's radius.
+        # Set the last radius that the table accepts: r_edge where it is finite, else
+        # the radius of the last row.
         self.R_end = self.R_edge if np.isfinite(self.R_edge) else self.R_max
         self.uncert = (
             np.zeros((0, 2))
@@ -246,9 +248,9 @@ class PanelTable:
         self._bw = np.array(
             [1.0 / np.prod(xg[j] - np.delete(xg, j)) for j in range(len(xg))]
         )
-        # The table's record of its reads: the number of radii read
-        # (n_query), the number read with fewer rows than the order (n_short),
-        # and the smallest number of rows in a stretch read (min_pop).
+        # Initialize the record of the interpolations: the number of radii (n_query),
+        # the number in a stretch with fewer rows than the interpolation asked for
+        # (n_short), and the smallest number of rows in a stretch used (min_pop).
         self.n_query = self.n_short = 0
         self.min_pop = len(self.R_2D)
         self._prep_key: Any = None
@@ -259,9 +261,9 @@ class PanelTable:
                 bad = sel[np.flatnonzero(self._layout[sel] != self._layout[sel[0]])[0]]
                 raise ResultError(
                     f"{PANEL_REFUSAL} The tabulated radii of one stretch do not "
-                    f"share a panel layout. The stretch {int(st)} holds the radius "
-                    f"index {int(sel[0])} (R_2D = {self.R_2D[sel[0]]:.6e}, layout "
-                    f"code {int(self._layout[sel[0]])}) and the radius index "
+                    f"share a subinterval layout. The stretch {int(st)} holds the "
+                    f"radius index {int(sel[0])} (R_2D = {self.R_2D[sel[0]]:.6e}, "
+                    f"layout code {int(self._layout[sel[0]])}) and the radius index "
                     f"{int(bad)} (R_2D = {self.R_2D[bad]:.6e}, layout code "
                     f"{int(self._layout[bad])})."
                 )
@@ -363,14 +365,14 @@ class PanelTable:
         return self.V[s], self.w[s], self.D[s]
 
     def row_breaks(self, i: int) -> list[float]:
-        """Return the panel ends of row `i`: 0, the row's interior breaks in
-        the order of the row's layout code, and V_end.
+        """Return the subinterval ends of row `i`: 0, the row's interior breaks
+        in the order of the row's layout code, and V_end.
 
         Raises
         ------
         ResultError
-            If the number of panels that row `i`'s layout code gives differs
-            from row `i`'s stored panel count.
+            If the number of subintervals that row `i`'s layout code gives
+            differs from row `i`'s stored subinterval count.
         """
         val = {
             "k": float(self.Vk[i]),
@@ -386,18 +388,19 @@ class PanelTable:
         if len(br) - 1 != int(self.npan[i]):
             raise ResultError(
                 f"{PANEL_REFUSAL} At the radius index {i}, the velocity breaks give "
-                f"{len(br) - 1} panels, and the table stores n_panels = "
+                f"{len(br) - 1} subintervals, and the table stores n_panels = "
                 f"{int(self.npan[i])}."
             )
         return br
 
     def _row_at(self, i: int, p: Array, xi: Array) -> Array:
-        """Return D of row `i` at panel indices `p` and positions `xi`, each
-        position in units of the panel's width.
+        """Return D of row `i` at subinterval indices `p` and positions `xi`,
+        each position in units of the subinterval's width.
 
-        The value is the polynomial through the sub-panel's Gauss-Legendre
-        node values, evaluated in barycentric form. A panel index at or
-        beyond row `i`'s panel count gives 0.
+        The value is that of the polynomial through the Gauss-Legendre node
+        values of the part of the subinterval that holds the position,
+        evaluated in barycentric form. A subinterval index at or beyond row
+        `i`'s subinterval count gives 0.
 
         Raises
         ------
@@ -413,7 +416,8 @@ class PanelTable:
             raise ResultError(
                 f"{PANEL_REFUSAL} At the radius index {i}, the table stores "
                 f"{int(self.off[i + 1]) - int(self.off[i])} velocity nodes, and the "
-                f"panel layout's {int(nsub[-1])} sub-panels at {m} nodes give "
+                f"layout's subintervals, divided into {int(nsub[-1])} parts "
+                f"with {m} nodes each on V >= 0, give "
                 f"{2 * m * int(nsub[-1])} velocity nodes."
             )
         for pp in np.unique(p):
@@ -427,8 +431,9 @@ class PanelTable:
             dd = t[:, None] - self._xg[None, :]
             hit = dd == 0.0
             dn = self.D[(base + m * k)[:, None] + np.arange(m)[None, :]]
-            # A position exactly on a node gives inf / inf in the barycentric
-            # form. The node's own value replaces that result below.
+            # Interpolate in barycentric form.
+            # --> A position on a node gives inf / inf. The lines after the with block
+            #     replace it by the node's value.
             with np.errstate(divide="ignore", invalid="ignore"):
                 c = self._bw[None, :] / dd
                 val = np.sum(c * dn, axis=1) / np.sum(c, axis=1)
@@ -446,17 +451,17 @@ class PanelTable:
     ) -> tuple[Array, Array, Array, Array, Array, Array]:
         """Return the interpolation setup at the projected radii `r2`.
 
-        The setup is the tuple (radii, panel ends, panel counts, V_end, row
-        indices, Lagrange weights), with one entry per radius of `r2`. The
-        break velocities at each radius come from `curves` where given.
-        Otherwise the function computes the break velocities with `route`
-        (`_breaks`) and applies the route's kept ranges of V_k and V_rad. The
-        function then drops each break that double precision does not resolve
-        (`Lattice.resolved_breaks`). The interpolation uses `k` rows of the
-        radius's stretch, or ``self.order`` rows where `k` is None, or every
-        row of the stretch where the stretch holds fewer rows. The function
-        sets up each distinct radius once, so a radius repeated in `r2` adds
-        no cost.
+        The setup is the tuple (radii, subinterval ends, subinterval counts,
+        V_end, row indices, Lagrange weights), with one entry per radius of
+        `r2`. The break velocities at each radius come from `curves` where
+        given. Otherwise the function computes the break velocities with
+        `route` (`_breaks`) and applies the route's kept ranges of V_k and
+        V_rad. The function then drops each break that double precision does
+        not resolve (`Lattice.resolved_breaks`). The interpolation uses `k`
+        rows of the radius's stretch, or ``self.order`` rows where `k` is None,
+        or every row of the stretch where the stretch holds fewer rows. The
+        function sets up each distinct radius once, so a radius repeated in
+        `r2` adds no cost.
 
         Raises
         ------
@@ -519,8 +524,8 @@ class PanelTable:
         if mism.size:
             j = int(mism[0])
             raise ResultError(
-                f"The projected radius R_2D = {float(r2[j]):.6e} has the panel layout "
-                f"code {int(tcode[j])}, and the stretch that contains R_2D = "
+                f"The projected radius R_2D = {float(r2[j]):.6e} has the subinterval "
+                f"layout code {int(tcode[j])}, and the stretch that contains R_2D = "
                 f"{float(r2[j]):.6e} (index {int(st[j])}, radius indices "
                 f"{int(first[j])} to {int(last[j])}) was stored with the layout code "
                 f"{int(scode[j])} {PANEL_REFUSAL}."
@@ -589,12 +594,13 @@ class PanelTable:
         """Return the row that interpolation over `k` rows gives at the
         projected radius `r2`, as (velocity nodes, weights, D) on ``V >= 0``.
 
-        The returned nodes lie at the same panel positions as the nodes of
-        the first row used, with the panel ends at `r2`. Each weight is the
-        first row's weight times the ratio of the panel's width at `r2` to the
-        panel's width in the first row. Each value of D is the Lagrange sum
-        over the `k` rows of each row's node value times the ratio of the
-        panel's width in that row to the panel's width at `r2`.
+        The returned nodes lie at the same subinterval positions as the nodes
+        of the first row used, with the subinterval ends at `r2`. Each weight
+        is the first row's weight times the ratio of the subinterval's width at
+        `r2` to the subinterval's width in the first row. Each value of D is
+        the Lagrange sum over the `k` rows of each row's node value times the
+        ratio of the subinterval's width in that row to the subinterval's width
+        at `r2`.
         """
         rr, brk, npan, vend, rows, lag = self._prepare(
             route, np.array([float(r2)]), curves=curves, k=k
@@ -756,12 +762,12 @@ class PanelTable:
     ) -> Array:
         """Return D at each pair ``(r2d_arr[j], vq[j])``.
 
-        For each pair, the function finds the panel p that holds ``|vq[j]|``
-        at the radius and the position xi of ``|vq[j]|`` in that panel, in
-        units of the panel's width. D is the Lagrange sum over the rows of
-        each row's value at (p, xi) times the ratio of panel p's width in that
-        row to panel p's width at the radius. D is 0 where ``|vq[j]|`` is at
-        or above V_end at the radius.
+        For each pair, the function finds the subinterval p that holds
+        ``|vq[j]|`` at the radius and the position xi of ``|vq[j]|`` in that
+        subinterval, in units of the subinterval's width. D is the Lagrange sum
+        over the rows of each row's value at (p, xi) times the ratio of
+        subinterval p's width in that row to subinterval p's width at the
+        radius. D is 0 where ``|vq[j]|`` is at or above V_end at the radius.
 
         Raises
         ------

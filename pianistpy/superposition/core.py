@@ -4,7 +4,7 @@ A user calls `superpose` to combine models into one model, `moments` to obtain
 the second velocity moments of the combined model, and `mixture` to combine
 any per-component quantity by the weights. Several distribution functions
 inverted from one truncated potential–density pair, for example Method II
-children of one truncated parent, combine into an equilibrium of that pair
+models built on one truncated density, combine into one model of that pair
 for any positive weights :math:`w_k` that sum to 1:
 
 .. math::
@@ -13,7 +13,7 @@ for any positive weights :math:`w_k` that sum to 1:
 
 with :math:`f_k` the distribution function of member :math:`k` and
 :math:`\rho_k` the density of member :math:`k`, every :math:`\rho_k` equal to
-the shared density :math:`\rho`. `superpose` returns the equilibrium as a
+the shared density :math:`\rho`. `superpose` returns the combined model as a
 `Model` whose components are the members' components; each component keeps
 the member's DF table on the member's own K grid, and the model's
 density is the shared density split among the components by weight. The
@@ -40,10 +40,8 @@ from ..profiles import TruncatedProfile
 from ..runtime import log
 from ..validation import Check, ValidationReport
 
-# The weights are normalized to sum to 1 in every case. A weights' sum that
-# differs from 1 by more than 1e-10 is logged as a warning: a difference of
-# 1e-10 is far above the rounding error of a sum of a few float64 weights
-# (about 1e-16), so a larger difference signals weights not meant to sum to 1.
+# Log a warning if the sum of the weights differs from 1 by more than this value;
+# the weights are normalized to sum to 1 in every case.
 WEIGHT_SUM_TOLERANCE = 1e-10
 
 
@@ -160,14 +158,14 @@ def moments(model: Model, r: Any, n_nodes: int | None = None) -> dict[str, Any]:
     >>> import pianistpy as pp
     >>> settings = pp.Settings(quick=True)
     >>> profile = pp.DoublePowerLaw.nfw()
-    >>> parent = pp.solve(pp.Component(profile), pp.Truncation(k_t=0.05), settings)
-    >>> children = [
+    >>> method_1 = pp.solve(pp.Component(profile), pp.Truncation(k_t=0.05), settings)
+    >>> method_2 = [
     ...     pp.solve(
-    ...         pp.Component(parent.profile, pp.Anisotropy(beta_c=b)), None, settings
+    ...         pp.Component(method_1.profile, pp.Anisotropy(beta_c=b)), None, settings
     ...     )
     ...     for b in (0.0, 0.2)
     ... ]
-    >>> model = pp.superpose({children[0]: 0.5, children[1]: 0.5})
+    >>> model = pp.superpose({method_2[0]: 0.5, method_2[1]: 0.5})
     >>> result = pp.superposition.moments(model, [0.5, 1.0])
     >>> result["sigma_r2"].shape, result["sigma_r2_components"].shape
     ((2,), (2, 2))
@@ -222,15 +220,16 @@ def moments(model: Model, r: Any, n_nodes: int | None = None) -> dict[str, Any]:
 def superpose(members: Mapping[Model, float]) -> Model:
     r"""Return the superposition of models built on one truncated profile.
 
-    The returned model is an equilibrium of the shared pair, because every
-    member's distribution function was inverted from the shared density.
+    The returned model has the shared pair as its potential–density pair,
+    because every member's distribution function was inverted from the shared
+    density.
 
     Parameters
     ----------
     members : mapping of Model to float
         Two or more models, each of one component and each built on the same
-        truncated profile (for example, Method II children of one truncated
-        parent), mapped to the models' weights. Each weight is positive and
+        truncated profile (for example, Method II models built on one truncated
+        profile), mapped to the models' weights. Each weight is positive and
         finite. The weights are normalized to sum to 1, with a logged warning
         where the weights' sum differs from 1 by more than :math:`10^{-10}`.
 
@@ -270,7 +269,8 @@ def superpose(members: Mapping[Model, float]) -> Model:
         If the members' central values of the potential differ.
     InputError
         If some members' distribution functions come from closed forms
-        (directly or through a closed-form parent) and the other members'
+        (directly, or through the closed-form DF of the Method I model whose
+        truncated density the member reuses) and the other members'
         distribution functions were computed by inversion. Build every member
         the same way, from closed forms or by inversion, to superpose the
         members.
@@ -291,14 +291,14 @@ def superpose(members: Mapping[Model, float]) -> Model:
     >>> import pianistpy as pp
     >>> settings = pp.Settings(quick=True)
     >>> profile = pp.DoublePowerLaw.nfw()
-    >>> parent = pp.solve(pp.Component(profile), pp.Truncation(k_t=0.05), settings)
-    >>> children = [
+    >>> method_1 = pp.solve(pp.Component(profile), pp.Truncation(k_t=0.05), settings)
+    >>> method_2 = [
     ...     pp.solve(
-    ...         pp.Component(parent.profile, pp.Anisotropy(beta_c=b)), None, settings
+    ...         pp.Component(method_1.profile, pp.Anisotropy(beta_c=b)), None, settings
     ...     )
     ...     for b in (0.0, 0.2)
     ... ]
-    >>> model = pp.superpose({children[0]: 0.5, children[1]: 0.5})
+    >>> model = pp.superpose({method_2[0]: 0.5, method_2[1]: 0.5})
     >>> len(model.components), [c.mass for c in model.components]
     (2, [1.0, 1.0])
     """
@@ -354,15 +354,16 @@ def _checked(members: Mapping[Model, float]) -> tuple[list[Model], np.ndarray]:
         if not isinstance(profile, TruncatedProfile) or not profile.k_t > 0.0:
             raise InputError(
                 f"Member {index} is not built on a truncated profile with K_t > 0; "
-                "superpose takes Method II models of one truncated parent."
+                "superpose takes Method II models built on one truncated profile."
             )
     if not np.all(np.isfinite(raw) & (raw > 0.0)):
         raise InputError(
             f"Every weight must be positive and finite; the weights given are "
             f"{raw.tolist()}."
         )
-    # The loop over the members has checked that every member's profile is a
-    # TruncatedProfile, so the casts to TruncatedProfile hold.
+    # Take the truncated profile of member 0, which every member must share.
+    # --> The loop above has checked that the profile of every member is a
+    #     TruncatedProfile, so the cast is valid.
     shared = cast(TruncatedProfile, models[0].components[0].profile)
     for index, model in enumerate(models[1:], start=1):
         profile = cast(TruncatedProfile, model.components[0].profile)
@@ -517,9 +518,10 @@ def _shared_profile(
     rho = np.concatenate(
         [w * m.profile.rho_trunc for m, w in zip(models, weights, strict=True)]
     )
-    # Every component's density is the shared density times the component's
-    # weight, so every component takes the shared density's edge exponent, as
-    # the parent's truncated profile records the edge exponent.
+    # Take the first edge exponent from the profile of the component of member 0
+    # (the variable `parent`) or, if none is recorded there, from the profile of the
+    # model of member 0 (`first`); `edge` is an empty tuple if neither profile records
+    # one.
     parent = cast(TruncatedProfile, models[0].components[0].profile)
     edge = parent.edge_exponent[:1] or first.edge_exponent[:1]
     return dataclasses.replace(
@@ -527,9 +529,10 @@ def _shared_profile(
         rho_trunc=rho,
         model=identity,
         source_anisotropy=models[0].components[0].anisotropy,
+        # Repeat the one edge exponent for every component.
         edge_exponent=edge * len(models),
-        # The central deficit is recorded per component when every member
-        # records exactly one central deficit, and is not recorded otherwise.
+        # Record one central deficit per component if every member records exactly
+        # one, and none otherwise.
         central_deficit=(
             tuple(d for m in models for d in m.profile.central_deficit)
             if all(len(m.profile.central_deficit) == 1 for m in models)
@@ -542,8 +545,8 @@ def _worst_report(reports: list[ValidationReport]) -> ValidationReport:
     """Return a validation report whose checks hold the members' largest errors.
 
     Each check of the returned report holds the largest error of the check
-    over the members. The report's parents' level is the highest level over
-    the members' own levels and the members' parents' levels. Members whose
+    over the members. The report's `parents_level` is the highest level over
+    the members' own levels and the members' `parents_level`. Members whose
     reports hold different sets of checks raise `InputError`."""
     keys = reports[0].keys
     if any(r.keys != keys for r in reports):

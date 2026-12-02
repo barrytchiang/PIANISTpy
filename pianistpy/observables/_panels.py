@@ -1,4 +1,4 @@
-r"""A velocity distribution given at the nodes of Gauss-Legendre sub-panels,
+r"""A velocity distribution given at the nodes of Gauss-Legendre subintervals,
 read at any velocity between the nodes.
 
 Three callers use this module. `pianistpy.aperture_losvd` reads an aperture's
@@ -7,7 +7,7 @@ line-of-sight velocity distribution at user-specified velocities.
 bin. `Differentiable` carries a cotangent of the aperture distribution back to
 the values at the nodes.
 
-On a sub-panel :math:`[a, b]` with :math:`m` nodes, the distribution is the
+On a subinterval :math:`[a, b]` with :math:`m` nodes, the distribution is the
 polynomial of degree :math:`m - 1` through the :math:`m` node values,
 
 .. math::
@@ -17,11 +17,11 @@ polynomial of degree :math:`m - 1` through the :math:`m` node values,
 with :math:`P_j` the Legendre polynomial of degree :math:`j` and :math:`c_j`
 the coefficients that reproduce the node values. The :math:`m`-point
 Gauss-Legendre rule integrates this polynomial exactly, so the integral of
-:math:`D` over a sub-panel equals the quadrature sum over the sub-panel's
+:math:`D` over a subinterval equals the quadrature sum over the subinterval's
 nodes. The module stores the Legendre series of the antiderivative of
 :math:`D` in :math:`v`, which is zero at :math:`v = a`.
 
-A set of nodes and weights counts as a rule of Gauss-Legendre sub-panels when
+A set of nodes and weights counts as a rule of Gauss-Legendre subintervals when
 two conditions hold: every node differs from the Gauss-Legendre node by at
 most :math:`10^{-12}` times the largest absolute node value; and every weight
 differs from the Gauss-Legendre weight by at most :math:`10^{-12}` times the
@@ -35,33 +35,34 @@ from numpy.polynomial import legendre
 
 from ..typing import Array
 
-# A velocity this close to a sub-panel's end, relative to the larger of the
-# sub-panel's own ends, is read as inside the sub-panel: the ends come from the
-# nodes and weights in floating point, and the first sub-panel's lower end,
-# zero, comes out as a residue of order 1e-24 (the same relative tolerance as
-# the rule's own matching).
+# Set the largest distance outside a subinterval, relative to the larger absolute value
+# of the subinterval's two ends, at which a velocity inside no subinterval is still read
+# from the subinterval.
+# --> The ends are computed from the nodes and weights, so they have rounding
+#     errors.
 EDGE_TOLERANCE = 1e-12
 
 
 @dataclass(frozen=True)
 class Panels:
-    """A velocity distribution on Gauss-Legendre sub-panels.
+    """A velocity distribution on Gauss-Legendre subintervals.
 
     Attributes
     ----------
     a : array, shape (n_panels,)
-        The lower end of each sub-panel.
+        The lower end of each subinterval.
     b : array, shape (n_panels,)
-        The upper end of each sub-panel.
+        The upper end of each subinterval.
     nodes : array, shape (n_panels * m,)
-        The velocity nodes, ``m`` nodes on each sub-panel, in sub-panel order.
+        The velocity nodes, ``m`` nodes on each subinterval, in subinterval
+        order.
     values : array, shape (n_panels * m,)
         The distribution's value at each node.
     series : array, shape (n_panels, m + 1)
-        For each sub-panel, the Legendre coefficients in
+        For each subinterval, the Legendre coefficients in
         ``y = (2 v - a - b) / (b - a)`` of the antiderivative of the
         distribution in ``v``. Each antiderivative is zero at the
-        sub-panel's lower end ``a``.
+        subinterval's lower end ``a``.
     """
 
     a: Array
@@ -74,7 +75,7 @@ class Panels:
 def panels(nodes: Array, weights: Array, values: Array) -> Panels:
     """Return the distribution given by `values` at `nodes` as `Panels`.
 
-    The sub-panels are found from `nodes` and `weights` alone. The function
+    The subintervals are found from `nodes` and `weights` alone. The function
     tries each node count ``m`` from 2 upward that divides the number of
     nodes. A count ``m`` is accepted when every group of ``m`` consecutive
     nodes and weights is the ``m``-point Gauss-Legendre rule on
@@ -106,14 +107,14 @@ def panels(nodes: Array, weights: Array, values: Array) -> Panels:
         ) and np.allclose(wv, half[:, None] * w, rtol=1e-12, atol=0.0):
             return _fitted(center - half, center + half, nodes, values)
     raise ValueError(
-        f"No node count per panel makes the {nodes.size} nodes a rule of "
-        "Gauss-Legendre panels."
+        f"No node count per subinterval makes the {nodes.size} nodes a rule of "
+        "Gauss-Legendre subintervals."
     )
 
 
 def _fitted(a: Array, b: Array, nodes: Array, values: Array) -> Panels:
-    """Return the distribution given by `values` at `nodes` on the sub-panels
-    ``[a, b]`` as `Panels`, with the same number of nodes on every sub-panel.
+    """Return the distribution given by `values` at `nodes` on the subintervals
+    ``[a, b]`` as `Panels`, with the same number of nodes on every subinterval.
     """
     n_panels = a.size
     m = nodes.size // n_panels
@@ -131,21 +132,24 @@ def _fitted(a: Array, b: Array, nodes: Array, values: Array) -> Panels:
 def read_panels(p: Panels, v: Array) -> Array:
     """Return the distribution `p` at velocities `v`.
 
-    A velocity inside a sub-panel takes the value of the sub-panel's
-    polynomial through its node values. A velocity outside every sub-panel
-    takes the value zero. The sub-panels' ends are inferred from the nodes
-    and weights in floating point (`panels`), so a velocity that no sub-panel
-    contains but that lies within `EDGE_TOLERANCE` times the larger of a
-    sub-panel's ends of that end is read from that sub-panel: the velocity
-    zero, at the lower end of a distribution's first sub-panel, reads that
-    sub-panel. A velocity a sub-panel contains is read from it exactly, so no
-    value a sub-panel serves depends on the tolerance.
+    A velocity inside a subinterval takes the value of the subinterval's
+    polynomial through its node values. A velocity farther than a tolerance
+    from every subinterval takes the value zero. The subintervals' ends are
+    inferred from the nodes and weights in floating point (`panels`), so a
+    velocity that no subinterval contains is read from a subinterval where the
+    velocity lies within a tolerance of either end. The tolerance is
+    `EDGE_TOLERANCE` times the larger absolute value of the subinterval's two
+    ends. For example, the velocity zero, at the lower end of a distribution's
+    first subinterval, is read from the first subinterval. A velocity that a
+    subinterval contains is read from that subinterval, and the value does not
+    depend on the tolerance.
     """
     v = np.asarray(v, dtype=np.float64)
     out = np.zeros(v.shape)
-    # The loop runs from the last sub-panel to the first. A velocity at the end
-    # that two sub-panels share therefore takes the lower sub-panel's value.
-    # The second pass places only the velocities the first pass left out.
+    # Place the velocities inside a subinterval first, then the velocities within the
+    # tolerance EDGE_TOLERANCE of a subinterval, from the last subinterval to the first.
+    # --> A velocity at the end that two subintervals share takes the value of the
+    #     lower subinterval.
     taken = np.zeros(v.shape, dtype=bool)
     for slack in (0.0, EDGE_TOLERANCE):
         for i in reversed(range(p.a.size)):
@@ -160,8 +164,8 @@ def read_panels(p: Panels, v: Array) -> Array:
 
 
 def _contained(p: Panels, v: Array, slack: float) -> Array:
-    """Return which velocities some sub-panel contains, within `slack` times the
-    larger of the sub-panel's ends."""
+    """Return which velocities some subinterval contains, within `slack` times
+    the larger absolute value of the subinterval's ends."""
     tol = slack * np.maximum(np.abs(p.a), np.abs(p.b))
     return ((v[..., None] >= p.a - tol) & (v[..., None] <= p.b + tol)).any(axis=-1)
 
@@ -171,10 +175,11 @@ def read_panels_vjp(p: Panels, v: Array, cotangent: Array) -> Array:
 
     The input `cotangent` holds one value per velocity in `v`. The output
     holds one value per node of `p`, in the order of ``p.nodes``. The value
-    that `read_panels` gives inside a sub-panel is linear in that sub-panel's
-    node values, so the product is exact. A velocity at the end that two
-    sub-panels share is assigned to the lower sub-panel, as in `read_panels`,
-    and a velocity no sub-panel contains is placed by the same tolerance.
+    that `read_panels` gives inside a subinterval is linear in that
+    subinterval's node values, so the product is exact. A velocity at the end
+    that two subintervals share is assigned to the lower subinterval, as in
+    `read_panels`, and a velocity no subinterval contains is placed by the same
+    tolerance.
     """
     v = np.asarray(v, dtype=np.float64)
     c = np.asarray(cotangent, dtype=np.float64)
