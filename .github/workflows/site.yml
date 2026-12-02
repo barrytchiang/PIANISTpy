@@ -1,8 +1,9 @@
 name: site
 
-# Builds and publishes pianistpy.com: the landing page at the root and the
+# Builds pianistpy.com as a check: the landing page at the root and the
 # manual under /docs/. Runs only in the public repository, and only on a
-# release tag or by hand, never on a push: no run can fail unasked.
+# release tag or by hand, never on a push: no run can fail unasked. The site
+# itself is published from the gh-pages branch.
 on:
   push:
     tags:
@@ -11,8 +12,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: site
@@ -52,14 +51,3 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
-
-  deploy:
-    needs: build
-    if: github.repository == 'barrytchiang/PIANISTpy'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
