@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Line-of-sight velocity distribution in an aperture &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Line-of-sight velocity distribution in an aperture &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../_static/documentation_options.js?v=09c18862"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/design-tabs.js?v=f930bc37"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -117,7 +117,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -332,19 +332,20 @@ the aperture:
 </section>
 <section id="accuracy-report">
 <h2>Accuracy report<a class="headerlink" href="#accuracy-report" title="Link to this heading">#</a></h2>
-<p>The report of <code class="docutils literal notranslate"><span class="pre">aperture_losvd</span></code> checks the second moment of <span class="math notranslate nohighlight">\(\overline{D}\)</span> against
-<span class="math notranslate nohighlight">\(\overline{\sigma}_{\rm los}^2\)</span> computed from the projected dispersion, without the velocity distributions. The
-tier of the result is the worse of the aperture’s check and the tier of the <code class="docutils literal notranslate"><span class="pre">LosTable</span></code> (<a class="reference internal" href="lostable"><span class="doc">Line-of-sight table</span></a>).
+<p>The report of <code class="docutils literal notranslate"><span class="pre">aperture_losvd</span></code> holds two checks: <code class="docutils literal notranslate"><span class="pre">norm</span></code>, the integral of <span class="math notranslate nohighlight">\(\overline{D}\)</span> against 1, and
+<code class="docutils literal notranslate"><span class="pre">second_moment</span></code>, the second moment of <span class="math notranslate nohighlight">\(\overline{D}\)</span> against <span class="math notranslate nohighlight">\(\overline{\sigma}_{\rm los}^2\)</span> computed
+from the projected dispersion, without the velocity distributions. The tier of the result is the worst of the two
+checks and the tier of the <code class="docutils literal notranslate"><span class="pre">LosTable</span></code> (<a class="reference internal" href="lostable"><span class="doc">Line-of-sight table</span></a>).
 <code class="docutils literal notranslate"><span class="pre">aperture_losvd</span></code> issues an <code class="xref py py-class docutils literal notranslate"><span class="pre">AccuracyWarning</span></code> if the relative error of <span class="math notranslate nohighlight">\(\overline{D}\)</span> or
 of the <code class="docutils literal notranslate"><span class="pre">LosTable</span></code> is above <span class="nobr"><span class="math notranslate nohighlight">\(10^{-4}\)</span>.</span></p>
 <p>The quick settings lose the most accuracy in a small aperture. Take an NFW halo of concentration 30 with a
 Cuddeford-Osipkov-Merritt (COM) Type I anisotropy <span class="nobr">(<span class="math notranslate nohighlight">\(\beta_{\rm c} = -0.25\)</span>,</span> <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm a} = 10\)</span>):</span></p>
 <ul class="simple">
-<li><p>In a centered circle of radius 0.05 scale radii, the second moment with the quick settings differs from the
+<li><p>In a centered circular aperture of radius 0.05 scale radii, the second moment with the quick settings differs from the
 second moment with the default settings by a relative <span class="nobr"><span class="math notranslate nohighlight">\(6.7 \times 10^{-6}\)</span>.</span> The check of the
 quick-settings result reports <span class="math notranslate nohighlight">\(6.2 \times 10^{-6}\)</span> (tier <code class="docutils literal notranslate"><span class="pre">&quot;recorded&quot;</span></code>). With the default settings the
 check reports <span class="nobr"><span class="math notranslate nohighlight">\(1.0 \times 10^{-7}\)</span>.</span></p></li>
-<li><p>In a circle of radius 1 scale radius, the second moments with the quick and with the default settings differ by
+<li><p>In a centered circular aperture of radius 1 scale radius, the second moments with the quick and with the default settings differ by
 a relative <span class="nobr"><span class="math notranslate nohighlight">\(1.5 \times 10^{-6}\)</span>.</span> With the default settings the check reports <span class="nobr"><span class="math notranslate nohighlight">\(6.4 \times 10^{-8}\)</span>.</span></p></li>
 </ul>
 <p>For this NFW model, the quick settings build the <code class="docutils literal notranslate"><span class="pre">LosTable</span></code> in about a quarter of the time that the default
@@ -361,7 +362,7 @@ settings take.</p>
     <span class="n">settings</span><span class="o">=</span><span class="n">pp</span><span class="o">.</span><span class="n">Settings</span><span class="p">(</span><span class="n">quick</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
 <span class="p">)</span>
 <span class="n">table</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">LosTable</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
-<span class="n">circle</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">Aperture</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="n">r_ape</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+<span class="n">circle</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">Aperture</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="n">r_ap</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
 
 <span class="n">v</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="o">-</span><span class="mf">1.5</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mi">3001</span><span class="p">)</span>
 <span class="n">d</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">aperture_losvd</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">circle</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span>       <span class="c1"># shape (3001,)</span>
@@ -369,7 +370,7 @@ settings take.</p>
 <span class="n">d</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">*</span> <span class="n">dv</span>                                   <span class="c1"># one, to the accuracy of the sum on this grid</span>
 <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">((</span><span class="n">v</span><span class="o">**</span><span class="mi">2</span> <span class="o">*</span> <span class="n">d</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">*</span> <span class="n">dv</span><span class="p">),</span> <span class="n">pp</span><span class="o">.</span><span class="n">sigma_los_aperture</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">circle</span><span class="p">)</span>
 
-<span class="n">pp</span><span class="o">.</span><span class="n">aperture_losvd</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">pp</span><span class="o">.</span><span class="n">Aperture</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="n">r_ape</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">r_off</span><span class="o">=</span><span class="mf">10.0</span><span class="p">),</span> <span class="n">v</span><span class="p">)</span>   <span class="c1"># an offset circle</span>
+<span class="n">pp</span><span class="o">.</span><span class="n">aperture_losvd</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">pp</span><span class="o">.</span><span class="n">Aperture</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="n">r_ap</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">r_off</span><span class="o">=</span><span class="mf">10.0</span><span class="p">),</span> <span class="n">v</span><span class="p">)</span>   <span class="c1"># an offset circular aperture</span>
 </pre></div>
 </div>
 </section>

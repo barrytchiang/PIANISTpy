@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Density profiles &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Density profiles &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../../_static/documentation_options.js?v=09c18862"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -117,7 +117,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -855,9 +855,10 @@ node’s potential plus the depth at the first node.</p></li>
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pianistpy.profiles.</span></span><span class="sig-name descname"><span class="pre">TruncatedProfile</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">r</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p_trunc</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rho_trunc</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mass_trunc</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k_t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mass_t</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spatially_finite</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source_anisotropy</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edge_exponent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">u_trunc</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">central_deficit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">override_r</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">nan</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">override_r_end</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">nan</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">override_rows</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">override_rule</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'none'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">origin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df_k</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df_log_f</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df_slope</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df_taylor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model_level</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pianistpy.profiles.TruncatedProfile" title="Link to this definition">#</a></dt>
 <dd><p>Self-consistent profile of a model, tabulated at radii called nodes.</p>
 <p>The profile of a model is <code class="docutils literal notranslate"><span class="pre">model.profile</span></code>. A component given the
-profile of a parent model and a new anisotropy is Method II of
-<a class="reference external" href="https://arxiv.org/abs/2610.28758" rel="noopener" target="_blank">Chiang+(2026d)</a>, Appendix B2.2. The methods <cite>potential</cite>, <cite>density</cite>,
-<cite>mass</cite> and <cite>radius</cite> evaluate the profile between the nodes.</p>
+profile of a truncated model and a new anisotropy is a component
+of a Method II model (<a class="reference external" href="https://arxiv.org/abs/2610.28758" rel="noopener" target="_blank">Chiang+(2026d)</a>, Appendix B2.2). The methods
+<cite>potential</cite>, <cite>density</cite>, <cite>mass</cite> and <cite>radius</cite> evaluate the profile between
+the nodes.</p>
 <p>Two profiles are equal if the identity strings <cite>model</cite> of the two
 profiles are equal, because the identity of a model determines its
 profile.</p>
@@ -887,8 +888,9 @@ The edge node’s density is zero and its radius is <cite>r_t</cite>.</p></li>
 radius and the central potential of <cite>source</cite> define the internal
 units of the arrays.</p></li>
 <li><p><strong>source_anisotropy</strong> (<a class="reference internal" href="anisotropy#pianistpy.anisotropy.Anisotropy" title="pianistpy.anisotropy.Anisotropy"><em>Anisotropy</em></a>) – The anisotropy of the first component in the model the profile
-belongs to. A component built on the profile (Method II) reads its
-parent’s anisotropy from <cite>source_anisotropy</cite>.</p></li>
+belongs to. A component built on the profile (Method II) has an
+anisotropy of its own and reads the anisotropy of that first component
+from <cite>source_anisotropy</cite>.</p></li>
 <li><p><strong>model</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)" rel="noopener" target="_blank"><em>str</em></a>) – Identity string of the model the profile belongs to.</p></li>
 <li><p><strong>edge_exponent</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)" rel="noopener" target="_blank"><em>tuple</em></a><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a>) – Exponent <span class="math notranslate nohighlight">\(q\)</span> of each component’s density at the edge of the
 model, <span class="nobr"><span class="math notranslate nohighlight">\(\varrho \propto P^q\)</span>.</span> Empty where the model is not
@@ -922,7 +924,7 @@ node and 6 for the edge node. Default: an empty array, which means
 the sources were not recorded.</p></li>
 <li><p><strong>df_k</strong> (<em>array</em><em>, </em><em>shape</em><em> (</em><em>n_components</em><em>, </em><em>m</em><em>)</em><em>, </em><em>optional</em>) – Values <span class="math notranslate nohighlight">\(\mathcal{K}\)</span> of the DF table of the model the
 profile belongs to, in internal units. A component built on the
-profile (Method II) computes its own DF from the parent’s DF table.
+profile (Method II) computes its own DF from that DF table.
 Default: an empty array, which means the table was not recorded.</p></li>
 <li><p><strong>df_log_f</strong> (<em>array</em><em>, </em><em>shape</em><em> (</em><em>n_components</em><em>, </em><em>m</em><em>)</em><em>, </em><em>optional</em>) – <span class="math notranslate nohighlight">\(\log_{10} F\)</span> at the nodes <cite>df_k</cite>, with <span class="math notranslate nohighlight">\(F\)</span> the DF in
 internal units. Default: an empty array, which means the table was
@@ -938,7 +940,7 @@ not recorded.</p></li>
 <li><p><strong>model_level</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)" rel="noopener" target="_blank"><em>int</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) – Level of the validation report of the model the profile belongs to
 (<cite>ValidationReport.level</cite>), set by the call that made the model. A
 component built on the profile (Method II) takes <cite>model_level</cite> as
-the level of its parent. Default: <code class="docutils literal notranslate"><span class="pre">None</span></code>, which means the level
+<cite>ValidationReport.parents_level</cite>. Default: <code class="docutils literal notranslate"><span class="pre">None</span></code>, which means the level
 was not recorded and is read as level 0.</p></li>
 </ul>
 </dd>

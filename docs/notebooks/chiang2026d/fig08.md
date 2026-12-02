@@ -2,7 +2,7 @@
 
 Source: https://pianistpy.com/docs/notebooks/chiang2026d/fig08
 
-This notebook makes Figure 8 of the paper by the package’s public calls of ver. 1.0.1: the package’s DF by `pp.compute_df`, the fitting functions of [Widrow (2000)](https://doi.org/10.1086/317367) and [Lane et al. (2022)](https://doi.org/10.1093/mnras/stab3755) made DFs of the same component by `pp.DistributionFunction.from_function`, the package’s DF read by `DistributionFunction.evaluate`, and the round trip of each of the three DFs by `pp.round_trip`. galpy and AGAMA run from the arXiv figure’s own scripts (`scripts/galpy_iso.py`, `scripts/agama_iso.py`), unchanged apart from their file names. The figure cell is the arXiv figure’s script, its changed lines marked `[1.0.1]`.
+This notebook makes Figure 8 of the paper by the package’s public calls: the package’s DF by `pp.compute_df`, the fitting functions of [Widrow (2000)](https://doi.org/10.1086/317367) and [Lane et al. (2022)](https://doi.org/10.1093/mnras/stab3755) made DFs of the same component by `pp.DistributionFunction.from_function`, the package’s DF read by `DistributionFunction.evaluate`, and the round trip of each of the three DFs by `pp.round_trip`. AGAMA’s curves come from AGAMA’s own calls in the cell below, with the density given to AGAMA’s DF separately from the potential, at AGAMA’s default settings; galpy’s from the arXiv figure’s script (`scripts/galpy_iso.py`), unchanged apart from its file name.
 
 Top panel: \(\log_{10}|F_x / F_{\rm PIANISTpy} - 1|\) at \(\mathcal{Z} = P_{\rm NFW}(R)\) for Widrow, Lane et al. (each fit at its closed form), galpy and AGAMA. Bottom panel: \(\log_{10}|\varrho / \varrho_{\rm NFW} - 1|\) of the round trip (the DF integrated to a density and Poisson’s equation solved with \(P(0) = 1\)) for PIANISTpy, Widrow, Lane et al., and AGAMA’s own density.
 
@@ -15,13 +15,9 @@ os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"  # before any JAX import: no C++ log li
 
 from importlib import metadata
 
-PINS = {"pianistpy": "1.0.1", "numpy": "2.4.3", "scipy": "1.17.1", "galpy": "1.11.0", "agama": "1.0.156"}
+PINS = {"numpy": "2.4.3", "scipy": "1.17.1", "galpy": "1.11.0", "agama": "1.0.156"}
 
 def installed(name):
-    if name == "pianistpy":  # the module's own version, installed or on the path
-        import pianistpy
-
-        return pianistpy.__version__
     if name == "agama":  # its module states the version; its package metadata says 1.0
         try:
             import agama
@@ -46,7 +42,6 @@ def ready(code):
 ```
 
 ```myst
-pianistpy: pinned 1.0.1, installed 1.0.1
 numpy: pinned 2.4.3, installed 2.4.3
 scipy: pinned 1.17.1, installed 1.17.1
 galpy: pinned 1.11.0, installed 1.11.0
@@ -60,13 +55,7 @@ import warnings
 
 import pianistpy as pp
 
-# The figures of the paper are made with ver. 1.0.1 of the package; any other installed version stops the notebook here.
-PIANISTPY_PIN = "1.0.1"
 print(f"pianistpy {pp.__version__}")
-if pp.__version__ != PIANISTPY_PIN:
-    raise RuntimeError(
-        f"These figures are made with pianistpy {PIANISTPY_PIN}; the installed version is {pp.__version__}."
-    )
 
 # The package reports each result's accuracy twice per call: a line of the pianistpy log and Python's AccuracyWarning.
 # set_verbosity("quiet") hides the log's INFO line of a result in the band "recorded"; the pianistpy logger set to
@@ -98,7 +87,7 @@ def tier_line(label, result):
 ```
 
 ```myst
-pianistpy 1.0.1
+pianistpy 1.0.2
 ```
 
 ```ipython3
@@ -114,7 +103,7 @@ print(f"P_0 = {float(df.form.p_0)!r}; table K from {float(df.table.k[0][0]):.3e}
 
 ```myst
 Figure 8: the model
-isotropic NFW, untruncated         tier silent    worst check high_k_slope_mismatch 6.45e-07
+isotropic NFW, untruncated         tier silent    worst check high_k_slope_mismatch 6.82e-07
 P_0 = 1.0; table K from 2.007e-10 to P_0 - 1.001461e-09, 9655 nodes
 ```
 
@@ -123,25 +112,88 @@ import subprocess
 import sys
 import time
 
-# galpy and AGAMA by the scripts of the arXiv figure, unchanged: each writes its table at its own radii
-# (galpy 1000 radii 10^-9.9 to 10^9.9, AGAMA 10000 radii 10^-9 to 10^10) into this folder
-for code_, script in (("galpy", "scripts/galpy_iso.py"), ("agama", "scripts/agama_iso.py")):
-    if not ready(code_):
-        continue
+# galpy by the arXiv figure's script, unchanged: it writes its table at its own radii (1000 radii 10^-9.9 to 10^9.9)
+# into this folder
+if ready("galpy"):
     t0 = time.perf_counter()
-    r_ = subprocess.run([sys.executable, script], capture_output=True, text=True)
-    print(f"{code_}: exit {r_.returncode} in {time.perf_counter() - t0:.0f} s; " + r_.stdout.strip().splitlines()[-1])
+    r_ = subprocess.run([sys.executable, "scripts/galpy_iso.py"], capture_output=True, text=True)
+    print(f"galpy: exit {r_.returncode} in {time.perf_counter() - t0:.0f} s; " + r_.stdout.strip().splitlines()[-1])
     assert r_.returncode == 0, r_.stderr[-2000:]
 ```
 
 ```myst
-galpy: exit 0 in 118 s; [Success] Execution complete. Formatted matrix written to: galpy_numerical_iso.txt
-agama: exit 0 in 14 s; [Success] Fully self-consistent numerical AGAMA profile dataset written to: agama_numerical_iso.txt
+galpy: exit 0 in 114 s; [Success] Execution complete. Formatted matrix written to: galpy_numerical_iso.txt
+```
+
+```ipython3
+import contextlib
+import io
+import re
+import sys
+import time
+
+import numpy as np
+
+# AGAMA by its own calls: the arXiv figure's script, here in the notebook, with one line changed.
+# Every AGAMA setting is AGAMA's default; no tolerance is changed.
+if ready("agama"):
+    import agama
+
+    t0 = time.perf_counter()
+    agama.setUnits(length=1.0, mass=1.0, velocity=1.0)  # AGAMA's own units; G is agama.G
+    rho_0, r_scale = 1.0, 1.0
+    nfw_mass = 4.0 * np.pi * rho_0 * r_scale**3
+
+    # the analytic NFW density
+    dens_analytical = agama.Density(type="NFW", mass=nfw_mass, scaleRadius=r_scale)
+    # its potential: a spherical (lmax = 0) Multipole expansion, a radial spline
+    pot_numeric = agama.Potential(type="Multipole", density=dens_analytical, lmax=0)
+    # the DF by AGAMA's QuasiSpherical inversion in that potential, the density passed separately from the
+    # potential (the arXiv figure passed the potential as the density)
+    df_numeric = agama.DistributionFunction(type="QuasiSpherical", density=dens_analytical, potential=pot_numeric)  # [package]
+
+    radii = np.logspace(-9.0, 10.0, int(1e4), dtype=np.float64)
+    pos_matrix = np.zeros((len(radii), 3), dtype=np.float64, order="C")
+    pos_matrix[:, 0] = radii
+    pot_vals = pot_numeric.potential(pos_matrix)
+
+    # the DF at rest at each radius (K = -Phi(R)), through AGAMA's actions in the spline potential
+    phase_space_6d = np.zeros((len(radii), 6), dtype=np.float64, order="C")
+    phase_space_6d[:, :3] = pos_matrix
+    actions_matrix = agama.ActionFinder(pot_numeric)(phase_space_6d)
+    df_raw = df_numeric(actions_matrix)
+
+    # to the figure's units: P(0) = 1 and the DF of the paper's normalization
+    psi_0 = 4.0 * np.pi * agama.G * rho_0 * r_scale**2
+    Z_dimensionless = -pot_vals / psi_0
+    df_vals = df_raw * ((4.0 * np.pi * agama.G) ** 1.5) * (r_scale**3) * (rho_0**0.5)
+
+    # the DF's density by AGAMA's GalaxyModel moments, at AGAMA's default tolerance, against the analytic density
+    galaxy_model = agama.GalaxyModel(pot_numeric, df_numeric)
+    shown = io.StringIO()
+    with contextlib.redirect_stderr(shown):
+        rho_vals = galaxy_model.moments(pos_matrix, dens=True, vel=False, vel2=False)
+    # every line AGAMA wrote there except its progress bar
+    for line in re.split(r"[\r\n]+", shown.getvalue()):
+        if line.strip() and "point/s" not in line:
+            print(line, file=sys.stderr)
+    rho_baseline = dens_analytical.density(pos_matrix)
+    rho_relative_diff = (rho_vals - rho_baseline) / rho_baseline
+
+    columns = ["Radius(r_scale)", "Relative_Energy", "Raw_DF(Normalized)", "Rho(rho_0)", "Fractional_Error"]
+    np.savetxt("agama_numerical_iso.txt", np.column_stack((radii, Z_dimensionless, df_vals, rho_vals, rho_relative_diff)),
+               fmt="%-26.18e", header="".join(f"{col:<26}" for col in columns), comments="")
+    print(f"agama {agama.__version__.split()[0]}: G = {agama.G:.10e}; agama_numerical_iso.txt, {len(radii)} radii, "
+          f"in {time.perf_counter() - t0:.0f} s")
+```
+
+```myst
+agama 1.0.156: G = 4.3009172707e-06; agama_numerical_iso.txt, 10000 radii, in 14 s
 ```
 
 ## The curves
 
-About 40 minutes on one 32-core node, almost all of it the three round trips.
+About 14 minutes on one 32-core node, most of it the three round trips.
 
 ```ipython3
 import time
@@ -227,13 +279,34 @@ print(f"wrote {OUT} in {time.perf_counter() - T0:.0f} s", flush=True)
 ```myst
 Widrow (2000), from_function       tier warned    worst check round_trip 6.58e-03
 Lane et al. (2022), from_function  tier refused   worst check round_trip 2.05e-02
-pianist: round trip in 542 s; the potential reaches the table's floor at R = inf; budgets: tables 5.3e-11, tolerance 2.2e-16
-  max |error|: 1e-8 <= R <= 1e4 2.23e-10, 1e-8 <= R <= 1e8 1.40e-09; at log R = -10, -8, -6, -4, -2, 0, 2, 4, 6, 8: +4.59e-11, -6.91e-11, -3.86e-11, -4.04e-11, -2.54e-11, -1.33e-12, -1.47e-12, +4.75e-12, +8.94e-11, +1.37e-09
-widrow: round trip in 687 s; the potential reaches the table's floor at R = 7.0855e+06; budgets: tables 1.4e-08, tolerance 1.0e-10
-  max |error|: 1e-8 <= R <= 1e4 1.56e-01, 1e-8 <= R <= 1e8 1.00e+00; at log R = -10, -8, -6, -4, -2, 0, 2, 4, 6, 8: -3.02e-06, -1.71e-05, -1.67e-05, +1.40e-05, +3.91e-04, +1.70e-03, +1.39e-02, -1.56e-01, -7.09e-01, +nan
-lane: round trip in 1138 s; the potential reaches the table's floor at R = inf; budgets: tables 1.5e-07, tolerance 3.7e-10
-  max |error|: 1e-8 <= R <= 1e4 4.47e-03, 1e-8 <= R <= 1e8 1.01e+01; at log R = -10, -8, -6, -4, -2, 0, 2, 4, 6, 8: +3.26e-05, +1.85e-04, +1.87e-04, +1.78e-04, -2.66e-05, +3.60e-06, +2.78e-04, -2.04e-03, +3.38e-01, +1.01e+01
-wrote fig08_curves.npz in 2378 s
+```
+
+```myst
+pianist: round trip in 509 s; the potential reaches the table's floor at R = inf; budgets: tables 8.1e-09, tolerance 1.9e-16
+```
+
+```myst
+  max |error|: 1e-8 <= R <= 1e4 4.31e-11, 1e-8 <= R <= 1e8 1.40e-09; at log R = -10, -8, -6, -4, -2, 0, 2, 4, 6, 8: -6.26e-12, -3.95e-11, -4.11e-11, -3.93e-11, -2.92e-11, -1.33e-12, -1.47e-12, +4.73e-12, +8.93e-11, +1.37e-09
+```
+
+```myst
+widrow: round trip in 78 s; the potential reaches the table's floor at R = 7.0855e+06; budgets: tables 1.0e-09, tolerance 2.9e-11
+```
+
+```myst
+  max |error|: 1e-8 <= R <= 1e4 1.56e-01, 1e-8 <= R <= 1e8 1.00e+00; at log R = -10, -8, -6, -4, -2, 0, 2, 4, 6, 8: -3.01e-06, -1.71e-05, -1.67e-05, +1.40e-05, +3.91e-04, +1.70e-03, +1.39e-02, -1.56e-01, -7.09e-01, +nan
+```
+
+```myst
+lane: round trip in 81 s; the potential reaches the table's floor at R = inf; budgets: tables 1.1e-08, tolerance 4.6e-10
+```
+
+```myst
+  max |error|: 1e-8 <= R <= 1e4 4.47e-03, 1e-8 <= R <= 1e8 1.01e+01; at log R = -10, -8, -6, -4, -2, 0, 2, 4, 6, 8: +3.25e-05, +1.85e-04, +1.87e-04, +1.78e-04, -2.66e-05, +3.60e-06, +2.78e-04, -2.04e-03, +3.38e-01, +1.01e+01
+```
+
+```myst
+wrote fig08_curves.npz in 677 s
 ```
 
 ## The figure
@@ -243,18 +316,18 @@ import os
 import sys
 
 import matplotlib
-import matplotlib as mpl  # noqa: E402
-import matplotlib.pyplot as plt  # noqa: E402
-import matplotlib.ticker as ticker  # noqa: E402
-import numpy as np  # noqa: E402
-from matplotlib.font_manager import FontProperties  # noqa: E402
-from matplotlib.lines import Line2D  # noqa: E402
-from PIL import Image  # noqa: E402
-from PIL.PngImagePlugin import PngInfo  # noqa: E402
-from scipy.interpolate import CubicSpline  # noqa: E402
+import matplotlib as mpl
+import matplotlib.pyplot as plt
+import matplotlib.ticker as ticker
+import numpy as np
+from matplotlib.font_manager import FontProperties
+from matplotlib.lines import Line2D
+from PIL import Image
+from PIL.PngImagePlugin import PngInfo
+from scipy.interpolate import CubicSpline
 
-NPZ, EXT, OUTPUT_FIG = "fig08_curves.npz", ".", "NFW_Benchmark_Iso_chop.png"   # [1.0.1] the cells above
-XMIN, XMAX = (-8, 8)     # to log R = 8 (the paper: 4.7)
+NPZ, EXT, OUTPUT_FIG = "fig08_curves.npz", ".", "NFW_Benchmark_Iso_chop.png"   # [package] the cells above
+XMIN, XMAX = (-8, 8)
 
 COLOR_PIANIST = "#222222"
 COLOR_WIDROW = "#e07b39"
@@ -263,14 +336,14 @@ COLOR_GALPY = "#9b59b6"
 COLOR_AGAMA = "#27ae60"
 FONTSIZE_AXIS_LABEL = 19
 FONTSIZE_TICK_LABEL = 19
-FONTSIZE_LEGEND = 16     # (the paper's script: 13)
+FONTSIZE_LEGEND = 16
 FRAME_LINEWIDTH = 2.1
 TICK_LINEWIDTH = 2.1
 TICK_MAJOR_LENGTH = 10.0
 TICK_MINOR_LENGTH = 6.0
 DELTA_LINEWIDTH = 3.0
-DELTA_DF_YMIN, DELTA_DF_YMAX = -13.2, 3.2       # the paper's -9.2 lowered by 4
-DELTA_RHO_YMIN, DELTA_RHO_YMAX = -14.5, 1.0     # the paper's (-15.8, 0.3) set to (-14.5, 1)
+DELTA_DF_YMIN, DELTA_DF_YMAX = -13.2, 3.2
+DELTA_RHO_YMIN, DELTA_RHO_YMAX = -14.5, 1.0
 
 z = np.load(NPZ)
 logR = z["logR"]
@@ -341,7 +414,7 @@ plt.setp(ax_top.get_xticklabels(), visible=False)
 plot_signed_delta(ax_bot, np.log10(agama[:, 0]), agama_rho, COLOR_AGAMA, label="AGAMA", fallback_y=_rho_ymax, zorder=1)
 plot_signed_delta(ax_bot, logR, z["pianist_rt"], COLOR_PIANIST, label="PIANISTpy", fallback_y=_rho_ymax, zorder=2, nan_is_gap=True)
 # the Widrow DF's self-consistent potential reaches the floor of its DF table at the radius the curve cell prints: the model ends,
-# its density beyond is zero and the relative error exactly -1 (the legacy script likewise read 0 density past a fit's ODE range)   # [1.0.1]
+# its density beyond is zero and the relative error exactly -1 (the paper's script likewise read 0 density past a fit's ODE range)   # [package]
 _w = np.array(z["widrow_rt"], dtype=float)
 _w[np.arange(_w.size) > np.flatnonzero(np.isfinite(_w))[-1]] = -1.0
 plot_signed_delta(ax_bot, logR, _w, COLOR_WIDROW, label="Widrow", fallback_y=_rho_ymax, zorder=2, nan_is_gap=True)
@@ -384,9 +457,9 @@ fig.savefig(OUTPUT_FIG, bbox_inches="tight", dpi=300)
 plt.close(fig)
 meta = PngInfo()
 meta.add_text("Title", "Benchmark of the isotropic NFW distribution function")
-meta.add_text("PIANISTpy product", f"compute_df, from_function and round_trip of pianistpy {pp.__version__}")  # [1.0.1]
+meta.add_text("PIANISTpy product", f"compute_df, from_function and round_trip of pianistpy {pp.__version__}")  # [package]
 meta.add_text("Source", "fig08_curves.npz (PIANISTpy, Widrow 2000, Lane et al. 2022: the round trip by pp.round_trip, "
-              "the density of each DF and the Poisson solver); galpy_numerical_iso.txt and agama_numerical_iso.txt")  # [1.0.1]
+              "the density of each DF and the Poisson solver); galpy_numerical_iso.txt and agama_numerical_iso.txt")  # [package]
 pixel_crop = 22
 with Image.open(OUTPUT_FIG) as img:
     width, height = img.size
@@ -397,15 +470,18 @@ for name, arr, lr in (("PIANISTpy rt", z["pianist_rt"], logR), ("Widrow rt", z["
     a = np.log10(np.abs(arr[(lr >= XMIN) & (lr <= XMAX) & np.isfinite(arr) & (arr != 0)]))
     print(f"  {name}: log10|delta| over [{a.min():.2f}, {a.max():.2f}] (axis [{DELTA_RHO_YMIN}, {DELTA_RHO_YMAX}])")
 
-from IPython.display import Image as _Img, display as _display  # [1.0.1] the PNG inline
+from IPython.display import Image as _Img, display as _display  # [package] the PNG inline
 _display(_Img(OUTPUT_FIG))
 ```
 
 ```myst
 printed scale s = 0.4119 (f 1.0, slot column, W_fig 590.2 pt)
+```
+
+```myst
 NFW_Benchmark_Iso_chop.png: x [-8, 8]
-  PIANISTpy rt: log10|delta| over [-14.31, -8.85] (axis [-14.5, 1.0])
+  PIANISTpy rt: log10|delta| over [-14.38, -8.85] (axis [-14.5, 1.0])
   Widrow rt: log10|delta| over [-7.51, -0.00] (axis [-14.5, 1.0])
   Lane rt: log10|delta| over [-7.34, 1.00] (axis [-14.5, 1.0])
-  agama rho: log10|delta| over [-8.58, -0.53] (axis [-14.5, 1.0])
+  agama rho: log10|delta| over [-7.96, -0.53] (axis [-14.5, 1.0])
 ```

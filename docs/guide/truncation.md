@@ -53,8 +53,10 @@ untruncated model’s truncation radius `r_t` is infinite. A function that needs
 ### Type II models
 
 A Type II model (Osipkov-Merritt or Cuddeford-Osipkov-Merritt) must end inside its anisotropy radius
-\(R_{\rm a}\), where the model’s density \(\varrho_{\rm aux} / (1 - R^2/R_{\rm a}^2)\), with
-\(\varrho_{\rm aux}\) the auxiliary density, has a pole.
+\(R_{\rm a}\), where the model’s density
+\(\varrho_{\rm aux} / [R^{2\beta_{\rm c}} (1 - R^2/R_{\rm a}^2)^{s}]\), with \(\varrho_{\rm aux}\) the
+auxiliary density and \(s = 1\) for Osipkov-Merritt and \(s = 1 - \beta_{\rm c}\) for
+Cuddeford-Osipkov-Merritt, has a pole.
 
 - The truncation value must satisfy \(\mathcal{K}_{\rm t} > P(R_{\rm a})\). Where this bound sets `k_t_min`,
 `k_t_min` is the next floating-point number above \(P(R_{\rm a})\).
@@ -62,7 +64,7 @@ A Type II model (Osipkov-Merritt or Cuddeford-Osipkov-Merritt) must end inside i
 - The bound is necessary, not sufficient. The bound keeps inside \(R_{\rm a}\) the radius at which the
 untruncated potential equals \(\mathcal{K}_{\rm t}\), but the truncated model’s own edge lies farther out than
 that radius. Where the truncated model’s edge would reach \(R_{\rm a}\), `truncate` raises
-`UnphysicalModelError` with a message that begins `TYPE II EDGE` and states the potential at
+`UnphysicalModelError` with a message that contains `TYPE II EDGE` and states the potential at
 \(R_{\rm a}\) or the radius of the edge. A larger \(\mathcal{K}_{\rm t}\) moves the truncated model’s edge
 inside \(R_{\rm a}\).
 

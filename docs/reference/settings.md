@@ -150,7 +150,7 @@ The relative tolerance of the integration of Poisson’s equation.
 
 same
 
-The absolute tolerance of the integration of Poisson’s equation.
+The square of the depth to which the Poisson solver’s grid is extended inward by the inner series, where the depth at the grid’s first radius is larger; not a tolerance of the integration, which holds ode_rtol alone.
 
 `n_rows_inner`
 
@@ -272,7 +272,7 @@ The number of intervals in the scaled velocity over which the velocity distribut
 
 8
 
-The number of Gauss-Legendre nodes of each panel of the velocity integrals.
+The number of Gauss-Legendre nodes of each subinterval of the velocity integrals.
 
 `panels_per_decade`
 
@@ -280,7 +280,7 @@ The number of Gauss-Legendre nodes of each panel of the velocity integrals.
 
 same
 
-The number of panels per decade of the local variable where the velocity integrals refine toward the two ends of the velocity range at one potential value and inside each interval.
+The number of subintervals per decade of the local variable where the velocity integrals refine toward the two ends of the velocity range at one potential value and inside each interval.
 
 `velocity_low_refined`
 
@@ -288,7 +288,7 @@ The number of panels per decade of the local variable where the velocity integra
 
 same
 
-The smallest scaled velocity that the velocity integrals refine in panels; below that velocity, the density follows the density’s power law in the velocity and is integrated in closed form.
+The smallest scaled velocity that the velocity integrals refine in subintervals; below that velocity, the density follows the density’s power law in the velocity and is integrated in closed form.
 
 `edge_refined`
 
@@ -296,7 +296,7 @@ The smallest scaled velocity that the velocity integrals refine in panels; below
 
 same
 
-The distance from the edge of the velocity range, relative to the edge, down to which the velocity integrals refine in panels; closer to the edge, the distribution function’s form below the distribution function’s table is integrated in closed form.
+The distance from the edge of the velocity range, relative to the edge, down to which the velocity integrals refine in subintervals; closer to the edge, the distribution function’s form below the distribution function’s table is integrated in closed form.
 
 `radius_edge_refined`
 
@@ -370,7 +370,7 @@ The number of projected radii of the projection table before the table’s check
 
 1e-06
 
-The relative error of sigma_r at which radii stop being added to the radial dispersion’s profile: sigma_r at the midpoint of every interval between the profile’s radii is read within profile_tolerance. The default value, \(10^{-7}\), is a tenth of \(10^{-6}\): the profile’s share of the error of the quantities projected from the profile.
+The relative error of sigma_r at which radii stop being added to the radial dispersion’s profile: sigma_r at the midpoint of every interval between the profile’s radii is read within profile_tolerance, or three rounds running make no progress or 40 rounds have run, when a logged warning gives the intervals left above it. The default value, \(10^{-7}\), is a tenth of \(10^{-6}\): the profile’s share of the error of the quantities projected from the profile.
 
 `n_profile_start`
 
@@ -386,7 +386,7 @@ The number of radii, spaced logarithmically from the innermost radius of the pro
 
 same
 
-The number of Gauss-Legendre nodes of the dispersion integral that gives the radial dispersion of a superposition of components (superpose) at one radius. The observables’ profile does not use n_jeans_nodes: the profile sums panels between the profile’s radii and doubles each panel’s nodes until sigma_r changes by less than profile_tolerance.
+The number of Gauss-Legendre nodes of the dispersion integral that gives the radial dispersion of a superposition of components (superpose) at one radius. The observables’ profile does not use n_jeans_nodes: the profile sums subintervals between the profile’s radii and doubles each subinterval’s nodes until sigma_r changes by less than profile_tolerance.
 
 `n_projection_nodes`
 
@@ -402,7 +402,7 @@ The number of Gauss-Legendre nodes of each line-of-sight integral of the surface
 
 same
 
-The smallest number of Gauss-Legendre nodes of each panel of an aperture’s radial integral.
+The smallest number of Gauss-Legendre nodes of each subinterval of an aperture’s radial integral.
 
 `aperture_nodes_per_decade`
 
@@ -410,7 +410,7 @@ The smallest number of Gauss-Legendre nodes of each panel of an aperture’s rad
 
 same
 
-The number of nodes per decade of projected radius of a panel of an aperture’s radial integral: a panel spanning d decades takes aperture_nodes_per_decade times d nodes, rounded up to a multiple of 20, if that number exceeds n_aperture_nodes.
+The number of nodes per decade of projected radius of a subinterval of an aperture’s radial integral: a subinterval spanning d decades takes aperture_nodes_per_decade times d nodes, rounded up to a multiple of 20, if that number exceeds n_aperture_nodes.
 
 `rows_route`
 
@@ -426,7 +426,7 @@ The computation of the angle rule of the line-of-sight velocity distributions: �
 
 same
 
-The number of Gauss-Legendre nodes of each panel of the angle integral of the local velocity distribution (pdf_v), in t = cos(eta).
+The number of Gauss-Legendre nodes of each subinterval of the velocity integral of the local velocity distribution (pdf_v), and the starting number of each subinterval of its angle integral, which is doubled up to three times until the distribution moves by less than the tolerance. The angle integral is in t = cos(eta), except that for b > 0 the piece that ends at t = 1 is in w, with 1 - t = w^(1/(1 - b)).
 
 `n_velocity_angle_panels`
 
@@ -434,7 +434,7 @@ The number of Gauss-Legendre nodes of each panel of the angle integral of the lo
 
 8
 
-The number of panels of the angle integral of the local velocity distribution (pdf_v) graded toward each end of each of the integral’s intervals, and the number of panels of the velocity integral of the distribution’s norm and second moment graded toward each break of that velocity integral.
+The number of subintervals of the angle integral of the local velocity distribution (pdf_v) graded toward each end of each of the integral’s intervals, and the number of subintervals of the velocity integral of the distribution’s norm and second moment graded toward each break of that velocity integral.
 
 `velocity_tolerance`
 
@@ -468,7 +468,7 @@ The number of base projected radii per decade of the table of line-of-sight velo
 
 same
 
-The number of Gauss-Legendre nodes of each panel of the integral over K at one node of the table.
+The number of Gauss-Legendre nodes of each subinterval of the integral over K at one node of the table.
 
 `n_floor_layers`
 
@@ -476,7 +476,7 @@ The number of Gauss-Legendre nodes of each panel of the integral over K at one n
 
 2
 
-The number of Gauss-Legendre panels of the integral over K graded toward K = 0, where the DF’s rule below its table takes over.
+The number of Gauss-Legendre subintervals of the integral over K graded toward K = 0, where the DF’s rule below its table takes over.
 
 `k_layer_ratio`
 
@@ -484,7 +484,7 @@ The number of Gauss-Legendre panels of the integral over K graded toward K = 0, 
 
 same
 
-The ratio of the widths of successive graded panels of the integral over K.
+The ratio of the widths of successive graded subintervals of the integral over K.
 
 `n_angle_nodes`
 
@@ -500,7 +500,7 @@ The largest number of Gauss-Legendre nodes of the angle integral of an L factor 
 
 8
 
-The number of Gauss-Legendre nodes of each panel of the line-of-sight integral.
+The number of Gauss-Legendre nodes of each subinterval of the line-of-sight integral.
 
 `n_sightline_panels`
 
@@ -508,7 +508,7 @@ The number of Gauss-Legendre nodes of each panel of the line-of-sight integral.
 
 same
 
-The number of panels of each interval of the support along the line of sight.
+The number of subintervals of each interval of the support along the line of sight.
 
 `sightline_panels_refined`
 
@@ -516,7 +516,7 @@ The number of panels of each interval of the support along the line of sight.
 
 same
 
-The number of doublings of the line-of-sight panels allowed before a projected radius is recorded as not converged.
+The number of doublings of the line-of-sight subintervals allowed before a projected radius is recorded as not converged.
 
 `sightline_layer_ratio`
 
@@ -524,7 +524,7 @@ The number of doublings of the line-of-sight panels allowed before a projected r
 
 same
 
-The ratio of the widths of successive line-of-sight panels graded toward the axis.
+The ratio of the widths of successive line-of-sight subintervals graded toward the axis.
 
 `n_sightline_layers`
 
@@ -532,7 +532,7 @@ The ratio of the widths of successive line-of-sight panels graded toward the axi
 
 same
 
-The number of line-of-sight panels graded toward the axis that each doubling adds.
+The number of line-of-sight subintervals graded toward the axis that each doubling adds.
 
 `n_crossing_scan`
 
@@ -556,7 +556,7 @@ The number of nodes of each of the three branches of the table of the distributi
 
 8
 
-The number of Gauss-Legendre nodes of each velocity sub-panel at one projected radius.
+The number of Gauss-Legendre nodes of each part of a velocity subinterval at one projected radius.
 
 `velocity_layer_ratio`
 
@@ -564,7 +564,7 @@ The number of Gauss-Legendre nodes of each velocity sub-panel at one projected r
 
 same
 
-The ratio of the widths of successive velocity sub-panels graded toward a break of the distribution.
+The ratio of the widths of successive parts of a velocity subinterval graded toward a break of the distribution, except for the two parts nearest the break.
 
 `n_velocity_layers_zero`
 
@@ -572,7 +572,7 @@ The ratio of the widths of successive velocity sub-panels graded toward a break 
 
 same
 
-The number of velocity sub-panels graded toward zero velocity.
+One less than the number of parts graded toward zero velocity in the velocity subinterval that starts at zero velocity.
 
 `n_velocity_layers_break`
 
@@ -580,7 +580,7 @@ The number of velocity sub-panels graded toward zero velocity.
 
 same
 
-The number of velocity sub-panels graded toward each break of the distribution at one projected radius.
+One less than the number of parts graded toward a break of the distribution in a velocity subinterval at one projected radius.
 
 `n_break_scan`
 
@@ -676,7 +676,7 @@ The number of elements (node pairs times K nodes times angle nodes) computed in 
 
 same
 
-The smallest projected radius at which the table will be read, in the model’s internal length unit. The table starts at the last base projected radius inside the radius whose disk holds \(10^{-6}\) times the projected mass inside innermost_read_radius, and a read inside the table’s first projected radius raises InputError. The value 0 keeps the table’s full depth, from the innermost radius of the profile.
+The smallest projected radius at which the table will be read, in the model’s internal length unit. The table starts at the last projected radius of the table’s full grid (the base radii and the radii the table adds to them) inside the projected radius within which \(10^{-6}\) of the projected mass inside innermost_read_radius lies, and a read inside the table’s first projected radius raises InputError. The value 0 keeps the table’s full depth, from the innermost radius of the profile.
 
 `outer_mass_share`
 
@@ -684,7 +684,7 @@ The smallest projected radius at which the table will be read, in the model’s 
 
 same
 
-The share of the total projected mass that may lie beyond the table’s last projected radius. The table ends at the first base projected radius beyond the radius outside which outer_mass_share of the projected mass lies, and a read beyond the table’s last projected radius raises InputError. The value 0 keeps the table out to the model’s edge.
+The share of the total projected mass that may lie beyond the table’s last projected radius. The table ends at the first projected radius of the table’s full grid (the base radii and the radii the table adds to them) beyond the radius outside which outer_mass_share of the projected mass lies, and a read beyond the table’s last projected radius raises InputError. The value 0 keeps the table out to the model’s edge.
 
 ## round_trip
 
@@ -752,4 +752,4 @@ same
 
 The number of nodes per decade of the potential P at which the round trip tabulates the density that the DF gives, from the floor of the DF table to a potential of 0.7.
 
-Settings levels: `default`, `quick`. A field is overridden by its group and its name, for example `pp.Settings(inversion={'n_nodes': 800})`. A result computed with an overridden field records that its settings are custom, and lists the fields that differ from the settings level.
+Settings levels: `default`, `quick`. A field is overridden by its group and its name, for example `pp.Settings(inversion={'n_nodes': 800})`. A result computed with an overridden field records that its settings are custom, and lists the fields that differ from the settings level. A value takes the type of the field’s default (an integer is accepted for a float field), and a number must be positive, except a field whose name starts with `log10_` and the value 0 of `losvd.innermost_read_radius` and `losvd.outer_mass_share`; `observables.rows_route` takes one of the routes its description names. Any other value raises `InputError`.

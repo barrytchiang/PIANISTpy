@@ -13,7 +13,7 @@ observable accepts the `LosTable` in place of the model.
 ```python
 sigma = pp.sigma_los(model, [0.1, 1.0, 10.0])        # at projected radii
 
-circle = pp.Aperture.circle(r_ape=1.0, r_off=0.0)
+circle = pp.Aperture.circle(r_ap=1.0, r_off=0.0)
 slit = pp.Aperture.rectangle(side_x=2.0, side_y=0.2, r_off=0.0, angle=0.0)
 pp.sigma_los_aperture(model, circle)                 # averaged over an aperture
 pp.sigma_los_aperture(model, slit)
@@ -30,11 +30,12 @@ The projection configurations of a spherical system truncated at \(R_{\rm t}\) (
 [Chiang+(2026d)](https://arxiv.org/abs/2610.28758), Fig. 14. (a) The projected radial profile along the line of sight, as for a slit of negligible width.
 (b) The average over a rectangular aperture of sides \(x\) and \(y\) (`side_x`, `side_y`), whose
 center lies at the projected distance `r_off` from the center of the system, on a line at the angle
-\(\theta\) (`angle`) to the rectangle’s \(x\) side, as for a slit of finite width. (c) The average
+\(\theta\) (`angle`) to the aperture’s \(x\) side, as for a slit of finite width. (c) The average
 over a circular aperture, centered or offset, as for fiber-fed observations.
 
-An `Aperture` is a circle or a rectangle, centered or offset. A rectangle also takes an `angle`, in radians,
-between the rectangle’s x axis and the line through the center of the model and the center of the rectangle.
+An `Aperture` is a circular or a rectangular aperture, centered or offset. A rectangular aperture also takes an
+`angle`, in radians, between its x axis and the line through the center of the model and the center of the
+aperture.
 `sigma_los_aperture` and `aperture_losvd` take the same `Aperture` object. `sigma_r`, `sigma_t`, `losvd`
 and `pdf_v` also take a model or the model’s line-of-sight table as the first argument. The
 [Observables](https://pianistpy.com/docs/reference/api/observables) page of the API reference lists every call. The Gauss-Hermite

@@ -129,14 +129,14 @@ Examples
 >>> import pianistpy as pp
 >>> settings = pp.Settings(quick=True)
 >>> profile = pp.DoublePowerLaw.nfw()
->>> parent = pp.solve(pp.Component(profile), pp.Truncation(k_t=0.05), settings)
->>> children = [
+>>> method_1 = pp.solve(pp.Component(profile), pp.Truncation(k_t=0.05), settings)
+>>> method_2 = [
 ...     pp.solve(
-...         pp.Component(parent.profile, pp.Anisotropy(beta_c=b)), None, settings
+...         pp.Component(method_1.profile, pp.Anisotropy(beta_c=b)), None, settings
 ...     )
 ...     for b in (0.0, 0.2)
 ... ]
->>> model = pp.superpose({children[0]: 0.5, children[1]: 0.5})
+>>> model = pp.superpose({method_2[0]: 0.5, method_2[1]: 0.5})
 >>> result = pp.superposition.moments(model, [0.5, 1.0])
 >>> result["sigma_r2"].shape, result["sigma_r2_components"].shape
 ((2,), (2, 2))
@@ -146,14 +146,15 @@ pianistpy.superposition.superpose(*members*)
 
 Return the superposition of models built on one truncated profile.
 
-The returned model is an equilibrium of the shared pair, because every
-member’s distribution function was inverted from the shared density.
+The returned model has the shared pair as its potential–density pair,
+because every member’s distribution function was inverted from the shared
+density.
 
 Parameters:
 
 **members** (*mapping** of **Model to float*) – Two or more models, each of one component and each built on the same
-truncated profile (for example, Method II children of one truncated
-parent), mapped to the models’ weights. Each weight is positive and
+truncated profile (for example, Method II models built on one truncated
+profile), mapped to the models’ weights. Each weight is positive and
 finite. The weights are normalized to sum to 1, with a logged warning
 where the weights’ sum differs from 1 by more than \(10^{-10}\).
 
@@ -195,7 +196,8 @@ Raises:
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If the members’ central values of the potential differ.
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If some members’ distribution functions come from closed forms
-    (directly or through a closed-form parent) and the other members’
+    (directly, or through the closed-form DF of the Method I model whose
+    truncated density the member reuses) and the other members’
     distribution functions were computed by inversion. Build every member
     the same way, from closed forms or by inversion, to superpose the
     members.
@@ -220,14 +222,14 @@ Examples
 >>> import pianistpy as pp
 >>> settings = pp.Settings(quick=True)
 >>> profile = pp.DoublePowerLaw.nfw()
->>> parent = pp.solve(pp.Component(profile), pp.Truncation(k_t=0.05), settings)
->>> children = [
+>>> method_1 = pp.solve(pp.Component(profile), pp.Truncation(k_t=0.05), settings)
+>>> method_2 = [
 ...     pp.solve(
-...         pp.Component(parent.profile, pp.Anisotropy(beta_c=b)), None, settings
+...         pp.Component(method_1.profile, pp.Anisotropy(beta_c=b)), None, settings
 ...     )
 ...     for b in (0.0, 0.2)
 ... ]
->>> model = pp.superpose({children[0]: 0.5, children[1]: 0.5})
+>>> model = pp.superpose({method_2[0]: 0.5, method_2[1]: 0.5})
 >>> len(model.components), [c.mass for c in model.components]
 (2, [1.0, 1.0])
 ```

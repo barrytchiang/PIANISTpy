@@ -25,7 +25,8 @@ distribution function reaches on the line of sight. The second moment of \(D\) i
 ## Arguments and units
 
 - `source` is a `Model` or the model’s line-of-sight table (`LosTable`).
-Given a model, `losvd` builds the model’s `LosTable` at every call. For more than one call, build the
+Given a model, `losvd` builds, at every call, the rows of the model’s `LosTable` that the radii read, each
+equal to the row of the whole table. For more than one call, build the
 `LosTable` once ([Line-of-sight table](https://pianistpy.com/docs/guide/lostable)). In a script, a `LosTable` and a call of `losvd` on a model run under
 `if __name__ == "__main__":`, as [Line-of-sight table](https://pianistpy.com/docs/guide/lostable) explains.
 

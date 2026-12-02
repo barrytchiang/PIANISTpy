@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Validation &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Validation &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../../_static/documentation_options.js?v=09c18862"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -117,7 +117,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -402,18 +402,18 @@ that is not judged.</p>
 <dd><p>The validation report of one result: its checks and its band.</p>
 <p>Each kind of result reports a fixed set of keys, one <cite>Check</cite> per key.
 The band of the result is the worst band among the result’s own checks
-and the worst band among the results the result was built from (its
-parents). A report holds only the result’s own checks: a derived result
-carries the worst level of its parents as one number, not the parents’
-reports.</p>
+and the worst band among the results the result was built from. A report
+holds only the result’s own checks: a derived result carries the worst
+level of the results it was built from as one number (<cite>parents_level</cite>),
+not their reports.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>keys</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)" rel="noopener" target="_blank"><em>tuple</em></a><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)" rel="noopener" target="_blank"><em>str</em></a>) – The keys the kind of result reports, in the order the report lists
 them.</p></li>
 <li><p><strong>checks</strong> (<em>mapping</em><em> of </em><em>str to Check</em>) – One <cite>Check</cite> for each entry of <cite>keys</cite>.</p></li>
-<li><p><strong>parents_level</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)" rel="noopener" target="_blank"><em>int</em></a><em>, </em><em>optional</em>) – The worst level, from 0 to 3, among the parents of the result.
-Default: <code class="docutils literal notranslate"><span class="pre">0</span></code>, which means the result has no parent above
+<li><p><strong>parents_level</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)" rel="noopener" target="_blank"><em>int</em></a><em>, </em><em>optional</em>) – The worst level, from 0 to 3, among the results the result was built
+from. Default: <code class="docutils literal notranslate"><span class="pre">0</span></code>, which means none of them is above
 <span class="nobr"><span class="math notranslate nohighlight">\(10^{-6}\)</span>.</span></p></li>
 </ul>
 </dd>
@@ -450,7 +450,8 @@ Default: <code class="docutils literal notranslate"><span class="pre">0</span></
 <dl class="py property">
 <dt class="sig sig-object py" id="pianistpy.validation.ValidationReport.level">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">level</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)" rel="noopener" target="_blank"><span class="pre">int</span></a></span><a class="headerlink" href="#pianistpy.validation.ValidationReport.level" title="Link to this definition">#</a></dt>
-<dd><p>The worst level among the result’s own checks and its parents.</p>
+<dd><p>The worst level among the result’s own checks and the results the
+result was built from.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -518,7 +519,8 @@ as its keys.</p></li>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>record</strong> – The entries <code class="docutils literal notranslate"><span class="pre">&quot;tier&quot;</span></code> (the report’s band), <code class="docutils literal notranslate"><span class="pre">&quot;parents_tier&quot;</span></code>
-(the name of the parents’ worst band) and <code class="docutils literal notranslate"><span class="pre">&quot;checks&quot;</span></code> (one
+(the name of the worst band among the results the result was built
+from) and <code class="docutils literal notranslate"><span class="pre">&quot;checks&quot;</span></code> (one
 dictionary for each key, in the order of <cite>keys</cite>, with the
 entries <code class="docutils literal notranslate"><span class="pre">&quot;error&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;where&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;tier&quot;</span></code>, and
 <code class="docutils literal notranslate"><span class="pre">&quot;reason&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;source&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;excluded&quot;</span></code> where the check

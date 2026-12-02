@@ -7,8 +7,11 @@ Source: https://pianistpy.com/docs/guide/df
 `compute_df(component)` returns the untruncated distribution function of a component as a
 `DistributionFunction`. `compute_df` computes the distribution function by the analytic inversion
 of the density. `compute_df` returns the distribution function even where the distribution function is negative or
-not monotonic, and the result states the values of the energy-like variable \(\mathcal{K}\) at which the distribution function is negative or not monotonic.
-The attribute `k_t_min` is the lowest truncation value \(\mathcal{K}_{\rm t}\) that `truncate` accepts. `k_t_min` is zero when the
+not monotonic. The result records the sign of the distribution function at each node of its \(\mathcal{K}\)
+grid (`table.sign`), and `k_t_min` is at least the highest node at which the distribution function is
+negative and the value of the energy-like variable \(\mathcal{K}\) at which its last decrease ends.
+The attribute `k_t_min` is the lower bound of the truncation values \(\mathcal{K}_{\rm t}\) that `truncate`
+accepts; `truncate` can still refuse a value above it ([Truncation in phase space](https://pianistpy.com/docs/guide/truncation)). `k_t_min` is zero when the
 distribution function is non-negative and non-decreasing everywhere and the model is not a Type II model. One result serves every Method I truncation of the
 same component, so a scan over
 truncation values needs one `compute_df` call.
@@ -66,7 +69,7 @@ A `DistributionFunction` holds:
 - the asymptotic forms of the distribution function at the center and at the outer end, which continue the
 distribution function beyond the table;
 
-- where it is negative or not monotonic, and `k_t_min`;
+- the sign of the distribution function at each node of its grid, and `k_t_min`;
 
 - the inputs and the settings it was computed from;
 

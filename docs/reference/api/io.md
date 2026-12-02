@@ -264,8 +264,8 @@ Parameters:
 
 Returns:
 
-**stored** – The arrays, record, identity string, digest, parents and provenance
-the file holds.
+**stored** – The kind, arrays, record, identity string, digest, parents and
+provenance the file holds.
 
 Return type:
 
@@ -351,8 +351,10 @@ pianistpy.io.write_result(*path*, *kind*, *identity*, *record*, *arrays*, *paren
 Write one result to an HDF5 file and check the file against the request.
 
 After writing, the call reads the file back and compares the file’s
-arrays, bit for bit, and the file’s record, identity string, kind and
-parents with the values passed. The call stores the SHA-256 digest of the
+record, identity string, kind, parents, array names and arrays with the
+values passed. Two arrays agree when their data types are the same and
+their shapes and values are equal, where NaN equals NaN and 0.0 equals
+-0.0. The call stores the SHA-256 digest of the
 datasets (data_digest) in the file only when every comparison holds.
 
 Parameters:
@@ -371,8 +373,8 @@ form. Every value is one that `json.dumps` writes.
 the array in an HDF5 group.
 
 - **parents** (*sequence** of *[*str*](https://docs.python.org/3/builtins/stdtypes.html#str)*, **optional*) – The identity strings of the results from which the result was
-computed. Default: `()`, which means the result has no parent
-results.
+computed. Default: `()`, which means the result was computed from no
+other result.
 
 - **overwrite** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)*, **optional*) – Whether to replace an existing file at path. Default: `False`,
 which means an existing file is kept and the call raises
@@ -392,7 +394,7 @@ Raises:
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a file exists at path and overwrite is false.
 
 - [**ResultError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.ResultError) – If the file read back differs from the request in an array, the
-    record, the identity string, the kind or the parents.
+    record, the identity string, the kind or parents.
 
 See also
 

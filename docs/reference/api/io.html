@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Results and files &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Results and files &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../../_static/documentation_options.js?v=09c18862"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -115,7 +115,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -557,8 +557,8 @@ file records.</p>
 <dd class="field-odd"><p><strong>path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)" rel="noopener" target="_blank"><em>str</em></a><em> or </em><em>path-like</em>) – The file to read.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>stored</strong> – The arrays, record, identity string, digest, parents and provenance
-the file holds.</p>
+<dd class="field-even"><p><strong>stored</strong> – The kind, arrays, record, identity string, digest, <cite>parents</cite> and
+provenance the file holds.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference internal" href="#pianistpy.io.StoredResult" title="pianistpy.io.StoredResult">StoredResult</a></p>
@@ -646,8 +646,10 @@ object.</p></li>
 <span class="sig-prename descclassname"><span class="pre">pianistpy.io.</span></span><span class="sig-name descname"><span class="pre">write_result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">identity</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">record</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">arrays</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overwrite</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pianistpy.io.write_result" title="Link to this definition">#</a></dt>
 <dd><p>Write one result to an HDF5 file and check the file against the request.</p>
 <p>After writing, the call reads the file back and compares the file’s
-arrays, bit for bit, and the file’s record, identity string, kind and
-parents with the values passed. The call stores the SHA-256 digest of the
+record, identity string, kind, <cite>parents</cite>, array names and arrays with the
+values passed. Two arrays agree when their data types are the same and
+their shapes and values are equal, where NaN equals NaN and 0.0 equals
+-0.0. The call stores the SHA-256 digest of the
 datasets (<cite>data_digest</cite>) in the file only when every comparison holds.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -661,8 +663,8 @@ form. Every value is one that <code class="docutils literal notranslate"><span c
 <li><p><strong>arrays</strong> (<em>mapping</em><em> of </em><em>str to array-like</em>) – The arrays of the result, by name. A name may contain <code class="docutils literal notranslate"><span class="pre">/</span></code> to place
 the array in an HDF5 group.</p></li>
 <li><p><strong>parents</strong> (<em>sequence</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)" rel="noopener" target="_blank"><em>str</em></a><em>, </em><em>optional</em>) – The identity strings of the results from which the result was
-computed. Default: <code class="docutils literal notranslate"><span class="pre">()</span></code>, which means the result has no parent
-results.</p></li>
+computed. Default: <code class="docutils literal notranslate"><span class="pre">()</span></code>, which means the result was computed from no
+other result.</p></li>
 <li><p><strong>overwrite</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)" rel="noopener" target="_blank"><em>bool</em></a><em>, </em><em>optional</em>) – Whether to replace an existing file at <cite>path</cite>. Default: <code class="docutils literal notranslate"><span class="pre">False</span></code>,
 which means an existing file is kept and the call raises
 <cite>InputError</cite>.</p></li>
@@ -679,7 +681,7 @@ same digest the file stores.</p>
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a file exists at <cite>path</cite> and <cite>overwrite</cite> is false.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.ResultError" title="pianistpy.exceptions.ResultError"><strong>ResultError</strong></a> – If the file read back differs from the request in an array, the
-    record, the identity string, the kind or the parents.</p></li>
+    record, the identity string, the kind or <cite>parents</cite>.</p></li>
 </ul>
 </dd>
 </dl>

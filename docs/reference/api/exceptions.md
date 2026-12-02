@@ -161,14 +161,17 @@ exception pianistpy.exceptions.ResultError(**args*)
 
 Raised when a result fails a check of its integrity.
 
-Reading a file raises ResultError in three cases: the file’s format
-version is unknown; the file’s data digest does not match the arrays
-stored in the file; or the parent of the stored result differs from the
-parent the file records. Writing a file raises ResultError when the
-written file does not read back as written. A computation raises
-ResultError when an intermediate result fails a check that the next
-step of the computation needs, such as values that are not finite or
-radii that do not increase.
+Reading a file raises ResultError when the file lacks an attribute that
+every result file holds; when the major number of the file’s format version
+differs from the major number that the package reads; when the file’s data
+digest does not match the arrays stored in the file; when the package has
+no function that rebuilds a result of the kind the file holds, or the
+function called rebuilds results of another kind; or when the file stores
+an array in an earlier layout that the package does not read. Writing a
+file raises ResultError when the written file does not read back as
+written. A computation raises ResultError when an intermediate result fails
+a check that the next step of the computation needs, such as values that
+are not finite or radii that do not increase.
 
 See also
 
@@ -193,7 +196,7 @@ None
 
 exception pianistpy.exceptions.UnphysicalModelError(*message*, *result=None*)
 
-Raised when the requested model has no valid equilibrium.
+Raised when no model with a non-negative, monotonic DF exists.
 
 Parameters:
 

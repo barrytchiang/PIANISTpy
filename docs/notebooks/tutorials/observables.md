@@ -15,7 +15,7 @@ model = analytic_model("hernquist")
 ```
 
 ```myst
-pianistpy 1.0.1
+pianistpy 1.0.2
 ```
 
 `sigma_los` takes projected radii, in the model’s units (internal here: the scale radius is 1).
@@ -49,7 +49,7 @@ pp.sigma_los(table, r_2d), pp.sigma_los_aperture(table, circle)
 ```
 
 ```myst
-(array([0.30974034, 0.27598986, 0.1234161 ]), 0.3028872396228435)
+(array([0.30974034, 0.27598986, 0.1234161 ]), 0.3028872322457964)
 ```
 
 In physical units, radii and apertures are given in parsecs (or as Astropy quantities) and the dispersions are returned in km/s. Here \(M_0 = 10^9\) solar masses and \(r_0 = 500\) pc, with a concentration of 10.
@@ -67,4 +67,4 @@ pp.sigma_los_aperture(
 )
 ```
 
-\[30.900763 \; \mathrm{\frac{km}{s}}\]
+\[30.900762 \; \mathrm{\frac{km}{s}}\]

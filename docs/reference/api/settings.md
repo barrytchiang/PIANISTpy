@@ -84,9 +84,9 @@ Parameters:
 - **write_anyway** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)*, **optional*) – Whether a computation returns a result whose own check is above
 \(10^{-2}\) instead of raising AccuracyError. The returned
 result’s validation report has the band `"refused"`, and an
-AccuracyWarning is issued in place of the error. A model that
-is not a physical equilibrium raises UnphysicalModelError
-whatever the value of write_anyway. Default: `False`, which
+AccuracyWarning is issued in place of the error. A request for
+which no model exists raises UnphysicalModelError whatever the
+value of write_anyway. Default: `False`, which
 means a result above \(10^{-2}\) raises AccuracyError.
 
 - **check_rows** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)*, **optional*) – Whether a gradient through a LosTable recomputes each

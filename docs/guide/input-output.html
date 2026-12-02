@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Input and output &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Input and output &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../_static/documentation_options.js?v=09c18862"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/design-tabs.js?v=f930bc37"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -115,7 +115,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -300,12 +300,12 @@
 <p>Every result (a distribution function, a model, a set of particles) is an immutable object. Each result holds the
 inputs, the numerical settings and the code version from which the result was computed. The <code class="docutils literal notranslate"><span class="pre">write</span></code> method of a
 result stores the result in a single HDF5 file, for particles in the default layout <code class="docutils literal notranslate"><span class="pre">&quot;native&quot;</span></code>, and
-<code class="docutils literal notranslate"><span class="pre">pp.read(path)</span></code> returns an equal object from every such file. The package writes a result file only when a write
-method of the result is called.</p>
+<code class="docutils literal notranslate"><span class="pre">pp.read(path)</span></code> returns an object of the same identity and the same arrays from every such file. The package
+writes a result file only when a write method of the result is called.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">write</span></code> method of a distribution function, a model or a set of particles raises <code class="xref py py-class docutils literal notranslate"><span class="pre">InputError</span></code>
 for an existing file. The argument <code class="docutils literal notranslate"><span class="pre">overwrite=True</span></code> replaces the existing file. <code class="docutils literal notranslate"><span class="pre">read</span></code> raises
-<code class="xref py py-class docutils literal notranslate"><span class="pre">ResultError</span></code> if the file is not a result of the package or if its arrays no longer match the
-checksum the file records.</p>
+<code class="xref py py-class docutils literal notranslate"><span class="pre">ResultError</span></code> if an HDF5 file is not a result of the package or if its arrays no longer match the
+checksum the file records. A file that is not an HDF5 file raises the error of <code class="docutils literal notranslate"><span class="pre">h5py</span></code>.</p>
 </section>
 
 

@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Flags and refusals &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Flags and refusals &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../_static/documentation_options.js?v=09c18862"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/design-tabs.js?v=f930bc37"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -117,7 +117,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -303,21 +303,25 @@
   <section id="flags-and-refusals">
 <h1>Flags and refusals<a class="headerlink" href="#flags-and-refusals" title="Link to this heading">#</a></h1>
 <p>A result with an accuracy warning is returned with an <code class="xref py py-class docutils literal notranslate"><span class="pre">AccuracyWarning</span></code>, and the result’s
-validation report has the tier <code class="docutils literal notranslate"><span class="pre">&quot;warned&quot;</span></code>. A refusal is an error that the package raises instead of returning a
+validation report has the tier <code class="docutils literal notranslate"><span class="pre">&quot;warned&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;refused&quot;</span></code> for a result returned under
+<code class="docutils literal notranslate"><span class="pre">Settings(write_anyway=True)</span></code>. A refusal is an error that the package raises instead of returning a
 result. The message of each error states the cause, and each section below gives the exception class.</p>
 <section id="the-distribution-function-is-always-returned">
 <h2>The distribution function is always returned<a class="headerlink" href="#the-distribution-function-is-always-returned" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">compute_df</span></code> returns the distribution function of every component for which the inversion is defined, whatever
-the sign of the distribution function. The result states where the distribution function is negative. The result
-also states the value of the energy-like variable <span class="math notranslate nohighlight">\(\mathcal{K}\)</span> at which the distribution function crosses zero, the distribution function’s minimum, and
-<code class="docutils literal notranslate"><span class="pre">k_t_min</span></code>, the lowest truncation value <span class="math notranslate nohighlight">\(\mathcal{K}_{\rm t}\)</span> that gives a valid equilibrium.</p>
+the sign of the distribution function. The result records the sign of the distribution function at each node of
+its grid (<code class="docutils literal notranslate"><span class="pre">table.sign</span></code>) and <code class="docutils literal notranslate"><span class="pre">k_t_min</span></code>, the lower bound of the truncation values <span class="math notranslate nohighlight">\(\mathcal{K}_{\rm t}\)</span> at
+which the truncated distribution function is non-negative and monotonic. The error that <code class="docutils literal notranslate"><span class="pre">truncate</span></code> raises for the untruncated model of such a distribution
+function states the feature that sets <code class="docutils literal notranslate"><span class="pre">k_t_min</span></code>: the value of the energy-like variable <span class="math notranslate nohighlight">\(\mathcal{K}\)</span> at which
+the distribution function crosses zero, or its global minimum.</p>
 </section>
-<section id="a-model-is-always-a-valid-equilibrium">
-<h2>A model is always a valid equilibrium<a class="headerlink" href="#a-model-is-always-a-valid-equilibrium" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">truncate</span></code> and <code class="docutils literal notranslate"><span class="pre">solve</span></code> return a <code class="xref py py-class docutils literal notranslate"><span class="pre">Model</span></code> only where one exists. A request with no physical
-equilibrium raises <code class="xref py py-class docutils literal notranslate"><span class="pre">UnphysicalModelError</span></code>. The exception’s <code class="docutils literal notranslate"><span class="pre">result</span></code> attribute holds the
+<section id="a-model-s-distribution-function-is-non-negative-and-monotonic">
+<h2>A model’s distribution function is non-negative and monotonic<a class="headerlink" href="#a-model-s-distribution-function-is-non-negative-and-monotonic" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">truncate</span></code> and <code class="docutils literal notranslate"><span class="pre">solve</span></code> return a <code class="xref py py-class docutils literal notranslate"><span class="pre">Model</span></code> only where one exists. A request for which no model
+with a non-negative, monotonic distribution function exists raises <code class="xref py py-class docutils literal notranslate"><span class="pre">UnphysicalModelError</span></code>. The exception’s <code class="docutils literal notranslate"><span class="pre">result</span></code> attribute holds the
 distribution function, or the model without an edge where the truncation gives no edge, so the distribution
-function need not be recomputed. A Method II <code class="docutils literal notranslate"><span class="pre">Component</span></code> takes the truncated density of a Method I model. A Method
+function need not be recomputed. A refusal whose message begins <code class="docutils literal notranslate"><span class="pre">NEGATIVE</span> <span class="pre">TRUNCATED</span> <span class="pre">DF</span></code> is raised before the
+truncated solve and carries no result (<code class="docutils literal notranslate"><span class="pre">result</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code>). A Method II <code class="docutils literal notranslate"><span class="pre">Component</span></code> takes the truncated density of a Method I model. A Method
 II <code class="docutils literal notranslate"><span class="pre">Component</span></code> whose central anisotropy <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> violates the existence condition at the edge of that
 truncated density raises
 <code class="xref py py-class docutils literal notranslate"><span class="pre">UnphysicalModelError</span></code> when the <code class="docutils literal notranslate"><span class="pre">Component</span></code> is created. The message states the bound that
@@ -333,7 +337,8 @@ and issues no <code class="xref py py-class docutils literal notranslate"><span 
 act as follows:</p>
 <ul class="simple">
 <li><p>a <code class="docutils literal notranslate"><span class="pre">Truncation</span></code> by target mass or target radius that no spatially finite model reaches raises
-<code class="xref py py-class docutils literal notranslate"><span class="pre">UnphysicalModelError</span></code>, whose message states the value reached at the limit of the search;</p></li>
+<code class="xref py py-class docutils literal notranslate"><span class="pre">UnphysicalModelError</span></code>, whose message states the value reached at the limit of the search or,
+where no admissible model was found there, the truncation value tried and the cause;</p></li>
 <li><p>sampling requires an explicit sampling radius, and records the mass inside it;</p></li>
 <li><p>an observable at a projected radius beyond the outermost projected radius of the model’s line-of-sight table
 raises <code class="xref py py-class docutils literal notranslate"><span class="pre">InputError</span></code>, and the message states the radius that bounds the table.</p></li>
@@ -344,11 +349,11 @@ raises <code class="xref py py-class docutils literal notranslate"><span class="
 <p>A Method II model whose central anisotropy <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> lies more than 1 below the <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> of
 the Method I model whose truncated density the Method II model uses has a distribution function that diverges,
 integrably, at <span class="nobr"><span class="math notranslate nohighlight">\(\mathcal{K}_{\rm t}\)</span>.</span> The package returns the Method II model and writes a warning to the package’s log. The warning gives the
-exponent and says the model is a valid equilibrium of finite density whose stability is not established.</p>
+exponent and says that the model’s density is finite and that the model’s stability is not established.</p>
 </section>
 <section id="one-component">
 <h2>One component<a class="headerlink" href="#one-component" title="Link to this heading">#</a></h2>
-<p>As of ver. 1.0.1, <code class="docutils literal notranslate"><span class="pre">compute_df</span></code> and <code class="docutils literal notranslate"><span class="pre">solve</span></code> take one <code class="docutils literal notranslate"><span class="pre">Component</span></code> and raise <code class="xref py py-class docutils literal notranslate"><span class="pre">InputError</span></code> for a
+<p>As of ver. 1.0.2, <code class="docutils literal notranslate"><span class="pre">compute_df</span></code> and <code class="docutils literal notranslate"><span class="pre">solve</span></code> take one <code class="docutils literal notranslate"><span class="pre">Component</span></code> and raise <code class="xref py py-class docutils literal notranslate"><span class="pre">InputError</span></code> for a
 sequence of more than one <code class="docutils literal notranslate"><span class="pre">Component</span></code>. A model of several components comes only from <code class="docutils literal notranslate"><span class="pre">superpose</span></code>, which
 combines models that share one truncated density and potential. Several components with different density
 profiles in one potential, and tracer populations in a fixed potential, are on the
@@ -393,7 +398,7 @@ the file.</p></li>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-distribution-function-is-always-returned">The distribution function is always returned</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-model-is-always-a-valid-equilibrium">A model is always a valid equilibrium</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-model-s-distribution-function-is-non-negative-and-monotonic">A model’s distribution function is non-negative and monotonic</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-model-that-is-not-spatially-finite-is-a-model">A model that is not spatially finite is a model</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-distribution-function-that-diverges-at-the-truncation-value">A distribution function that diverges at the truncation value</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#one-component">One component</a></li>

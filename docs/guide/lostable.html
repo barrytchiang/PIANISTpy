@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Line-of-sight table &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Line-of-sight table &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../_static/documentation_options.js?v=09c18862"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/design-tabs.js?v=f930bc37"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -117,7 +117,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -312,35 +312,45 @@
 <li><p>the line-of-sight velocity distributions <span class="math notranslate nohighlight">\(D(R_{\rm 2D}, V_{\rm los})\)</span> (<a class="reference internal" href="losvd"><span class="doc">Line-of-sight velocity distribution</span></a>), one row per projected
 radius, from the center outward.</p></li>
 </ul>
-<p>Every observable then takes the table in place of the model and reads its values from the table. Build a table when a model is asked
-for more than one observable, or for one observable many times (a fit, a grid of apertures).</p>
-<p>As in <a class="reference external" href="https://arxiv.org/abs/2610.28758" rel="noopener" target="_blank">Chiang+(2026d)</a>, the dispersion inside an aperture is the surface-density weighted average of
-<span class="nobr"><span class="math notranslate nohighlight">\(\sigma_{\rm los}^2\)</span>.</span> A centered circle of radius <span class="math notranslate nohighlight">\(R_{\rm ape}\)</span> gives</p>
+<p><code class="docutils literal notranslate"><span class="pre">LosTable(model,</span> <span class="pre">losvd=False)</span></code> computes the dispersion profile, the surface density and the line-of-sight
+dispersion only, without the line-of-sight velocity distributions, and needs no <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">__name__</span> <span class="pre">==</span> <span class="pre">&quot;__main__&quot;:</span></code> guard. Its accuracy report,
+<code class="docutils literal notranslate"><span class="pre">table.validation</span></code>, holds no check: the six checks of a table (Accuracy report below) are checks of the velocity
+distributions. As of ver. 1.0.2, the default is <code class="docutils literal notranslate"><span class="pre">losvd=True</span></code>, and <code class="docutils literal notranslate"><span class="pre">losvd</span></code>, <code class="docutils literal notranslate"><span class="pre">aperture_losvd</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ProjectedSampler</span></code> raise <code class="xref py py-class docutils literal notranslate"><span class="pre">InputError</span></code> for a table built with <code class="docutils literal notranslate"><span class="pre">losvd=False</span></code>. In a later
+version the default is planned to become <code class="docutils literal notranslate"><span class="pre">False</span></code>, with those three calls building the velocity distributions they
+read.</p>
+<p>Every observable function accepts a <code class="docutils literal notranslate"><span class="pre">LosTable</span></code> in place of the model. A call given the model computes the
+projection each time; a call given the table reads it. Build a table when the same model is asked for several
+observables, or for one observable many times, as in a fit or on a grid of apertures. As in <a class="reference external" href="https://arxiv.org/abs/2610.28758" rel="noopener" target="_blank">Chiang+(2026d)</a>, the
+dispersion inside an aperture is the surface-density weighted average of <span class="nobr"><span class="math notranslate nohighlight">\(\sigma_{\rm los}^2\)</span>.</span> A centered
+circular aperture of radius <span class="math notranslate nohighlight">\(R_{\rm ap}\)</span> gives</p>
 <div class="math notranslate nohighlight">
-\[\overline{\sigma}_{\rm los}^2(R_{\rm ape}) =
-\frac{\int_0^{R_{\rm ape}} \Sigma(R_{\rm 2D})\,\sigma_{\rm los}^2(R_{\rm 2D})\,R_{\rm 2D}\,{\rm d}R_{\rm 2D}}
-{\int_0^{R_{\rm ape}} \Sigma(R_{\rm 2D})\,R_{\rm 2D}\,{\rm d}R_{\rm 2D}},\]</div>
-<p>and an offset circle or a rectangle gives the same average over its own area.
-<code class="xref py py-func docutils literal notranslate"><span class="pre">sigma_los_aperture()</span></code> computes the dispersion inside an aperture in two ways:</p>
+\[\overline{\sigma}_{\rm los}^2(R_{\rm ap}) =
+\frac{\int_0^{R_{\rm ap}} \Sigma(R_{\rm 2D})\,\sigma_{\rm los}^2(R_{\rm 2D})\,R_{\rm 2D}\,{\rm d}R_{\rm 2D}}
+{\int_0^{R_{\rm ap}} \Sigma(R_{\rm 2D})\,R_{\rm 2D}\,{\rm d}R_{\rm 2D}},\]</div>
+<p>and an offset circular aperture or a rectangular aperture gives the same average over its own area.
+<code class="xref py py-func docutils literal notranslate"><span class="pre">sigma_los_aperture()</span></code> computes this average from <span class="math notranslate nohighlight">\(\sigma_{\rm los}\)</span> and the surface density,
+never from the velocity distributions:</p>
 <ul class="simple">
-<li><p>Given the model, <code class="docutils literal notranslate"><span class="pre">sigma_los_aperture</span></code> computes the surface-density weighted average of
-<span class="math notranslate nohighlight">\(\sigma_{\rm los}^2\)</span> and reads no velocity distribution.</p></li>
-<li><p>Given the table, <code class="docutils literal notranslate"><span class="pre">sigma_los_aperture</span></code> takes the second moment of the aperture’s velocity distribution, which is
-the table’s rows averaged over the aperture with the surface density as the weight.</p></li>
+<li><p>Given the model, <code class="docutils literal notranslate"><span class="pre">sigma_los_aperture</span></code> computes <span class="math notranslate nohighlight">\(\sigma_{\rm los}\)</span> only at the projected radii inside the
+aperture.</p></li>
+<li><p>Given the table, <code class="docutils literal notranslate"><span class="pre">sigma_los_aperture</span></code> reads <span class="math notranslate nohighlight">\(\sigma_{\rm los}\)</span> from the table, with or without velocity
+distributions in the table, and returns the same value as given the model.</p></li>
 </ul>
-<p>The results on the model and on the table agree to a relative error of <span class="nobr"><span class="math notranslate nohighlight">\(10^{-6}\)</span>.</span> The call on the table
-takes longer than the call on the model.</p>
+<p><code class="docutils literal notranslate"><span class="pre">aperture_losvd</span></code> gives the aperture’s velocity distribution, the table’s rows averaged over the aperture with the
+surface density as the weight; the second moment of that distribution is compared with
+<span class="math notranslate nohighlight">\(\overline{\sigma}_{\rm los}^2\)</span> in the distribution’s accuracy report.</p>
 <section id="arguments-and-units">
 <h2>Arguments and units<a class="headerlink" href="#arguments-and-units" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">LosTable(model)</span></code> takes a <code class="xref py py-class docutils literal notranslate"><span class="pre">Model</span></code> of one component or a superposition
-(<code class="xref py py-func docutils literal notranslate"><span class="pre">superpose()</span></code>). For a superposition it holds one table per component in <code class="docutils literal notranslate"><span class="pre">parts</span></code>, and reads each
-with its component’s weight.</p>
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">superpose()</span></code>). For a superposition, the <code class="docutils literal notranslate"><span class="pre">LosTable</span></code> holds one table per component in <code class="docutils literal notranslate"><span class="pre">parts</span></code>,
+and reads each with its component’s weight.</p>
 <p>The table is computed in internal units, at the model’s own settings. <code class="docutils literal notranslate"><span class="pre">table.to(&quot;physical&quot;,</span> <span class="pre">...)</span></code> recomputes
 nothing. <code class="docutils literal notranslate"><span class="pre">table.to</span></code> returns the same tables presented in the units of <code class="docutils literal notranslate"><span class="pre">model.to(&quot;physical&quot;,</span> <span class="pre">...)</span></code>, and the
 observables read from the returned table take and return quantities in those units.</p>
 <p>The rows are computed in parallel processes. In a script, build the table under <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">__name__</span> <span class="pre">==</span> <span class="pre">&quot;__main__&quot;:</span></code>, as
 Python’s <code class="docutils literal notranslate"><span class="pre">multiprocessing</span></code> requires. A call of <code class="xref py py-func docutils literal notranslate"><span class="pre">losvd()</span></code> or <code class="xref py py-func docutils literal notranslate"><span class="pre">aperture_losvd()</span></code> on a
-model, and a <code class="xref py py-class docutils literal notranslate"><span class="pre">ProjectedSampler</span></code> given a model, also build a table and need the same
+model, and a <code class="xref py py-class docutils literal notranslate"><span class="pre">ProjectedSampler</span></code> given a model, also compute rows of the table and need the same
 <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">__name__</span> <span class="pre">==</span> <span class="pre">&quot;__main__&quot;:</span></code> guard. A notebook or an interactive session needs no <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">__name__</span> <span class="pre">==</span> <span class="pre">&quot;__main__&quot;:</span></code>
 guard. If a parallel process ends during the computation, the call raises <code class="docutils literal notranslate"><span class="pre">pianistpy.exceptions.WorkerError</span></code> at
 once and states the cause. The usual cause is that the machine ran out of memory. Fewer cores
@@ -355,28 +365,35 @@ dispersion over projected radius), <code class="docutils literal notranslate"><s
 <li><p><code class="docutils literal notranslate"><span class="pre">parts</span></code>, one table per component.</p></li>
 </ul>
 </section>
-<section id="where-the-rows-run">
-<h2>Where the rows run<a class="headerlink" href="#where-the-rows-run" title="Link to this heading">#</a></h2>
+<section id="range-of-the-rows">
+<h2>Range of the rows<a class="headerlink" href="#range-of-the-rows" title="Link to this heading">#</a></h2>
 <p>The rows stop at the first row beyond which less than <code class="docutils literal notranslate"><span class="pre">losvd.outer_mass_share</span></code> of the model’s total projected
 mass lies. The default is <span class="nobr"><span class="math notranslate nohighlight">\(10^{-6}\)</span>.</span> <code class="docutils literal notranslate"><span class="pre">Settings(losvd={&quot;outer_mass_share&quot;:</span> <span class="pre">0})</span></code> keeps the
 rows to the model’s edge.</p>
 <p>By default the rows start at the innermost radius of the dispersion profile. The setting
 <code class="docutils literal notranslate"><span class="pre">losvd.innermost_read_radius</span></code> sets the smallest projected radius the table will be read at. The rows then start
-at the last row inside the projected radius whose disk holds <span class="math notranslate nohighlight">\(10^{-6}\)</span> times the projected mass inside
-<code class="docutils literal notranslate"><span class="pre">innermost_read_radius</span></code>. An aperture’s integral then starts at the table’s first row. Each row kept is identical
-to the row at the same projected radius of a table built with <code class="docutils literal notranslate"><span class="pre">innermost_read_radius</span></code> and <code class="docutils literal notranslate"><span class="pre">outer_mass_share</span></code>
-set to 0.</p>
-<p>A read outside the rows raises <code class="xref py py-class docutils literal notranslate"><span class="pre">InputError</span></code>. For a read beyond the last row or inside the first
-row, at a point or over an aperture, the error message gives the radius of the end row and the setting that moves
-the end row (<code class="docutils literal notranslate"><span class="pre">losvd.outer_mass_share</span></code> or <code class="docutils literal notranslate"><span class="pre">losvd.innermost_read_radius</span></code>). An aperture whose part inside the
-first row carries more than <span class="math notranslate nohighlight">\(10^{-6}\)</span> of the aperture’s weight also raises <code class="xref py py-class docutils literal notranslate"><span class="pre">InputError</span></code>.
-The error message gives the radius of the smallest centered circle that the table computes to a relative error of
-<span class="nobr"><span class="math notranslate nohighlight">\(10^{-6}\)</span>.</span></p>
+at the last row inside the projected radius within which <span class="math notranslate nohighlight">\(10^{-6}\)</span> of the projected mass inside
+<code class="docutils literal notranslate"><span class="pre">innermost_read_radius</span></code> lies. An aperture’s integral then starts at the table’s first row. Each row kept is
+identical to the row at the same projected radius of a table built with <code class="docutils literal notranslate"><span class="pre">innermost_read_radius</span></code> and
+<code class="docutils literal notranslate"><span class="pre">outer_mass_share</span></code> set to 0.</p>
+<p>A read at a point whose projected radius is smaller than the first row’s radius or larger than the last row’s
+radius raises <code class="xref py py-class docutils literal notranslate"><span class="pre">InputError</span></code>. The exception is a table of a spatially finite model whose rows reach
+the model’s edge (<code class="docutils literal notranslate"><span class="pre">losvd.outer_mass_share</span></code> set to 0): such a table is read up to the edge. The error message
+gives the radius of the end row and the setting that moves it (<code class="docutils literal notranslate"><span class="pre">losvd.outer_mass_share</span></code> or
+<code class="docutils literal notranslate"><span class="pre">losvd.innermost_read_radius</span></code>). An aperture that lies wholly outside the rows, and a centered circular aperture
+whose radius does not exceed the first row’s radius or reaches beyond the last row’s radius, raise
+<code class="xref py py-class docutils literal notranslate"><span class="pre">InputError</span></code>. An aperture whose part inside the first row’s radius carries more than
+<span class="math notranslate nohighlight">\(10^{-6}\)</span> of the aperture’s weight also raises <code class="xref py py-class docutils literal notranslate"><span class="pre">InputError</span></code>; for a table whose first row
+was moved outward by <code class="docutils literal notranslate"><span class="pre">losvd.innermost_read_radius</span></code>, the message gives the radius of the smallest centered
+circular aperture that the table computes to a relative error of <span class="nobr"><span class="math notranslate nohighlight">\(10^{-6}\)</span>.</span> An aperture that reaches inside
+the first row’s radius needs the projected mass inside that radius, which the table estimates from the surface
+density’s slope between its first two rows; where that slope, <span class="nobr"><span class="math notranslate nohighlight">\(-{\rm d}\ln\Sigma/{\rm d}\ln R_{\rm 2D}\)</span>,</span> is
+not below 2, that estimate diverges and the call raises <code class="xref py py-class docutils literal notranslate"><span class="pre">AccuracyError</span></code>.</p>
 </section>
 <section id="accuracy-report">
 <h2>Accuracy report<a class="headerlink" href="#accuracy-report" title="Link to this heading">#</a></h2>
 <p>The table adds rows until the interpolation between rows meets the tolerance of the model’s settings. Every row is
-checked against the surface density and the line-of-sight dispersion, both computed without the row. The report <code class="docutils literal notranslate"><span class="pre">table.validation</span></code> holds six checks, each with its relative error
+checked against the surface density and the line-of-sight dispersion, both computed without the row. The report <code class="docutils literal notranslate"><span class="pre">table.validation</span></code> of a table built with <code class="docutils literal notranslate"><span class="pre">losvd=True</span></code> holds six checks, each with its relative error
 and the radius where it is worst:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">norm</span></code>: each row’s integral against the surface density;</p></li>
@@ -391,9 +408,9 @@ central anisotropy <span class="math notranslate nohighlight">\(\beta_{\rm c}\)<
 <p>The report’s tier is the band of the worst relative error among the six checks and the model’s own report
 (<a class="reference internal" href="accuracy"><span class="doc">Accuracy</span></a>). Building a table whose relative error is above <span class="math notranslate nohighlight">\(10^{-4}\)</span> issues an
 <code class="xref py py-class docutils literal notranslate"><span class="pre">AccuracyWarning</span></code>. A table whose relative error is above <span class="math notranslate nohighlight">\(10^{-2}\)</span> (tier <code class="docutils literal notranslate"><span class="pre">&quot;refused&quot;</span></code>)
-raises <code class="xref py py-class docutils literal notranslate"><span class="pre">AccuracyError</span></code>, unless the model’s settings set <code class="docutils literal notranslate"><span class="pre">write_anyway=True</span></code>. An aperture call
-on a table (<code class="docutils literal notranslate"><span class="pre">aperture_losvd</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma_los_aperture</span></code>) warns above <span class="math notranslate nohighlight">\(10^{-4}\)</span> and raises above
-<span class="math notranslate nohighlight">\(10^{-2}\)</span> in the same way for the aperture’s distribution. <code class="docutils literal notranslate"><span class="pre">table.table.r_uncertified</span></code> records the
+raises <code class="xref py py-class docutils literal notranslate"><span class="pre">AccuracyError</span></code>, unless the model’s settings set <code class="docutils literal notranslate"><span class="pre">write_anyway=True</span></code>. The aperture’s
+distribution from a table (<code class="docutils literal notranslate"><span class="pre">aperture_losvd</span></code>) warns above <span class="math notranslate nohighlight">\(10^{-4}\)</span> and raises above <span class="math notranslate nohighlight">\(10^{-2}\)</span> in the
+same way. <code class="docutils literal notranslate"><span class="pre">table.table.r_uncertified</span></code> records the
 intervals of projected radius where the table could not meet the table’s tolerance. A read inside one of the
 intervals in <code class="docutils literal notranslate"><span class="pre">table.table.r_uncertified</span></code> raises <code class="xref py py-class docutils literal notranslate"><span class="pre">ResultError</span></code>, whose message gives the
 interval.</p>
@@ -421,8 +438,8 @@ interval.</p>
 <span class="n">pp</span><span class="o">.</span><span class="n">sigma_los_aperture</span><span class="p">(</span><span class="n">physical</span><span class="p">,</span> <span class="n">pp</span><span class="o">.</span><span class="n">Aperture</span><span class="o">.</span><span class="n">circle</span><span class="p">(</span><span class="mf">500.0</span><span class="p">))</span>                   <span class="c1"># km/s, 500 pc circle</span>
 </pre></div>
 </div>
-<p>The <a class="reference internal" href="../start/computing-time"><span class="doc">Representative computing time</span></a> page gives the time of a table’s first build and
-of the calls that read the table, measured on a workstation CPU, with a GPU, and on a laptop.</p>
+<p>The <a class="reference internal" href="../start/computing-time"><span class="doc">Representative computing time</span></a> page gives the time of a table’s build, with and
+without the velocity distributions, and of the calls that read the table, measured on a workstation CPU, with a GPU, and on a laptop.</p>
 </section>
 </section>
 
@@ -450,7 +467,7 @@ of the calls that read the table, measured on a workstation CPU, with a GPU, and
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#arguments-and-units">Arguments and units</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-the-rows-run">Where the rows run</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#range-of-the-rows">Range of the rows</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#accuracy-report">Accuracy report</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#example">Example</a></li>
 </ul>

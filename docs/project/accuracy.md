@@ -27,6 +27,22 @@ Excluded (Cusp Slope-Central Anisotropy theorem)
 
 Files
 
+Ver. 1.0.2
+
+380
+
+59
+
+24
+
+12
+
+83
+
+19
+
+[`default`](https://pianistpy.com/docs/_downloads/7e2249302ef4e685368f26aba5024aaa/grid_default.csv), [`quick`](https://pianistpy.com/docs/_downloads/33c73ed54916b5a7877c0deb55faaa0d/grid_quick.csv), [`models`](https://pianistpy.com/docs/_downloads/684c8eb7a442a4acf7c15e3672c814cc/members.csv)
+
 Ver. 1.0.1
 
 380

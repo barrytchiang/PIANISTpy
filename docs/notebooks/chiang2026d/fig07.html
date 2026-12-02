@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Fig. 7: Anisotropy profiles from linear superposition &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Fig. 7: Anisotropy profiles from linear superposition &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../../_static/documentation_options.js?v=09c18862"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -117,7 +117,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -289,7 +289,7 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="fig-7-anisotropy-profiles-from-linear-superposition">
 <h1>Fig. 7: Anisotropy profiles from linear superposition<a class="headerlink" href="#fig-7-anisotropy-profiles-from-linear-superposition" title="Link to this heading">#</a></h1>
-<p>This notebook makes Figure 7 of the paper with the script that made the arXiv figure, unchanged except for the lines that read its data, which here are the package’s ver. 1.0.1 calls. Every changed line is marked <code class="docutils literal notranslate"><span class="pre">[1.0.1]</span></code>.</p>
+<p>This notebook makes Figure 7 of the paper with the script that made the arXiv figure, its data here computed by the package’s public calls.</p>
 <ul class="simple">
 <li><p>Top panel: <span class="math notranslate nohighlight">\(\beta_\sigma(R)\)</span> of three superpositions of Method II members on the NFW halo truncated at <span class="math notranslate nohighlight">\(k_{\rm t} = 0.1650\)</span> (Method I, isotropic), each curve by <code class="docutils literal notranslate"><span class="pre">pp.sigma_r</span></code> and <code class="docutils literal notranslate"><span class="pre">pp.sigma_t</span></code> of <code class="docutils literal notranslate"><span class="pre">pp.superpose</span></code>; the points: <span class="math notranslate nohighlight">\(10^7\)</span> particles of each superposition by <code class="docutils literal notranslate"><span class="pre">pp.Sampler</span></code> with the example’s seed (2908, 2907, 2907), binned as the arXiv figure’s points (one bin below <span class="nobr"><span class="math notranslate nohighlight">\(10^{-2}\)</span>,</span> 0.1 dex steps anchored at the truncation radius, the outermost 500 particles as the last bin, 1000 bootstrap resamples).</p></li>
 <li><p>Bottom panel: the targets ML05b and He+24, the seven-member fit of each (<code class="docutils literal notranslate"><span class="pre">pp.superpose</span></code>), and one realization of each fit at fixed seeds (ML05b <span class="math notranslate nohighlight">\(10^8\)</span> particles, seed 310101; He+24 <span class="math notranslate nohighlight">\(10^6\)</span> particles in <span class="nobr"><span class="math notranslate nohighlight">\(0.1129 \le r \le 8.9716\)</span>,</span> seed 310104).</p></li>
@@ -307,13 +307,7 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pianistpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pp</span>
 
-<span class="c1"># The figures of the paper are made with ver. 1.0.1 of the package; any other installed version stops the notebook here.</span>
-<span class="n">PIANISTPY_PIN</span> <span class="o">=</span> <span class="s2">"1.0.1"</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pianistpy </span><span class="si">{</span><span class="n">pp</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="k">if</span> <span class="n">pp</span><span class="o">.</span><span class="n">__version__</span> <span class="o">!=</span> <span class="n">PIANISTPY_PIN</span><span class="p">:</span>
-    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"These figures are made with pianistpy </span><span class="si">{</span><span class="n">PIANISTPY_PIN</span><span class="si">}</span><span class="s2">; the installed version is </span><span class="si">{</span><span class="n">pp</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">."</span>
-    <span class="p">)</span>
 
 <span class="c1"># The package reports each result's accuracy twice per call: a line of the pianistpy log and Python's AccuracyWarning.</span>
 <span class="c1"># set_verbosity("quiet") hides the log's INFO line of a result in the band "recorded"; the pianistpy logger set to</span>
@@ -347,7 +341,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>pianistpy 1.0.1
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>pianistpy 1.0.2
 </pre></div>
 </div>
 </div>
@@ -402,18 +396,18 @@
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Figure 7, top panel: the Method I model, the members and the three superpositions
-Method I model                     tier silent    worst check round_trip 4.91e-08
-beta_c=0.5                         tier silent    worst check round_trip 2.23e-07
-beta_c=0.1                         tier silent    worst check round_trip 6.89e-08
+Method I model                     tier silent    worst check poisson_residual 4.78e-08
+beta_c=0.5                         tier silent    worst check poisson_residual 4.78e-08
+beta_c=0.1                         tier silent    worst check poisson_residual 4.78e-08
 beta_c=-0.2                        tier silent    worst check round_trip 7.57e-08
 beta_c=-0.4                        tier silent    worst check round_trip 8.75e-08
-kind=I, r_a=1.0                    tier silent    worst check round_trip 4.91e-08
-kind=I, r_a=10.0                   tier silent    worst check round_trip 4.90e-08
-beta_c=0.2                         tier silent    worst check round_trip 9.49e-08
+kind=I, r_a=1.0                    tier silent    worst check poisson_residual 4.78e-08
+kind=I, r_a=10.0                   tier silent    worst check poisson_residual 4.78e-08
+beta_c=0.2                         tier silent    worst check poisson_residual 4.78e-08
 beta_c=-0.3, kind=I, r_a=4.0       tier silent    worst check round_trip 8.78e-08
-beta_c=-0.1, kind=II, r_a=40.0     tier silent    worst check top_form 8.06e-08
-Example 1                          tier silent    worst check round_trip 2.23e-07
-Example 2                          tier silent    worst check round_trip 9.49e-08
+beta_c=-0.1, kind=II, r_a=40.0     tier silent    worst check round_trip 7.28e-08
+Example 1                          tier silent    worst check round_trip 8.75e-08
+Example 2                          tier silent    worst check poisson_residual 4.78e-08
 Example 3                          tier silent    worst check round_trip 8.78e-08
 </pre></div>
 </div>
@@ -446,7 +440,7 @@ Example 3                          tier silent    worst check round_trip 8.78e-0
 </section>
 <section id="the-particles-of-the-top-panel">
 <h2>The particles of the top panel<a class="headerlink" href="#the-particles-of-the-top-panel" title="Link to this heading">#</a></h2>
-<p>The binning of the script that made the arXiv figure’s points (its part 3) as written, on draws by <code class="docutils literal notranslate"><span class="pre">pp.Sampler</span></code> in place of the members’ particle files (each changed line marked <code class="docutils literal notranslate"><span class="pre">[1.0.1]</span></code>).</p>
+<p>The binning of the script that made the arXiv figure’s points (its part 3) as written, on draws by <code class="docutils literal notranslate"><span class="pre">pp.Sampler</span></code> in place of the members’ particle files.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
@@ -471,7 +465,7 @@ Example 3                          tier silent    worst check round_trip 8.78e-0
     <span class="k">return</span> <span class="p">{</span><span class="s2">"const"</span><span class="p">:</span> <span class="n">bc</span> <span class="o">+</span> <span class="mi">0</span> <span class="o">*</span> <span class="n">R</span><span class="p">,</span> <span class="s2">"OMI"</span><span class="p">:</span> <span class="n">x</span> <span class="o">/</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">x</span><span class="p">),</span> <span class="s2">"COMI"</span><span class="p">:</span> <span class="p">(</span><span class="n">bc</span> <span class="o">+</span> <span class="n">x</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">x</span><span class="p">),</span> <span class="s2">"COMII"</span><span class="p">:</span> <span class="p">(</span><span class="n">bc</span> <span class="o">-</span> <span class="n">x</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">x</span><span class="p">)}[</span><span class="n">kind</span><span class="p">]</span>
 
 
-<span class="c1"># [1.0.1] each member's anisotropy, as the model cells above build it</span>
+<span class="c1"># [package] each member's anisotropy, as the model cells above build it</span>
 <span class="n">MEM_KW</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"bp050"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">beta_c</span><span class="o">=</span><span class="mf">0.5</span><span class="p">),</span> <span class="s2">"bp010"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">beta_c</span><span class="o">=</span><span class="mf">0.1</span><span class="p">),</span> <span class="s2">"bm020"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">beta_c</span><span class="o">=-</span><span class="mf">0.2</span><span class="p">),</span> <span class="s2">"bm040"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">beta_c</span><span class="o">=-</span><span class="mf">0.4</span><span class="p">),</span>
           <span class="s2">"OMI_Ra1"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">r_a</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"I"</span><span class="p">),</span> <span class="s2">"OMI_Ra10"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">r_a</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"I"</span><span class="p">),</span> <span class="s2">"bp020"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">beta_c</span><span class="o">=</span><span class="mf">0.2</span><span class="p">),</span>
           <span class="s2">"COMI"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">beta_c</span><span class="o">=-</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">r_a</span><span class="o">=</span><span class="mf">4.0</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"I"</span><span class="p">),</span> <span class="s2">"COMII"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">beta_c</span><span class="o">=-</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">r_a</span><span class="o">=</span><span class="mf">40.0</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"II"</span><span class="p">)}</span>
@@ -484,13 +478,13 @@ Example 3                          tier silent    worst check round_trip 8.78e-0
 
 <span class="c1"># (3) the particle points, binned as in the arXiv figure</span>
 <span class="n">KEY</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"E1"</span><span class="p">:</span> <span class="mi">2908</span><span class="p">,</span> <span class="s2">"E2"</span><span class="p">:</span> <span class="mi">2907</span><span class="p">,</span> <span class="s2">"E3"</span><span class="p">:</span> <span class="mi">2907</span><span class="p">}</span>
-<span class="n">EX</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"E1"</span><span class="p">:</span> <span class="s2">"Example 1"</span><span class="p">,</span> <span class="s2">"E2"</span><span class="p">:</span> <span class="s2">"Example 2"</span><span class="p">,</span> <span class="s2">"E3"</span><span class="p">:</span> <span class="s2">"Example 3"</span><span class="p">}</span>   <span class="c1"># [1.0.1]</span>
-<span class="n">N_DRAW</span> <span class="o">=</span> <span class="mi">10_000_000</span>   <span class="c1"># [1.0.1] the arXiv draws: N_i = w_i 1e7 a member, 1e7 an example</span>
-<span class="n">PLOT</span> <span class="o">=</span> <span class="s2">"."</span>   <span class="c1"># [1.0.1] this notebook's folder</span>
-<span class="n">top_samplers</span> <span class="o">=</span> <span class="p">{}</span>   <span class="c1"># [1.0.1] for the tier summary</span>
+<span class="n">EX</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"E1"</span><span class="p">:</span> <span class="s2">"Example 1"</span><span class="p">,</span> <span class="s2">"E2"</span><span class="p">:</span> <span class="s2">"Example 2"</span><span class="p">,</span> <span class="s2">"E3"</span><span class="p">:</span> <span class="s2">"Example 3"</span><span class="p">}</span>   <span class="c1"># [package]</span>
+<span class="n">N_DRAW</span> <span class="o">=</span> <span class="mi">10_000_000</span>   <span class="c1"># [package] the arXiv draws: N_i = w_i 1e7 a member, 1e7 an example</span>
+<span class="n">PLOT</span> <span class="o">=</span> <span class="s2">"."</span>   <span class="c1"># [package] this notebook's folder</span>
+<span class="n">top_samplers</span> <span class="o">=</span> <span class="p">{}</span>   <span class="c1"># [package] for the tier summary</span>
 
 
-<span class="n">RT</span> <span class="o">=</span> <span class="n">R_T</span>   <span class="c1"># [1.0.1] the Method I model's truncation radius (cell above)</span>
+<span class="n">RT</span> <span class="o">=</span> <span class="n">R_T</span>   <span class="c1"># [package] the Method I model's truncation radius (cell above)</span>
 <span class="c1"># fixed edges, the same for E1, E2, E3: one bin below 10^-2, then 0.1 dex steps R_t 10^(-0.1 k), k = 33 .. 0</span>
 <span class="n">EDGES</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">r_</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mi">10</span> <span class="o">**</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">RT</span> <span class="o">*</span> <span class="mi">10</span> <span class="o">**</span> <span class="p">(</span><span class="o">-</span><span class="mf">0.1</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">33</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))]</span>   <span class="c1"># [v4] 0.1 dex anchored at R_t (last edge R_t)</span>
 <span class="n">NAMES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"E1"</span><span class="p">:</span> <span class="s2">"BetaSigma_Particle_const_beta_beta_c0.5_w0.250__const_beta_beta_c0.1_w0.250__const_beta_beta_c-0.2_w0.250"</span>
@@ -500,7 +494,7 @@ Example 3                          tier silent    worst check round_trip 8.78e-0
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">particles</span><span class="p">(</span><span class="n">ex</span><span class="p">):</span>
-    <span class="c1"># [1.0.1] one draw of the example's superposition with the example's seed replaces the members' stored particle files: the</span>
+    <span class="c1"># [package] one draw of the example's superposition with the example's seed replaces the members' stored particle files: the</span>
     <span class="c1"># Sampler keys each particle by seed, component and index, so the members of one draw are independent streams, as the</span>
     <span class="c1"># arXiv draws were through their stored products; the components take the weights as their shares of the 1e7</span>
     <span class="n">s_</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">Sampler</span><span class="p">(</span><span class="n">composites</span><span class="p">[</span><span class="n">EX</span><span class="p">[</span><span class="n">ex</span><span class="p">]])</span>
@@ -541,7 +535,7 @@ Example 3                          tier silent    worst check round_trip 8.78e-0
         <span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">bi</span> <span class="o">==</span> <span class="n">i</span><span class="p">)</span>
         <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span> <span class="o">*</span><span class="n">boot</span><span class="p">(</span><span class="n">idx</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">idx</span><span class="p">),</span> <span class="n">E</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">E</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]))</span>
     <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">PLOT</span><span class="p">,</span> <span class="n">NAMES</span><span class="p">[</span><span class="n">ex</span><span class="p">]),</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>   <span class="c1"># [1.0.1] "w": a rerun in place</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">PLOT</span><span class="p">,</span> <span class="n">NAMES</span><span class="p">[</span><span class="n">ex</span><span class="p">]),</span> <span class="s2">"w"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>   <span class="c1"># [package] "w": a rerun in place</span>
         <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Beta_sigma from particles | Example </span><span class="si">{</span><span class="n">ex</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">, the superposition of this file's name | </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="si">:</span><span class="s2">e</span><span class="si">}</span><span class="s2"> particles, seed "</span>
                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">KEY</span><span class="p">[</span><span class="n">ex</span><span class="p">]</span><span class="si">}</span><span class="s2"> | columns: radius, beta_sigma, its bootstrap 1-sigma error, particles in the bin, the bin's "</span>
                 <span class="sa">f</span><span class="s2">"edges R_lo and R_hi</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">"-"</span> <span class="o">*</span> <span class="mi">100</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
@@ -552,7 +546,7 @@ Example 3                          tier silent    worst check round_trip 8.78e-0
     <span class="k">return</span> <span class="n">ex</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">r</span><span class="p">),</span> <span class="n">out</span><span class="p">,</span> <span class="n">dig</span>
 
 
-<span class="n">res</span> <span class="o">=</span> <span class="p">[</span><span class="n">bin_beta</span><span class="p">(</span><span class="n">ex</span><span class="p">)</span> <span class="k">for</span> <span class="n">ex</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"E1"</span><span class="p">,</span> <span class="s2">"E2"</span><span class="p">,</span> <span class="s2">"E3"</span><span class="p">)]</span>   <span class="c1"># [1.0.1] in turn: the draws are held in memory, not files</span>
+<span class="n">res</span> <span class="o">=</span> <span class="p">[</span><span class="n">bin_beta</span><span class="p">(</span><span class="n">ex</span><span class="p">)</span> <span class="k">for</span> <span class="n">ex</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"E1"</span><span class="p">,</span> <span class="s2">"E2"</span><span class="p">,</span> <span class="s2">"E3"</span><span class="p">)]</span>   <span class="c1"># [package] in turn: the draws are held in memory, not files</span>
 <span class="k">for</span> <span class="n">ex</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">dig</span> <span class="ow">in</span> <span class="n">res</span><span class="p">:</span>
     <span class="n">pred</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="ow">in</span> <span class="n">out</span><span class="p">[:,</span> <span class="mi">4</span><span class="p">:</span><span class="mi">6</span><span class="p">]:</span>
@@ -561,7 +555,7 @@ Example 3                          tier silent    worst check round_trip 8.78e-0
         <span class="k">for</span> <span class="n">tag</span><span class="p">,</span> <span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">bc</span><span class="p">,</span> <span class="n">ra</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span> <span class="ow">in</span> <span class="n">MEM</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="k">if</span> <span class="n">e</span> <span class="o">!=</span> <span class="n">ex</span><span class="p">:</span>
                 <span class="k">continue</span>
-            <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">pp</span><span class="o">.</span><span class="n">sigma_r</span><span class="p">(</span><span class="n">member</span><span class="p">(</span><span class="n">MEM_KW</span><span class="p">[</span><span class="n">tag</span><span class="p">]),</span> <span class="n">R</span><span class="p">))</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">truncated</span><span class="o">.</span><span class="n">profile</span><span class="o">.</span><span class="n">density</span><span class="p">(</span><span class="n">R</span><span class="p">)),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">*</span> <span class="n">R</span> <span class="o">*</span> <span class="n">R</span>   <span class="c1"># [1.0.1] rho sigma_r^2 by the package</span>
+            <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">pp</span><span class="o">.</span><span class="n">sigma_r</span><span class="p">(</span><span class="n">member</span><span class="p">(</span><span class="n">MEM_KW</span><span class="p">[</span><span class="n">tag</span><span class="p">]),</span> <span class="n">R</span><span class="p">))</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">atleast_2d</span><span class="p">(</span><span class="n">truncated</span><span class="o">.</span><span class="n">profile</span><span class="o">.</span><span class="n">density</span><span class="p">(</span><span class="n">R</span><span class="p">)),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="o">*</span> <span class="n">R</span> <span class="o">*</span> <span class="n">R</span>   <span class="c1"># [package] rho sigma_r^2 by the package</span>
             <span class="n">num</span> <span class="o">=</span> <span class="n">num</span> <span class="o">+</span> <span class="n">w</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">trapezoid</span><span class="p">((</span><span class="mi">1</span> <span class="o">-</span> <span class="n">beta_of</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">bc</span><span class="p">,</span> <span class="n">ra</span><span class="p">,</span> <span class="n">R</span><span class="p">))</span> <span class="o">*</span> <span class="n">q</span><span class="p">,</span> <span class="n">R</span><span class="p">)</span>
             <span class="n">den</span> <span class="o">=</span> <span class="n">den</span> <span class="o">+</span> <span class="n">w</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">trapezoid</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">R</span><span class="p">)</span>
         <span class="n">pred</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">num</span> <span class="o">/</span> <span class="n">den</span><span class="p">)</span>
@@ -574,8 +568,12 @@ Example 3                          tier silent    worst check round_trip 8.78e-0
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>E1 particles: N 10000000, 36 bins (min N 361), chi^2 vs bin average 44.7, max |z| 2.91 at R 5.667e+00; last bin R 29.787 N 500
-E2 particles: N 10000000, 36 bins (min N 308), chi^2 vs bin average 19.8, max |z| 1.53 at R 2.870e-02; last bin R 29.801 N 500
-E3 particles: N 10000000, 36 bins (min N 308), chi^2 vs bin average 16.7, max |z| 1.60 at R 2.870e-02; last bin R 29.801 N 500
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>E2 particles: N 10000000, 36 bins (min N 308), chi^2 vs bin average 19.8, max |z| 1.53 at R 2.870e-02; last bin R 29.801 N 500
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>E3 particles: N 10000000, 36 bins (min N 308), chi^2 vs bin average 16.7, max |z| 1.60 at R 2.870e-02; last bin R 29.801 N 500
 </pre></div>
 </div>
 </div>
@@ -677,7 +675,9 @@ E3: 36 bins, the points' R from 6.312e-03 to 29.801
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>ML05b: rms 7.3424e-03 (as fitted 7.3424e-03), worst 9.7131e-03 (as fitted 9.7131e-03)
-He+24: rms 1.1875e-03 (as fitted 1.1875e-03), worst 1.6805e-03 (as fitted 1.6805e-03)
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>He+24: rms 1.1875e-03 (as fitted 1.1875e-03), worst 1.6805e-03 (as fitted 1.6805e-03)
 </pre></div>
 </div>
 </div>
@@ -695,22 +695,22 @@ He+24: rms 1.1875e-03 (as fitted 1.1875e-03), worst 1.6805e-03 (as fitted 1.6805
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Figure 7, bottom panel: the members the two fits add and the two fitted superpositions
-beta_c=0.05, kind=I, r_a=1.778     tier silent    worst check round_trip 5.82e-08
-kind=I, r_a=1.778                  tier silent    worst check round_trip 4.91e-08
-kind=I, r_a=13.34                  tier silent    worst check round_trip 4.91e-08
-kind=I, r_a=17.78                  tier silent    worst check round_trip 4.91e-08
-kind=I, r_a=2.371                  tier silent    worst check round_trip 4.91e-08
-isotropic                          tier silent    worst check round_trip 4.91e-08
-beta_c=0.05, kind=I, r_a=0.39      tier silent    worst check round_trip 5.83e-08
-beta_c=0.15                        tier silent    worst check round_trip 8.11e-08
-beta_c=-0.75                       tier silent    worst check top_form 1.02e-07
-beta_c=0.35, kind=I, r_a=0.35      tier silent    worst check round_trip 1.48e-07
-beta_c=0.25, kind=I, r_a=1.334     tier silent    worst check round_trip 1.11e-07
-beta_c=0.2, kind=I, r_a=1.334      tier silent    worst check round_trip 9.48e-08
-beta_c=0.2, kind=I, r_a=1.0        tier silent    worst check round_trip 9.48e-08
-beta_c=-0.5, kind=I, r_a=1.0       tier silent    worst check poisson_residual 4.77e-08
-ML05b                              tier silent    worst check round_trip 5.83e-08
-He+24                              tier silent    worst check round_trip 1.48e-07
+beta_c=0.05, kind=I, r_a=1.778     tier silent    worst check poisson_residual 4.78e-08
+kind=I, r_a=1.778                  tier silent    worst check poisson_residual 4.78e-08
+kind=I, r_a=13.34                  tier silent    worst check poisson_residual 4.78e-08
+kind=I, r_a=17.78                  tier silent    worst check poisson_residual 4.78e-08
+kind=I, r_a=2.371                  tier silent    worst check poisson_residual 4.78e-08
+isotropic                          tier silent    worst check poisson_residual 4.78e-08
+beta_c=0.05, kind=I, r_a=0.39      tier silent    worst check poisson_residual 4.78e-08
+beta_c=0.15                        tier silent    worst check poisson_residual 4.78e-08
+beta_c=-0.75                       tier silent    worst check round_trip 9.15e-08
+beta_c=0.35, kind=I, r_a=0.35      tier silent    worst check poisson_residual 4.78e-08
+beta_c=0.25, kind=I, r_a=1.334     tier silent    worst check poisson_residual 4.78e-08
+beta_c=0.2, kind=I, r_a=1.334      tier silent    worst check poisson_residual 4.78e-08
+beta_c=0.2, kind=I, r_a=1.0        tier silent    worst check poisson_residual 4.78e-08
+beta_c=-0.5, kind=I, r_a=1.0       tier silent    worst check poisson_residual 4.78e-08
+ML05b                              tier silent    worst check poisson_residual 4.78e-08
+He+24                              tier silent    worst check round_trip 9.15e-08
 </pre></div>
 </div>
 </div>
@@ -780,8 +780,10 @@ He+24                              tier silent    worst check round_trip 1.48e-0
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>ML05b: 1e+08 particles at seed 310101 (mass 1.488804e+00), 36 bins; chi^2 50.60, 1.406 a bin; worst |z| 2.90 at r 1.126e+01; 536 s
-He+24: 1e+06 particles at seed 310104 (mass 1.209937e+00), 20 bins; chi^2 33.49, 1.674 a bin; worst |z| 2.90 at r 1.200e-01; 236 s
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>ML05b: 1e+08 particles at seed 310101 (mass 1.488804e+00), 36 bins; chi^2 50.60, 1.406 a bin; worst |z| 2.90 at r 1.126e+01; 547 s
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>He+24: 1e+06 particles at seed 310104 (mass 1.209937e+00), 20 bins; chi^2 33.49, 1.674 a bin; worst |z| 2.90 at r 1.200e-01; 248 s
 </pre></div>
 </div>
 </div>
@@ -806,10 +808,10 @@ He+24                              tier warned    worst check row_error 5.49e-03
 </section>
 <section id="the-figure">
 <h2>The figure<a class="headerlink" href="#the-figure" title="Link to this heading">#</a></h2>
-<p>The arXiv figure’s script, with its data-reading lines replaced (marked <code class="docutils literal notranslate"><span class="pre">[1.0.1]</span></code>).</p>
+<p>The arXiv figure’s script, with its data-reading lines replaced.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># [1.0.1] the two fits and their realizations in the forms the plot script reads (its npz and its particle tables)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># [package] the two fits and their realizations in the forms the plot script reads (its npz and its particle tables)</span>
 <span class="n">FIT_NAME</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ml05"</span><span class="p">:</span> <span class="s2">"ML05b"</span><span class="p">,</span> <span class="s2">"he24"</span><span class="p">:</span> <span class="s2">"He+24"</span><span class="p">}</span>
 <span class="n">FIT_Z</span> <span class="o">=</span> <span class="p">{}</span>
 <span class="k">for</span> <span class="n">delta</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">FIT_NAME</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -1145,7 +1147,7 @@ He+24                              tier warned    worst check row_error 5.49e-03
     <span class="o">+</span> <span class="p">[</span><span class="n">pbeta</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">pbeta</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">particle_profiles</span><span class="p">]</span>
 <span class="p">)</span>
 <span class="n">y_lo</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">beta_all</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="o">-</span><span class="mf">0.1</span><span class="p">)</span> <span class="o">-</span> <span class="mf">0.08</span>
-<span class="n">y_hi</span> <span class="o">=</span> <span class="mf">0.7880</span>   <span class="c1"># [1.0.1] the arXiv figure's limit (its draw's outermost point 0.7080 + 0.08): a new draw's outermost point differs by sampling noise</span>
+<span class="n">y_hi</span> <span class="o">=</span> <span class="mf">0.7880</span>   <span class="c1"># [package] the arXiv figure's limit (its draw's outermost point 0.7080 + 0.08): a new draw's outermost point differs by sampling noise</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="n">y_lo</span><span class="p">,</span> <span class="n">y_hi</span><span class="p">)</span>
 
 <span class="c1"># =============================================================================</span>
@@ -1197,7 +1199,7 @@ He+24                              tier warned    worst check row_error 5.49e-03
 <span class="c1"># the bottom panel: the fits of record, their targets, He et al.'s points, the particles</span>
 <span class="c1"># =============================================================================</span>
 
-<span class="n">FITDIR</span><span class="p">,</span> <span class="n">FITPRE</span><span class="p">,</span> <span class="n">NBDIR</span><span class="p">,</span> <span class="n">OUTSTEM</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"1.0.0"</span><span class="p">,</span> <span class="s2">"BetaProfiles_AllModels_Superposed"</span>   <span class="c1"># [1.0.1] the fits and draws of the cells above   # He et al.'s points dropped</span>
+<span class="n">FITDIR</span><span class="p">,</span> <span class="n">FITPRE</span><span class="p">,</span> <span class="n">NBDIR</span><span class="p">,</span> <span class="n">OUTSTEM</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">,</span> <span class="s2">"BetaProfiles_AllModels_Superposed"</span>   <span class="c1"># [package] the fits and draws of the cells above   # He et al.'s points dropped</span>
 <span class="n">FIT_COLOR</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ml05"</span><span class="p">:</span> <span class="s2">"#800080"</span><span class="p">,</span> <span class="s2">"he24"</span><span class="p">:</span> <span class="s2">"mediumspringgreen"</span><span class="p">}</span>   <span class="c1"># the four-color palette's purple; mediumspringgreen</span>
 <span class="n">FIT_LABEL</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ml05"</span><span class="p">:</span> <span class="s2">"ML05b"</span><span class="p">,</span> <span class="s2">"he24"</span><span class="p">:</span> <span class="s2">"He+24"</span><span class="p">}</span>
 <span class="n">FIT_LABEL_XY</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ml05"</span><span class="p">:</span> <span class="p">(</span><span class="n">X_LABEL</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"left"</span><span class="p">),</span> <span class="s2">"he24"</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.93</span><span class="p">,</span> <span class="mf">0.205</span><span class="p">,</span> <span class="s2">"center"</span><span class="p">)}</span>   <span class="c1"># ML05b as Example 3: beta[0] + 0.05, centered   # He+24: by its own curve</span>
@@ -1207,7 +1209,7 @@ He+24                              tier warned    worst check row_error 5.49e-03
 <span class="n">SEEDS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ml05"</span><span class="p">:</span> <span class="mi">310101</span><span class="p">,</span> <span class="s2">"he24"</span><span class="p">:</span> <span class="mi">310104</span><span class="p">}</span>   <span class="c1"># he24: the 1e6 draw inside its fitted 3D range only   # the draws' seeds</span>
 <span class="n">axb</span><span class="o">.</span><span class="n">axhline</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="n">ISO_LINEWIDTH</span><span class="p">,</span> <span class="n">dashes</span><span class="o">=</span><span class="n">ISO_DASH_SEQUENCE</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">delta</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">((</span><span class="s2">"ml05"</span><span class="p">,</span> <span class="s2">"he24"</span><span class="p">)):</span>
-    <span class="n">z</span> <span class="o">=</span> <span class="n">FIT_Z</span><span class="p">[</span><span class="n">delta</span><span class="p">]</span>   <span class="c1"># [1.0.1] the fit of the cells above</span>
+    <span class="n">z</span> <span class="o">=</span> <span class="n">FIT_Z</span><span class="p">[</span><span class="n">delta</span><span class="p">]</span>   <span class="c1"># [package] the fit of the cells above</span>
     <span class="n">col</span> <span class="o">=</span> <span class="n">FIT_COLOR</span><span class="p">[</span><span class="n">delta</span><span class="p">]</span>
     <span class="n">dcol</span> <span class="o">=</span> <span class="n">darken_color</span><span class="p">(</span><span class="n">col</span><span class="p">,</span> <span class="n">PAR_DARK_FACTOR</span><span class="p">)</span>
     <span class="n">dcol</span> <span class="o">=</span> <span class="n">darken_color</span><span class="p">(</span><span class="n">dcol</span><span class="p">,</span> <span class="p">{</span><span class="s2">"ml05"</span><span class="p">:</span> <span class="mf">0.90</span><span class="p">,</span> <span class="s2">"he24"</span><span class="p">:</span> <span class="mf">0.60</span><span class="p">}[</span><span class="n">delta</span><span class="p">])</span>   <span class="c1"># diamonds darker, purple 10 percent, green 40 percent</span>
@@ -1216,7 +1218,7 @@ He+24                              tier warned    worst check row_error 5.49e-03
     <span class="c1"># the model (target) a dotted line thicker than the solid; the solid is the superposed best fit</span>
     <span class="c1"># dotted at matplotlib's dot length (1 x lw) with a shorter gap (0.8 x lw, default 1.65), slightly darker; the solid</span>
     <span class="c1"># slightly lighter (mixed 25 percent towards white)</span>
-    <span class="n">_lt</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">c</span><span class="p">,</span> <span class="n">f</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">v</span> <span class="o">+</span> <span class="n">f</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">mcolors</span><span class="o">.</span><span class="n">to_rgb</span><span class="p">(</span><span class="n">c</span><span class="p">))</span>   <span class="c1"># noqa: E731  mix a fraction f towards white</span>
+    <span class="n">_lt</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">c</span><span class="p">,</span> <span class="n">f</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">v</span> <span class="o">+</span> <span class="n">f</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">mcolors</span><span class="o">.</span><span class="n">to_rgb</span><span class="p">(</span><span class="n">c</span><span class="p">))</span>   <span class="c1"># mix a fraction f towards white</span>
     <span class="n">_f</span> <span class="o">=</span> <span class="n">FIT_LIGHTEN</span><span class="p">[</span><span class="n">delta</span><span class="p">]</span>
     <span class="n">_c_dot</span><span class="p">,</span> <span class="n">_c_sol</span> <span class="o">=</span> <span class="n">_lt</span><span class="p">(</span><span class="n">darken_color</span><span class="p">(</span><span class="n">col</span><span class="p">,</span> <span class="mf">0.85</span><span class="p">),</span> <span class="n">_f</span><span class="p">),</span> <span class="n">_lt</span><span class="p">(</span><span class="n">_lt</span><span class="p">(</span><span class="n">col</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">),</span> <span class="n">_f</span><span class="p">)</span>
     <span class="n">_c_dot</span><span class="p">,</span> <span class="n">_c_sol</span> <span class="o">=</span> <span class="n">_c_sol</span><span class="p">,</span> <span class="n">_c_dot</span>   <span class="c1"># the dotted and solid colors swapped, per target</span>
@@ -1241,11 +1243,11 @@ He+24                              tier warned    worst check row_error 5.49e-03
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">FIT_LABEL</span><span class="p">[</span><span class="n">delta</span><span class="p">]</span><span class="si">}</span><span class="s2">: full-range solid from </span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">_cv</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span><span class="si">}</span><span class="s2">; max |its beta - the fit's| on the fit's radii </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">_chk</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">z</span><span class="p">[</span><span class="s1">'beta'</span><span class="p">]))</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">axb</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">_lRs</span><span class="p">,</span> <span class="n">_bs</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">_c_sol</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="n">CURVE_LINEWIDTH</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">3</span> <span class="o">+</span> <span class="n">k</span><span class="p">)</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">FIT_LABEL</span><span class="p">[</span><span class="n">delta</span><span class="p">]</span><span class="si">}</span><span class="s2">: rms </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">z</span><span class="p">[</span><span class="s1">'rms'</span><span class="p">])</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2">, worst </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">z</span><span class="p">[</span><span class="s1">'worst'</span><span class="p">])</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2"> (for the caption)"</span><span class="p">)</span>
-    <span class="n">nb</span> <span class="o">=</span> <span class="p">[</span><span class="n">delta</span><span class="p">]</span> <span class="k">if</span> <span class="n">delta</span> <span class="ow">in</span> <span class="n">FIT_ROWS</span> <span class="k">else</span> <span class="p">[]</span>   <span class="c1"># [1.0.1] the realization of the cells above</span>
+    <span class="n">nb</span> <span class="o">=</span> <span class="p">[</span><span class="n">delta</span><span class="p">]</span> <span class="k">if</span> <span class="n">delta</span> <span class="ow">in</span> <span class="n">FIT_ROWS</span> <span class="k">else</span> <span class="p">[]</span>   <span class="c1"># [package] the realization of the cells above</span>
     <span class="k">if</span> <span class="n">nb</span><span class="p">:</span>
-        <span class="n">d</span> <span class="o">=</span> <span class="n">FIT_ROWS</span><span class="p">[</span><span class="n">delta</span><span class="p">]</span>   <span class="c1"># [1.0.1]</span>
+        <span class="n">d</span> <span class="o">=</span> <span class="n">FIT_ROWS</span><span class="p">[</span><span class="n">delta</span><span class="p">]</span>   <span class="c1"># [package]</span>
         <span class="n">chi2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(((</span><span class="n">d</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">d</span><span class="p">[:,</span> <span class="mi">4</span><span class="p">])</span> <span class="o">/</span> <span class="n">d</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">])</span> <span class="o">**</span> <span class="mi">2</span><span class="p">))</span>
-        <span class="n">_n</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">N_PARTICLES</span><span class="p">[</span><span class="n">FIT_NAME</span><span class="p">[</span><span class="n">delta</span><span class="p">]]</span><span class="si">:</span><span class="s2">.0e</span><span class="si">}</span><span class="s2">"</span>   <span class="c1"># [1.0.1]</span>
+        <span class="n">_n</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">N_PARTICLES</span><span class="p">[</span><span class="n">FIT_NAME</span><span class="p">[</span><span class="n">delta</span><span class="p">]]</span><span class="si">:</span><span class="s2">.0e</span><span class="si">}</span><span class="s2">"</span>   <span class="c1"># [package]</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">FIT_LABEL</span><span class="p">[</span><span class="n">delta</span><span class="p">]</span><span class="si">}</span><span class="s2">: N = </span><span class="si">{</span><span class="n">_n</span><span class="si">}</span><span class="s2">, chi^2/bin </span><span class="si">{</span><span class="n">chi2</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="n">d</span><span class="p">)</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> over </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">d</span><span class="p">)</span><span class="si">}</span><span class="s2"> bins (for the caption)"</span><span class="p">)</span>
         <span class="n">_eb</span> <span class="o">=</span> <span class="n">axb</span><span class="o">.</span><span class="n">errorbar</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">d</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]),</span> <span class="n">d</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">yerr</span><span class="o">=</span><span class="n">d</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">],</span> <span class="n">fmt</span><span class="o">=</span><span class="s2">"D"</span><span class="p">,</span> <span class="n">ms</span><span class="o">=</span><span class="n">PAR_MARKER_SIZE</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">dcol</span><span class="p">,</span> <span class="n">ecolor</span><span class="o">=</span><span class="n">dcol</span><span class="p">,</span>
                            <span class="n">elinewidth</span><span class="o">=</span><span class="n">PAR_EBAR_LINEWIDTH</span><span class="p">,</span> <span class="n">capsize</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"_nolegend_"</span><span class="p">)</span>
@@ -1303,10 +1305,12 @@ He+24                              tier warned    worst check row_error 5.49e-03
   He+24: rms 1.188e-03, worst 1.680e-03 (for the caption)
   He+24: N = 1e+06, chi^2/bin 1.674 over 20 bins (for the caption)
 printed scale s = 0.3820 (f 0.99, slot column, W_fig 630.1 pt)
-  Saved -&gt; BetaProfiles_AllModels_Superposed.pdf
 </pre></div>
 </div>
-<img alt="figure" src="../../_images/04923e780c63211aca7a713d99b641603710b190614262eeff645c1ab396dddc.png" />
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  Saved -&gt; BetaProfiles_AllModels_Superposed.pdf
+</pre></div>
+</div>
+<img alt="../../_images/04923e780c63211aca7a713d99b641603710b190614262eeff645c1ab396dddc.png" src="../../_images/04923e780c63211aca7a713d99b641603710b190614262eeff645c1ab396dddc.png" />
 </div>
 </div>
 </section>

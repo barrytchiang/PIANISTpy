@@ -96,10 +96,10 @@ The validation report of one result: its checks and its band.
 
 Each kind of result reports a fixed set of keys, one Check per key.
 The band of the result is the worst band among the result’s own checks
-and the worst band among the results the result was built from (its
-parents). A report holds only the result’s own checks: a derived result
-carries the worst level of its parents as one number, not the parents’
-reports.
+and the worst band among the results the result was built from. A report
+holds only the result’s own checks: a derived result carries the worst
+level of the results it was built from as one number (parents_level),
+not their reports.
 
 Parameters:
 
@@ -108,8 +108,8 @@ them.
 
 - **checks** (*mapping** of **str to Check*) – One Check for each entry of keys.
 
-- **parents_level** ([*int*](https://docs.python.org/3/builtins/functions.html#int)*, **optional*) – The worst level, from 0 to 3, among the parents of the result.
-Default: `0`, which means the result has no parent above
+- **parents_level** ([*int*](https://docs.python.org/3/builtins/functions.html#int)*, **optional*) – The worst level, from 0 to 3, among the results the result was built
+from. Default: `0`, which means none of them is above
 \(10^{-6}\).
 
 Variables:
@@ -145,7 +145,8 @@ Examples
 
 property level: [int](https://docs.python.org/3/builtins/functions.html#int)
 
-The worst level among the result’s own checks and its parents.
+The worst level among the result’s own checks and the results the
+result was built from.
 
 property tier: [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 
@@ -208,7 +209,8 @@ Return the report as a plain dictionary.
 Returns:
 
 **record** – The entries `"tier"` (the report’s band), `"parents_tier"`
-(the name of the parents’ worst band) and `"checks"` (one
+(the name of the worst band among the results the result was built
+from) and `"checks"` (one
 dictionary for each key, in the order of keys, with the
 entries `"error"`, `"where"` and `"tier"`, and
 `"reason"`, `"source"` or `"excluded"` where the check

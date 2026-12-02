@@ -23,7 +23,8 @@ through ``likelihood``.
 
 ``superpose`` takes a mapping of two or more Method II models on one truncated density, the members, to the members'
 weights.
-``superpose`` raises :class:`~pianistpy.InputError` when a weight is not positive and finite, or when the members
+``superpose`` raises :class:`~pianistpy.InputError` when a weight is a number that is not positive and finite
+(a weight that is not a number raises the ``TypeError`` or ``ValueError`` of ``float``), or when the members
 are built on different truncated profiles or with different settings or units. The weights are normalized to sum to
 one, and a warning goes to the package's log when the sum of the weights differs from one by more than
 :math:`10^{-10}`.
@@ -53,6 +54,7 @@ rebuilds the free component's tables. An invalid argument of the returned functi
 scale that is not positive, or a length scale that moves a data radius inside the innermost tabulated radius,
 gives minus infinity, not an exception, so a Monte Carlo sampler over the weights always receives a value.
 A model and data that cannot be compared raise :class:`~pianistpy.InputError` in ``likelihood`` itself, never in a
-call of the returned function.
+call of the returned function. A call of the returned function raises only for anisotropy parameters that do not
+fit the likelihood's free components (:class:`~pianistpy.InputError` where it has none).
 
 :doc:`differentiability` states what the likelihood is differentiable in, through which observables, and at what accuracy.

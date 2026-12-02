@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Fig. 8: Isotropic NFW benchmark against other codes &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Fig. 8: Isotropic NFW benchmark against other codes &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../../_static/documentation_options.js?v=09c18862"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -117,7 +117,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -289,7 +289,7 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="fig-8-isotropic-nfw-benchmark-against-other-codes">
 <h1>Fig. 8: Isotropic NFW benchmark against other codes<a class="headerlink" href="#fig-8-isotropic-nfw-benchmark-against-other-codes" title="Link to this heading">#</a></h1>
-<p>This notebook makes Figure 8 of the paper by the package’s public calls of ver. 1.0.1: the package’s DF by <code class="docutils literal notranslate"><span class="pre">pp.compute_df</span></code>, the fitting functions of <a class="reference external" href="https://doi.org/10.1086/317367" rel="noopener" target="_blank">Widrow (2000)</a> and <a class="reference external" href="https://doi.org/10.1093/mnras/stab3755" rel="noopener" target="_blank">Lane et al. (2022)</a> made DFs of the same component by <code class="docutils literal notranslate"><span class="pre">pp.DistributionFunction.from_function</span></code>, the package’s DF read by <code class="docutils literal notranslate"><span class="pre">DistributionFunction.evaluate</span></code>, and the round trip of each of the three DFs by <code class="docutils literal notranslate"><span class="pre">pp.round_trip</span></code>. galpy and AGAMA run from the arXiv figure’s own scripts (<code class="docutils literal notranslate"><span class="pre">scripts/galpy_iso.py</span></code>, <code class="docutils literal notranslate"><span class="pre">scripts/agama_iso.py</span></code>), unchanged apart from their file names. The figure cell is the arXiv figure’s script, its changed lines marked <code class="docutils literal notranslate"><span class="pre">[1.0.1]</span></code>.</p>
+<p>This notebook makes Figure 8 of the paper by the package’s public calls: the package’s DF by <code class="docutils literal notranslate"><span class="pre">pp.compute_df</span></code>, the fitting functions of <a class="reference external" href="https://doi.org/10.1086/317367" rel="noopener" target="_blank">Widrow (2000)</a> and <a class="reference external" href="https://doi.org/10.1093/mnras/stab3755" rel="noopener" target="_blank">Lane et al. (2022)</a> made DFs of the same component by <code class="docutils literal notranslate"><span class="pre">pp.DistributionFunction.from_function</span></code>, the package’s DF read by <code class="docutils literal notranslate"><span class="pre">DistributionFunction.evaluate</span></code>, and the round trip of each of the three DFs by <code class="docutils literal notranslate"><span class="pre">pp.round_trip</span></code>. AGAMA’s curves come from AGAMA’s own calls in the cell below, with the density given to AGAMA’s DF separately from the potential, at AGAMA’s default settings; galpy’s from the arXiv figure’s script (<code class="docutils literal notranslate"><span class="pre">scripts/galpy_iso.py</span></code>), unchanged apart from its file name.</p>
 <p>Top panel: <span class="math notranslate nohighlight">\(\log_{10}|F_x / F_{\rm PIANISTpy} - 1|\)</span> at <span class="math notranslate nohighlight">\(\mathcal{Z} = P_{\rm NFW}(R)\)</span> for Widrow, Lane et al. (each fit at its closed form), galpy and AGAMA. Bottom panel: <span class="math notranslate nohighlight">\(\log_{10}|\varrho / \varrho_{\rm NFW} - 1|\)</span> of the round trip (the DF integrated to a density and Poisson’s equation solved with <span class="nobr"><span class="math notranslate nohighlight">\(P(0) = 1\)</span>)</span> for PIANISTpy, Widrow, Lane et al., and AGAMA’s own density.</p>
 <p>Per-call accuracy messages are quieted; the summary lists the model’s tier.</p>
 <div class="cell docutils container">
@@ -300,14 +300,10 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">importlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">metadata</span>
 
-<span class="n">PINS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"pianistpy"</span><span class="p">:</span> <span class="s2">"1.0.1"</span><span class="p">,</span> <span class="s2">"numpy"</span><span class="p">:</span> <span class="s2">"2.4.3"</span><span class="p">,</span> <span class="s2">"scipy"</span><span class="p">:</span> <span class="s2">"1.17.1"</span><span class="p">,</span> <span class="s2">"galpy"</span><span class="p">:</span> <span class="s2">"1.11.0"</span><span class="p">,</span> <span class="s2">"agama"</span><span class="p">:</span> <span class="s2">"1.0.156"</span><span class="p">}</span>
+<span class="n">PINS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"numpy"</span><span class="p">:</span> <span class="s2">"2.4.3"</span><span class="p">,</span> <span class="s2">"scipy"</span><span class="p">:</span> <span class="s2">"1.17.1"</span><span class="p">,</span> <span class="s2">"galpy"</span><span class="p">:</span> <span class="s2">"1.11.0"</span><span class="p">,</span> <span class="s2">"agama"</span><span class="p">:</span> <span class="s2">"1.0.156"</span><span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">installed</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"pianistpy"</span><span class="p">:</span>  <span class="c1"># the module's own version, installed or on the path</span>
-        <span class="kn">import</span><span class="w"> </span><span class="nn">pianistpy</span>
-
-        <span class="k">return</span> <span class="n">pianistpy</span><span class="o">.</span><span class="n">__version__</span>
     <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"agama"</span><span class="p">:</span>  <span class="c1"># its module states the version; its package metadata says 1.0</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="kn">import</span><span class="w"> </span><span class="nn">agama</span>
@@ -335,8 +331,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>pianistpy: pinned 1.0.1, installed 1.0.1
-numpy: pinned 2.4.3, installed 2.4.3
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>numpy: pinned 2.4.3, installed 2.4.3
 scipy: pinned 1.17.1, installed 1.17.1
 galpy: pinned 1.11.0, installed 1.11.0
 agama: pinned 1.0.156, installed 1.0.156
@@ -352,13 +347,7 @@ agama: pinned 1.0.156, installed 1.0.156
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pianistpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pp</span>
 
-<span class="c1"># The figures of the paper are made with ver. 1.0.1 of the package; any other installed version stops the notebook here.</span>
-<span class="n">PIANISTPY_PIN</span> <span class="o">=</span> <span class="s2">"1.0.1"</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pianistpy </span><span class="si">{</span><span class="n">pp</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="k">if</span> <span class="n">pp</span><span class="o">.</span><span class="n">__version__</span> <span class="o">!=</span> <span class="n">PIANISTPY_PIN</span><span class="p">:</span>
-    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"These figures are made with pianistpy </span><span class="si">{</span><span class="n">PIANISTPY_PIN</span><span class="si">}</span><span class="s2">; the installed version is </span><span class="si">{</span><span class="n">pp</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">."</span>
-    <span class="p">)</span>
 
 <span class="c1"># The package reports each result's accuracy twice per call: a line of the pianistpy log and Python's AccuracyWarning.</span>
 <span class="c1"># set_verbosity("quiet") hides the log's INFO line of a result in the band "recorded"; the pianistpy logger set to</span>
@@ -392,7 +381,7 @@ agama: pinned 1.0.156, installed 1.0.156
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>pianistpy 1.0.1
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>pianistpy 1.0.2
 </pre></div>
 </div>
 </div>
@@ -412,7 +401,7 @@ agama: pinned 1.0.156, installed 1.0.156
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Figure 8: the model
-isotropic NFW, untruncated         tier silent    worst check high_k_slope_mismatch 6.45e-07
+isotropic NFW, untruncated         tier silent    worst check high_k_slope_mismatch 6.82e-07
 P_0 = 1.0; table K from 2.007e-10 to P_0 - 1.001461e-09, 9655 nodes
 </pre></div>
 </div>
@@ -424,28 +413,95 @@ P_0 = 1.0; table K from 2.007e-10 to P_0 - 1.001461e-09, 9655 nodes
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 
-<span class="c1"># galpy and AGAMA by the scripts of the arXiv figure, unchanged: each writes its table at its own radii</span>
-<span class="c1"># (galpy 1000 radii 10^-9.9 to 10^9.9, AGAMA 10000 radii 10^-9 to 10^10) into this folder</span>
-<span class="k">for</span> <span class="n">code_</span><span class="p">,</span> <span class="n">script</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"galpy"</span><span class="p">,</span> <span class="s2">"scripts/galpy_iso.py"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"agama"</span><span class="p">,</span> <span class="s2">"scripts/agama_iso.py"</span><span class="p">)):</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">ready</span><span class="p">(</span><span class="n">code_</span><span class="p">):</span>
-        <span class="k">continue</span>
+<span class="c1"># galpy by the arXiv figure's script, unchanged: it writes its table at its own radii (1000 radii 10^-9.9 to 10^9.9)</span>
+<span class="c1"># into this folder</span>
+<span class="k">if</span> <span class="n">ready</span><span class="p">(</span><span class="s2">"galpy"</span><span class="p">):</span>
     <span class="n">t0</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
-    <span class="n">r_</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="n">script</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">code_</span><span class="si">}</span><span class="s2">: exit </span><span class="si">{</span><span class="n">r_</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2"> in </span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t0</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> s; "</span> <span class="o">+</span> <span class="n">r_</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+    <span class="n">r_</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"scripts/galpy_iso.py"</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"galpy: exit </span><span class="si">{</span><span class="n">r_</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2"> in </span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t0</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> s; "</span> <span class="o">+</span> <span class="n">r_</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
     <span class="k">assert</span> <span class="n">r_</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span><span class="p">,</span> <span class="n">r_</span><span class="o">.</span><span class="n">stderr</span><span class="p">[</span><span class="o">-</span><span class="mi">2000</span><span class="p">:]</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>galpy: exit 0 in 118 s; [Success] Execution complete. Formatted matrix written to: galpy_numerical_iso.txt
-agama: exit 0 in 14 s; [Success] Fully self-consistent numerical AGAMA profile dataset written to: agama_numerical_iso.txt
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>galpy: exit 0 in 114 s; [Success] Execution complete. Formatted matrix written to: galpy_numerical_iso.txt
+</pre></div>
+</div>
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="c1"># AGAMA by its own calls: the arXiv figure's script, here in the notebook, with one line changed.</span>
+<span class="c1"># Every AGAMA setting is AGAMA's default; no tolerance is changed.</span>
+<span class="k">if</span> <span class="n">ready</span><span class="p">(</span><span class="s2">"agama"</span><span class="p">):</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">agama</span>
+
+    <span class="n">t0</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+    <span class="n">agama</span><span class="o">.</span><span class="n">setUnits</span><span class="p">(</span><span class="n">length</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">mass</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">velocity</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>  <span class="c1"># AGAMA's own units; G is agama.G</span>
+    <span class="n">rho_0</span><span class="p">,</span> <span class="n">r_scale</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span>
+    <span class="n">nfw_mass</span> <span class="o">=</span> <span class="mf">4.0</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">rho_0</span> <span class="o">*</span> <span class="n">r_scale</span><span class="o">**</span><span class="mi">3</span>
+
+    <span class="c1"># the analytic NFW density</span>
+    <span class="n">dens_analytical</span> <span class="o">=</span> <span class="n">agama</span><span class="o">.</span><span class="n">Density</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s2">"NFW"</span><span class="p">,</span> <span class="n">mass</span><span class="o">=</span><span class="n">nfw_mass</span><span class="p">,</span> <span class="n">scaleRadius</span><span class="o">=</span><span class="n">r_scale</span><span class="p">)</span>
+    <span class="c1"># its potential: a spherical (lmax = 0) Multipole expansion, a radial spline</span>
+    <span class="n">pot_numeric</span> <span class="o">=</span> <span class="n">agama</span><span class="o">.</span><span class="n">Potential</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s2">"Multipole"</span><span class="p">,</span> <span class="n">density</span><span class="o">=</span><span class="n">dens_analytical</span><span class="p">,</span> <span class="n">lmax</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="c1"># the DF by AGAMA's QuasiSpherical inversion in that potential, the density passed separately from the</span>
+    <span class="c1"># potential (the arXiv figure passed the potential as the density)</span>
+    <span class="n">df_numeric</span> <span class="o">=</span> <span class="n">agama</span><span class="o">.</span><span class="n">DistributionFunction</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s2">"QuasiSpherical"</span><span class="p">,</span> <span class="n">density</span><span class="o">=</span><span class="n">dens_analytical</span><span class="p">,</span> <span class="n">potential</span><span class="o">=</span><span class="n">pot_numeric</span><span class="p">)</span>  <span class="c1"># [package]</span>
+
+    <span class="n">radii</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">logspace</span><span class="p">(</span><span class="o">-</span><span class="mf">9.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="mf">1e4</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+    <span class="n">pos_matrix</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">radii</span><span class="p">),</span> <span class="mi">3</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s2">"C"</span><span class="p">)</span>
+    <span class="n">pos_matrix</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">radii</span>
+    <span class="n">pot_vals</span> <span class="o">=</span> <span class="n">pot_numeric</span><span class="o">.</span><span class="n">potential</span><span class="p">(</span><span class="n">pos_matrix</span><span class="p">)</span>
+
+    <span class="c1"># the DF at rest at each radius (K = -Phi(R)), through AGAMA's actions in the spline potential</span>
+    <span class="n">phase_space_6d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">radii</span><span class="p">),</span> <span class="mi">6</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">order</span><span class="o">=</span><span class="s2">"C"</span><span class="p">)</span>
+    <span class="n">phase_space_6d</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">3</span><span class="p">]</span> <span class="o">=</span> <span class="n">pos_matrix</span>
+    <span class="n">actions_matrix</span> <span class="o">=</span> <span class="n">agama</span><span class="o">.</span><span class="n">ActionFinder</span><span class="p">(</span><span class="n">pot_numeric</span><span class="p">)(</span><span class="n">phase_space_6d</span><span class="p">)</span>
+    <span class="n">df_raw</span> <span class="o">=</span> <span class="n">df_numeric</span><span class="p">(</span><span class="n">actions_matrix</span><span class="p">)</span>
+
+    <span class="c1"># to the figure's units: P(0) = 1 and the DF of the paper's normalization</span>
+    <span class="n">psi_0</span> <span class="o">=</span> <span class="mf">4.0</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">agama</span><span class="o">.</span><span class="n">G</span> <span class="o">*</span> <span class="n">rho_0</span> <span class="o">*</span> <span class="n">r_scale</span><span class="o">**</span><span class="mi">2</span>
+    <span class="n">Z_dimensionless</span> <span class="o">=</span> <span class="o">-</span><span class="n">pot_vals</span> <span class="o">/</span> <span class="n">psi_0</span>
+    <span class="n">df_vals</span> <span class="o">=</span> <span class="n">df_raw</span> <span class="o">*</span> <span class="p">((</span><span class="mf">4.0</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">agama</span><span class="o">.</span><span class="n">G</span><span class="p">)</span> <span class="o">**</span> <span class="mf">1.5</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">r_scale</span><span class="o">**</span><span class="mi">3</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">rho_0</span><span class="o">**</span><span class="mf">0.5</span><span class="p">)</span>
+
+    <span class="c1"># the DF's density by AGAMA's GalaxyModel moments, at AGAMA's default tolerance, against the analytic density</span>
+    <span class="n">galaxy_model</span> <span class="o">=</span> <span class="n">agama</span><span class="o">.</span><span class="n">GalaxyModel</span><span class="p">(</span><span class="n">pot_numeric</span><span class="p">,</span> <span class="n">df_numeric</span><span class="p">)</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">()</span>
+    <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">redirect_stderr</span><span class="p">(</span><span class="n">shown</span><span class="p">):</span>
+        <span class="n">rho_vals</span> <span class="o">=</span> <span class="n">galaxy_model</span><span class="o">.</span><span class="n">moments</span><span class="p">(</span><span class="n">pos_matrix</span><span class="p">,</span> <span class="n">dens</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">vel</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">vel2</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="c1"># every line AGAMA wrote there except its progress bar</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\r\n]+"</span><span class="p">,</span> <span class="n">shown</span><span class="o">.</span><span class="n">getvalue</span><span class="p">()):</span>
+        <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="s2">"point/s"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">line</span><span class="p">:</span>
+            <span class="nb">print</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+    <span class="n">rho_baseline</span> <span class="o">=</span> <span class="n">dens_analytical</span><span class="o">.</span><span class="n">density</span><span class="p">(</span><span class="n">pos_matrix</span><span class="p">)</span>
+    <span class="n">rho_relative_diff</span> <span class="o">=</span> <span class="p">(</span><span class="n">rho_vals</span> <span class="o">-</span> <span class="n">rho_baseline</span><span class="p">)</span> <span class="o">/</span> <span class="n">rho_baseline</span>
+
+    <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Radius(r_scale)"</span><span class="p">,</span> <span class="s2">"Relative_Energy"</span><span class="p">,</span> <span class="s2">"Raw_DF(Normalized)"</span><span class="p">,</span> <span class="s2">"Rho(rho_0)"</span><span class="p">,</span> <span class="s2">"Fractional_Error"</span><span class="p">]</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">savetxt</span><span class="p">(</span><span class="s2">"agama_numerical_iso.txt"</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">((</span><span class="n">radii</span><span class="p">,</span> <span class="n">Z_dimensionless</span><span class="p">,</span> <span class="n">df_vals</span><span class="p">,</span> <span class="n">rho_vals</span><span class="p">,</span> <span class="n">rho_relative_diff</span><span class="p">)),</span>
+               <span class="n">fmt</span><span class="o">=</span><span class="s2">"</span><span class="si">%-26.18e</span><span class="s2">"</span><span class="p">,</span> <span class="n">header</span><span class="o">=</span><span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">col</span><span class="si">:</span><span class="s2">&lt;26</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">),</span> <span class="n">comments</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"agama </span><span class="si">{</span><span class="n">agama</span><span class="o">.</span><span class="n">__version__</span><span class="o">.</span><span class="n">split</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">: G = </span><span class="si">{</span><span class="n">agama</span><span class="o">.</span><span class="n">G</span><span class="si">:</span><span class="s2">.10e</span><span class="si">}</span><span class="s2">; agama_numerical_iso.txt, </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">radii</span><span class="p">)</span><span class="si">}</span><span class="s2"> radii, "</span>
+          <span class="sa">f</span><span class="s2">"in </span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t0</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>agama 1.0.156: G = 4.3009172707e-06; agama_numerical_iso.txt, 10000 radii, in 14 s
 </pre></div>
 </div>
 </div>
 </div>
 <section id="the-curves">
 <h2>The curves<a class="headerlink" href="#the-curves" title="Link to this heading">#</a></h2>
-<p>About 40 minutes on one 32-core node, almost all of it the three round trips.</p>
+<p>About 14 minutes on one 32-core node, most of it the three round trips.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
@@ -539,13 +595,27 @@ agama: exit 0 in 14 s; [Success] Fully self-consistent numerical AGAMA profile d
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Widrow (2000), from_function       tier warned    worst check round_trip 6.58e-03
 Lane et al. (2022), from_function  tier refused   worst check round_trip 2.05e-02
-pianist: round trip in 542 s; the potential reaches the table's floor at R = inf; budgets: tables 5.3e-11, tolerance 2.2e-16
-  max |error|: 1e-8 &lt;= R &lt;= 1e4 2.23e-10, 1e-8 &lt;= R &lt;= 1e8 1.40e-09; at log R = -10, -8, -6, -4, -2, 0, 2, 4, 6, 8: +4.59e-11, -6.91e-11, -3.86e-11, -4.04e-11, -2.54e-11, -1.33e-12, -1.47e-12, +4.75e-12, +8.94e-11, +1.37e-09
-widrow: round trip in 687 s; the potential reaches the table's floor at R = 7.0855e+06; budgets: tables 1.4e-08, tolerance 1.0e-10
-  max |error|: 1e-8 &lt;= R &lt;= 1e4 1.56e-01, 1e-8 &lt;= R &lt;= 1e8 1.00e+00; at log R = -10, -8, -6, -4, -2, 0, 2, 4, 6, 8: -3.02e-06, -1.71e-05, -1.67e-05, +1.40e-05, +3.91e-04, +1.70e-03, +1.39e-02, -1.56e-01, -7.09e-01, +nan
-lane: round trip in 1138 s; the potential reaches the table's floor at R = inf; budgets: tables 1.5e-07, tolerance 3.7e-10
-  max |error|: 1e-8 &lt;= R &lt;= 1e4 4.47e-03, 1e-8 &lt;= R &lt;= 1e8 1.01e+01; at log R = -10, -8, -6, -4, -2, 0, 2, 4, 6, 8: +3.26e-05, +1.85e-04, +1.87e-04, +1.78e-04, -2.66e-05, +3.60e-06, +2.78e-04, -2.04e-03, +3.38e-01, +1.01e+01
-wrote fig08_curves.npz in 2378 s
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>pianist: round trip in 509 s; the potential reaches the table's floor at R = inf; budgets: tables 8.1e-09, tolerance 1.9e-16
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  max |error|: 1e-8 &lt;= R &lt;= 1e4 4.31e-11, 1e-8 &lt;= R &lt;= 1e8 1.40e-09; at log R = -10, -8, -6, -4, -2, 0, 2, 4, 6, 8: -6.26e-12, -3.95e-11, -4.11e-11, -3.93e-11, -2.92e-11, -1.33e-12, -1.47e-12, +4.73e-12, +8.93e-11, +1.37e-09
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>widrow: round trip in 78 s; the potential reaches the table's floor at R = 7.0855e+06; budgets: tables 1.0e-09, tolerance 2.9e-11
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  max |error|: 1e-8 &lt;= R &lt;= 1e4 1.56e-01, 1e-8 &lt;= R &lt;= 1e8 1.00e+00; at log R = -10, -8, -6, -4, -2, 0, 2, 4, 6, 8: -3.01e-06, -1.71e-05, -1.67e-05, +1.40e-05, +3.91e-04, +1.70e-03, +1.39e-02, -1.56e-01, -7.09e-01, +nan
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>lane: round trip in 81 s; the potential reaches the table's floor at R = inf; budgets: tables 1.1e-08, tolerance 4.6e-10
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  max |error|: 1e-8 &lt;= R &lt;= 1e4 4.47e-03, 1e-8 &lt;= R &lt;= 1e8 1.01e+01; at log R = -10, -8, -6, -4, -2, 0, 2, 4, 6, 8: +3.25e-05, +1.85e-04, +1.87e-04, +1.78e-04, -2.66e-05, +3.60e-06, +2.78e-04, -2.04e-03, +3.38e-01, +1.01e+01
+</pre></div>
+</div>
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>wrote fig08_curves.npz in 677 s
 </pre></div>
 </div>
 </div>
@@ -559,18 +629,18 @@ wrote fig08_curves.npz in 2378 s
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mpl</span>  <span class="c1"># noqa: E402</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>  <span class="c1"># noqa: E402</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.ticker</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ticker</span>  <span class="c1"># noqa: E402</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>  <span class="c1"># noqa: E402</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.font_manager</span><span class="w"> </span><span class="kn">import</span> <span class="n">FontProperties</span>  <span class="c1"># noqa: E402</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.lines</span><span class="w"> </span><span class="kn">import</span> <span class="n">Line2D</span>  <span class="c1"># noqa: E402</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">PIL</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span>  <span class="c1"># noqa: E402</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">PIL.PngImagePlugin</span><span class="w"> </span><span class="kn">import</span> <span class="n">PngInfo</span>  <span class="c1"># noqa: E402</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.interpolate</span><span class="w"> </span><span class="kn">import</span> <span class="n">CubicSpline</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mpl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.ticker</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ticker</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.font_manager</span><span class="w"> </span><span class="kn">import</span> <span class="n">FontProperties</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.lines</span><span class="w"> </span><span class="kn">import</span> <span class="n">Line2D</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">PIL</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">PIL.PngImagePlugin</span><span class="w"> </span><span class="kn">import</span> <span class="n">PngInfo</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">scipy.interpolate</span><span class="w"> </span><span class="kn">import</span> <span class="n">CubicSpline</span>
 
-<span class="n">NPZ</span><span class="p">,</span> <span class="n">EXT</span><span class="p">,</span> <span class="n">OUTPUT_FIG</span> <span class="o">=</span> <span class="s2">"fig08_curves.npz"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">,</span> <span class="s2">"NFW_Benchmark_Iso_chop.png"</span>   <span class="c1"># [1.0.1] the cells above</span>
-<span class="n">XMIN</span><span class="p">,</span> <span class="n">XMAX</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mi">8</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>     <span class="c1"># to log R = 8 (the paper: 4.7)</span>
+<span class="n">NPZ</span><span class="p">,</span> <span class="n">EXT</span><span class="p">,</span> <span class="n">OUTPUT_FIG</span> <span class="o">=</span> <span class="s2">"fig08_curves.npz"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">,</span> <span class="s2">"NFW_Benchmark_Iso_chop.png"</span>   <span class="c1"># [package] the cells above</span>
+<span class="n">XMIN</span><span class="p">,</span> <span class="n">XMAX</span> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><span class="mi">8</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
 
 <span class="n">COLOR_PIANIST</span> <span class="o">=</span> <span class="s2">"#222222"</span>
 <span class="n">COLOR_WIDROW</span> <span class="o">=</span> <span class="s2">"#e07b39"</span>
@@ -579,14 +649,14 @@ wrote fig08_curves.npz in 2378 s
 <span class="n">COLOR_AGAMA</span> <span class="o">=</span> <span class="s2">"#27ae60"</span>
 <span class="n">FONTSIZE_AXIS_LABEL</span> <span class="o">=</span> <span class="mi">19</span>
 <span class="n">FONTSIZE_TICK_LABEL</span> <span class="o">=</span> <span class="mi">19</span>
-<span class="n">FONTSIZE_LEGEND</span> <span class="o">=</span> <span class="mi">16</span>     <span class="c1"># (the paper's script: 13)</span>
+<span class="n">FONTSIZE_LEGEND</span> <span class="o">=</span> <span class="mi">16</span>
 <span class="n">FRAME_LINEWIDTH</span> <span class="o">=</span> <span class="mf">2.1</span>
 <span class="n">TICK_LINEWIDTH</span> <span class="o">=</span> <span class="mf">2.1</span>
 <span class="n">TICK_MAJOR_LENGTH</span> <span class="o">=</span> <span class="mf">10.0</span>
 <span class="n">TICK_MINOR_LENGTH</span> <span class="o">=</span> <span class="mf">6.0</span>
 <span class="n">DELTA_LINEWIDTH</span> <span class="o">=</span> <span class="mf">3.0</span>
-<span class="n">DELTA_DF_YMIN</span><span class="p">,</span> <span class="n">DELTA_DF_YMAX</span> <span class="o">=</span> <span class="o">-</span><span class="mf">13.2</span><span class="p">,</span> <span class="mf">3.2</span>       <span class="c1"># the paper's -9.2 lowered by 4</span>
-<span class="n">DELTA_RHO_YMIN</span><span class="p">,</span> <span class="n">DELTA_RHO_YMAX</span> <span class="o">=</span> <span class="o">-</span><span class="mf">14.5</span><span class="p">,</span> <span class="mf">1.0</span>     <span class="c1"># the paper's (-15.8, 0.3) set to (-14.5, 1)</span>
+<span class="n">DELTA_DF_YMIN</span><span class="p">,</span> <span class="n">DELTA_DF_YMAX</span> <span class="o">=</span> <span class="o">-</span><span class="mf">13.2</span><span class="p">,</span> <span class="mf">3.2</span>
+<span class="n">DELTA_RHO_YMIN</span><span class="p">,</span> <span class="n">DELTA_RHO_YMAX</span> <span class="o">=</span> <span class="o">-</span><span class="mf">14.5</span><span class="p">,</span> <span class="mf">1.0</span>
 
 <span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">NPZ</span><span class="p">)</span>
 <span class="n">logR</span> <span class="o">=</span> <span class="n">z</span><span class="p">[</span><span class="s2">"logR"</span><span class="p">]</span>
@@ -663,7 +733,7 @@ wrote fig08_curves.npz in 2378 s
 <span class="n">plot_signed_delta</span><span class="p">(</span><span class="n">ax_bot</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">agama</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]),</span> <span class="n">agama_rho</span><span class="p">,</span> <span class="n">COLOR_AGAMA</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"AGAMA"</span><span class="p">,</span> <span class="n">fallback_y</span><span class="o">=</span><span class="n">_rho_ymax</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="n">plot_signed_delta</span><span class="p">(</span><span class="n">ax_bot</span><span class="p">,</span> <span class="n">logR</span><span class="p">,</span> <span class="n">z</span><span class="p">[</span><span class="s2">"pianist_rt"</span><span class="p">],</span> <span class="n">COLOR_PIANIST</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"PIANISTpy"</span><span class="p">,</span> <span class="n">fallback_y</span><span class="o">=</span><span class="n">_rho_ymax</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">nan_is_gap</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="c1"># the Widrow DF's self-consistent potential reaches the floor of its DF table at the radius the curve cell prints: the model ends,</span>
-<span class="c1"># its density beyond is zero and the relative error exactly -1 (the legacy script likewise read 0 density past a fit's ODE range)   # [1.0.1]</span>
+<span class="c1"># its density beyond is zero and the relative error exactly -1 (the paper's script likewise read 0 density past a fit's ODE range)   # [package]</span>
 <span class="n">_w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">z</span><span class="p">[</span><span class="s2">"widrow_rt"</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
 <span class="n">_w</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">_w</span><span class="o">.</span><span class="n">size</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">_w</span><span class="p">))[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span>
 <span class="n">plot_signed_delta</span><span class="p">(</span><span class="n">ax_bot</span><span class="p">,</span> <span class="n">logR</span><span class="p">,</span> <span class="n">_w</span><span class="p">,</span> <span class="n">COLOR_WIDROW</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"Widrow"</span><span class="p">,</span> <span class="n">fallback_y</span><span class="o">=</span><span class="n">_rho_ymax</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">nan_is_gap</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -708,9 +778,9 @@ wrote fig08_curves.npz in 2378 s
 <span class="n">plt</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">fig</span><span class="p">)</span>
 <span class="n">meta</span> <span class="o">=</span> <span class="n">PngInfo</span><span class="p">()</span>
 <span class="n">meta</span><span class="o">.</span><span class="n">add_text</span><span class="p">(</span><span class="s2">"Title"</span><span class="p">,</span> <span class="s2">"Benchmark of the isotropic NFW distribution function"</span><span class="p">)</span>
-<span class="n">meta</span><span class="o">.</span><span class="n">add_text</span><span class="p">(</span><span class="s2">"PIANISTpy product"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"compute_df, from_function and round_trip of pianistpy </span><span class="si">{</span><span class="n">pp</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>  <span class="c1"># [1.0.1]</span>
+<span class="n">meta</span><span class="o">.</span><span class="n">add_text</span><span class="p">(</span><span class="s2">"PIANISTpy product"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"compute_df, from_function and round_trip of pianistpy </span><span class="si">{</span><span class="n">pp</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>  <span class="c1"># [package]</span>
 <span class="n">meta</span><span class="o">.</span><span class="n">add_text</span><span class="p">(</span><span class="s2">"Source"</span><span class="p">,</span> <span class="s2">"fig08_curves.npz (PIANISTpy, Widrow 2000, Lane et al. 2022: the round trip by pp.round_trip, "</span>
-              <span class="s2">"the density of each DF and the Poisson solver); galpy_numerical_iso.txt and agama_numerical_iso.txt"</span><span class="p">)</span>  <span class="c1"># [1.0.1]</span>
+              <span class="s2">"the density of each DF and the Poisson solver); galpy_numerical_iso.txt and agama_numerical_iso.txt"</span><span class="p">)</span>  <span class="c1"># [package]</span>
 <span class="n">pixel_crop</span> <span class="o">=</span> <span class="mi">22</span>
 <span class="k">with</span> <span class="n">Image</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">OUTPUT_FIG</span><span class="p">)</span> <span class="k">as</span> <span class="n">img</span><span class="p">:</span>
     <span class="n">width</span><span class="p">,</span> <span class="n">height</span> <span class="o">=</span> <span class="n">img</span><span class="o">.</span><span class="n">size</span>
@@ -721,21 +791,23 @@ wrote fig08_curves.npz in 2378 s
     <span class="n">a</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">arr</span><span class="p">[(</span><span class="n">lr</span> <span class="o">&gt;=</span> <span class="n">XMIN</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">lr</span> <span class="o">&lt;=</span> <span class="n">XMAX</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">arr</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">arr</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">)]))</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: log10|delta| over [</span><span class="si">{</span><span class="n">a</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">a</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">] (axis [</span><span class="si">{</span><span class="n">DELTA_RHO_YMIN</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">DELTA_RHO_YMAX</span><span class="si">}</span><span class="s2">])"</span><span class="p">)</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">IPython.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span> <span class="k">as</span> <span class="n">_Img</span><span class="p">,</span> <span class="n">display</span> <span class="k">as</span> <span class="n">_display</span>  <span class="c1"># [1.0.1] the PNG inline</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">IPython.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span> <span class="k">as</span> <span class="n">_Img</span><span class="p">,</span> <span class="n">display</span> <span class="k">as</span> <span class="n">_display</span>  <span class="c1"># [package] the PNG inline</span>
 <span class="n">_display</span><span class="p">(</span><span class="n">_Img</span><span class="p">(</span><span class="n">OUTPUT_FIG</span><span class="p">))</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>printed scale s = 0.4119 (f 1.0, slot column, W_fig 590.2 pt)
-NFW_Benchmark_Iso_chop.png: x [-8, 8]
-  PIANISTpy rt: log10|delta| over [-14.31, -8.85] (axis [-14.5, 1.0])
-  Widrow rt: log10|delta| over [-7.51, -0.00] (axis [-14.5, 1.0])
-  Lane rt: log10|delta| over [-7.34, 1.00] (axis [-14.5, 1.0])
-  agama rho: log10|delta| over [-8.58, -0.53] (axis [-14.5, 1.0])
 </pre></div>
 </div>
-<img alt="figure" src="../../_images/061724cb15100131c3ea444060a16bc1cffa0d3b4baae3b4f03f8f59917f7786.png" />
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>NFW_Benchmark_Iso_chop.png: x [-8, 8]
+  PIANISTpy rt: log10|delta| over [-14.38, -8.85] (axis [-14.5, 1.0])
+  Widrow rt: log10|delta| over [-7.51, -0.00] (axis [-14.5, 1.0])
+  Lane rt: log10|delta| over [-7.34, 1.00] (axis [-14.5, 1.0])
+  agama rho: log10|delta| over [-7.96, -0.53] (axis [-14.5, 1.0])
+</pre></div>
+</div>
+<img alt="../../_images/0de873e0f5ccf20ba95ae26eae783e60fd594c0eb2b194838b26ede13ddc5797.png" src="../../_images/0de873e0f5ccf20ba95ae26eae783e60fd594c0eb2b194838b26ede13ddc5797.png" />
 </div>
 </div>
 </section>

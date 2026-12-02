@@ -37,9 +37,9 @@ radii
 
 `r_`
 
-`r`, `r_a`, `r_t`, `r_2d`, `r_off`, `r_ape`
+`r`, `r_a`, `r_t`, `r_2d`, `r_off`, `r_ap`
 
-\(R\), \(R_{\rm a}\), \(R_{\rm t}\), \(R_{\rm 2D}\), \(R_{\rm off}\), \(R_{\rm ape}\)
+\(R\), \(R_{\rm a}\), \(R_{\rm t}\), \(R_{\rm 2D}\), \(R_{\rm off}\), \(R_{\rm ap}\)
 
 relative potential
 

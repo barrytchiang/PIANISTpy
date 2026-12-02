@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Representative computing time &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Representative computing time &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../_static/documentation_options.js?v=09c18862"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/design-tabs.js?v=f930bc37"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -117,7 +117,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -280,14 +280,14 @@
 observables. The example truncates an isotropic NFW halo by Method I. Method II then builds a model with a constant velocity
 anisotropy of 0.2 on the truncated density of that Method I model (<a class="reference internal" href="../guide/truncation"><span class="doc">Truncation in phase space</span></a>). Each time in the tables is the time of a repeated
 call. The first call of a session takes longer due to JAX compilation, as does the first aperture call on a
-table (14.7 s on spock’s CPU). The times were measured with the default settings on two machines. The first machine
+table (14.9 s on spock’s CPU). The times were measured with the default settings on two machines. The first machine
 is the <a class="reference external" href="https://github.com/calab-ntu/gpu-cluster/wiki/System-Overview#spock" rel="noopener" target="_blank">spock GPU cluster</a> of
 <a class="reference external" href="https://calab-ntu.github.io/" rel="noopener" target="_blank">NTU CALab</a> (PI: <a class="reference external" href="https://www.phys.ntu.edu.tw/enphysics/hyschive.html" rel="noopener" target="_blank">Hsi-Yu Schive</a>),
 with an AMD Ryzen Threadripper PRO 5975WX CPU (32 cores, Linux) and an NVIDIA GeForce RTX 3080 Ti GPU. The second
 machine is a laptop with an Intel Core Ultra 9 185H CPU (16 cores, Windows 11). The steps that run in parallel
 processes used 28 processes on spock and 12 processes on the laptop, set by <code class="xref py py-func docutils literal notranslate"><span class="pre">set_cores()</span></code>. A step whose wall time scales with a sequential count (the steps of a solve, or rows computed one at a time) is latency-bound on a GPU and runs on the CPU on every machine; a step whose wall time scales with a batch (the velocity table, the particle draw) runs on the GPU when one is present. This classification rests on measured scaling.</p>
-<section id="building-a-model">
-<h2>Building a model<a class="headerlink" href="#building-a-model" title="Link to this heading">#</a></h2>
+<section id="building-a-model-and-computing-its-observables">
+<h2>Building a model and computing its observables<a class="headerlink" href="#building-a-model-and-computing-its-observables" title="Link to this heading">#</a></h2>
 <div class="pst-scrollable-table-container"><table class="chain-table table">
 <colgroup>
 <col style="width: 46.0%" />
@@ -304,63 +304,96 @@ processes used 28 processes on spock and 12 processes on the laptop, set by <cod
 </thead>
 <tbody>
 <tr class="row-even"><td><p>1. Untruncated DF: <code class="docutils literal notranslate"><span class="pre">compute_df</span></code> (NFW, isotropic)</p></td>
-<td><p>6.17 s</p></td>
-<td><p>5.43 s</p></td>
-<td><p>12.7 s</p></td>
+<td><p>5.89 s</p></td>
+<td><p>5.01 s</p></td>
+<td><p>10.4 s</p></td>
 </tr>
 <tr class="row-odd"><td><p>2. Method I truncation <span class="math notranslate nohighlight">\((\mathcal{K}_{\rm t} = 0.05)\)</span></p></td>
-<td><p>4.34 s</p></td>
+<td><p>3.91 s</p></td>
 <td><p><span class="nogpu">no GPU acceleration</span></p></td>
-<td><p>11.2 s</p></td>
+<td><p>7.48 s</p></td>
 </tr>
 <tr class="row-even"><td><div class="line-block">
 <div class="line">3. Method II model at constant <span class="math notranslate nohighlight">\(\beta_{\rm c} = 0.2\)</span></div>
 <div class="line">(<code class="docutils literal notranslate"><span class="pre">compute_df</span></code>, <code class="docutils literal notranslate"><span class="pre">truncate</span></code>)</div>
 </div>
 </td>
-<td><p>3.41 s</p></td>
+<td><p>2.93 s</p></td>
 <td><p><span class="nogpu">no GPU acceleration</span></p></td>
-<td><p>10.1 s</p></td>
+<td><p>6.81 s</p></td>
 </tr>
 <tr class="row-odd"><td><p>4. <code class="docutils literal notranslate"><span class="pre">Sampler</span></code>: the velocity table</p></td>
-<td><p>6.49 s</p></td>
-<td><p>0.897 s</p></td>
-<td><p>7.39 s</p></td>
+<td><p>6.38 s</p></td>
+<td><p>0.896 s</p></td>
+<td><p>6.10 s</p></td>
 </tr>
 <tr class="row-even"><td><p>5. Drawing <span class="math notranslate nohighlight">\(10^7\)</span> particles</p></td>
-<td><p>7.08 s</p></td>
-<td><p>1.91 s</p></td>
-<td><p>12.9 s</p></td>
+<td><p>7.23 s</p></td>
+<td><p>1.79 s</p></td>
+<td><p>8.12 s</p></td>
 </tr>
-<tr class="row-odd"><td><p>6. <code class="docutils literal notranslate"><span class="pre">LosTable</span></code>: the first build †</p></td>
-<td><p>13 min</p></td>
+<tr class="row-odd"><td><p>6. <code class="docutils literal notranslate"><span class="pre">LosTable(model,</span> <span class="pre">losvd=False)</span></code>: the build without velocity distributions</p></td>
+<td><p>9.0 s</p></td>
 <td><p><span class="nogpu">no GPU acceleration</span></p></td>
-<td><p>62 min</p></td>
+<td><p>25.7 s</p></td>
+</tr>
+<tr class="row-even"><td><p>7. <code class="docutils literal notranslate"><span class="pre">sigma_r</span></code> evaluated at 50 3D radii</p></td>
+<td><p>0.679 ms</p></td>
+<td><p><span class="nogpu">no GPU acceleration</span></p></td>
+<td><p>0.696 ms</p></td>
+</tr>
+<tr class="row-odd"><td><p>8. <code class="docutils literal notranslate"><span class="pre">sigma_t</span></code> evaluated at 50 3D radii</p></td>
+<td><p>0.641 ms</p></td>
+<td><p><span class="nogpu">no GPU acceleration</span></p></td>
+<td><p>0.665 ms</p></td>
+</tr>
+<tr class="row-even"><td><p>9. <code class="docutils literal notranslate"><span class="pre">sigma_los</span></code> evaluated at 50 projected radii</p></td>
+<td><p>5.15 s</p></td>
+<td><p><span class="nogpu">no GPU acceleration</span></p></td>
+<td><p>7.45 s</p></td>
+</tr>
+<tr class="row-odd"><td><p>10. <code class="docutils literal notranslate"><span class="pre">sigma_los_aperture</span></code> over a centered circular aperture of radius <span class="math notranslate nohighlight">\(R_{\rm ap} = 1\)</span></p></td>
+<td><p>5.14 s</p></td>
+<td><p><span class="nogpu">no GPU acceleration</span></p></td>
+<td><p>7.65 s</p></td>
+</tr>
+<tr class="row-even"><td><p>11. <code class="docutils literal notranslate"><span class="pre">pdf_v</span></code> evaluated at 10 3D radii, at the velocity <span class="math notranslate nohighlight">\(V = 0.3\)</span></p></td>
+<td><p>0.637 s</p></td>
+<td><p><span class="nogpu">no GPU acceleration</span></p></td>
+<td><p>1.78 s</p></td>
+</tr>
+<tr class="row-odd"><td><p>12. <code class="docutils literal notranslate"><span class="pre">jax.grad</span></code> of <code class="docutils literal notranslate"><span class="pre">sigma_los</span></code> at <span class="math notranslate nohighlight">\(R_{\rm 2D} = 1\)</span></p></td>
+<td><p>8.69 ms</p></td>
+<td><p>10.1 ms</p></td>
+<td><p>6.74 ms</p></td>
 </tr>
 <tr class="row-even"><td><div class="line-block">
 <div class="line">Peak memory over the whole run</div>
 <div class="line">(main process, largest parallel process)</div>
 </div>
 </td>
-<td><p>4.20 / 0.92 GiB</p></td>
-<td><p>3.49 / 0.93 GiB</p></td>
-<td><p>2.50 / 0.53 GiB</p></td>
+<td><p>3.77 / 0.94 GiB</p></td>
+<td><p>3.58 / 0.93 GiB</p></td>
+<td><p>2.72 / 0.60 GiB</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>† A <code class="docutils literal notranslate"><span class="pre">LosTable</span></code> is built once per model, and every later call given the same <code class="docutils literal notranslate"><span class="pre">LosTable</span></code> reads it without a
-rebuild. Every observable in the table “Observables from the line-of-sight table” reads a <code class="docutils literal notranslate"><span class="pre">LosTable</span></code>. <code class="docutils literal notranslate"><span class="pre">losvd</span></code> and <code class="docutils literal notranslate"><span class="pre">aperture_losvd</span></code> called on a
-model build a <code class="docutils literal notranslate"><span class="pre">LosTable</span></code> first. Each row of a <code class="docutils literal notranslate"><span class="pre">LosTable</span></code> is the line-of-sight velocity distribution at one
-projected radius. The integral of each row agrees with the surface density, and the second moment of each row agrees
-with the projected dispersion, each to a relative error of at most <span class="nobr"><span class="math notranslate nohighlight">\(10^{-6}\)</span>.</span> For a distribution read between
-two rows, the estimated error is at most <span class="math notranslate nohighlight">\(10^{-8}\)</span> relative in the second moment, and at most
-<span class="math notranslate nohighlight">\(10^{-7}\)</span> of the row’s largest value at each velocity. A GPU-accelerated build, and builds of
-only the part of a <code class="docutils literal notranslate"><span class="pre">LosTable</span></code> that a call needs, are listed on the
-<a class="reference internal" href="../project/upcoming-features"><span class="doc">Upcoming features</span></a> page.</p>
+<p><code class="docutils literal notranslate"><span class="pre">LosTable(model,</span> <span class="pre">losvd=False)</span></code> builds the model’s dispersions once, without the velocity distributions;
+<code class="docutils literal notranslate"><span class="pre">sigma_r</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma_t</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma_los</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma_los_aperture</span></code> and <code class="docutils literal notranslate"><span class="pre">pdf_v</span></code> given such a table return the values
+they return given the model, bit for bit. The times above are those of the calls given the model; given a table
+built with <code class="docutils literal notranslate"><span class="pre">losvd=False</span></code>, <code class="docutils literal notranslate"><span class="pre">sigma_los</span></code> at 50 projected radii takes 1.1 ms and <code class="docutils literal notranslate"><span class="pre">sigma_los_aperture</span></code> over a
+centered circular aperture of radius <span class="math notranslate nohighlight">\(R_{\rm ap} = 1\)</span> takes 2.3 ms (spock’s CPU).</p>
 </section>
-<section id="observables-from-the-distribution-function">
-<h2>Observables from the distribution function<a class="headerlink" href="#observables-from-the-distribution-function" title="Link to this heading">#</a></h2>
+<section id="the-line-of-sight-table-and-the-observables-read-from-it">
+<h2>The line-of-sight table and the observables read from it<a class="headerlink" href="#the-line-of-sight-table-and-the-observables-read-from-it" title="Link to this heading">#</a></h2>
+<p>A <code class="docutils literal notranslate"><span class="pre">LosTable</span></code> holds, at each of its projected radii, the surface density, the projected dispersion and, with the
+default <code class="docutils literal notranslate"><span class="pre">losvd=True</span></code>, the line-of-sight velocity distribution that <code class="docutils literal notranslate"><span class="pre">losvd</span></code>, <code class="docutils literal notranslate"><span class="pre">aperture_losvd</span></code>, the
+Gauss-Hermite moments and <code class="docutils literal notranslate"><span class="pre">ProjectedSampler</span></code> read. A table is built once per model, and every later call
+directly reads the table without needing a rebuild. <code class="docutils literal notranslate"><span class="pre">losvd</span></code> given a model builds only the rows near the
+requested projected radii. Every row is checked against the surface density and the projected dispersion
+(<a class="reference internal" href="../guide/lostable"><span class="doc">Line-of-sight table</span></a>, the section “Accuracy report”). A GPU-accelerated build is listed
+on the <a class="reference internal" href="../project/upcoming-features"><span class="doc">Upcoming features</span></a> page.</p>
 <div class="pst-scrollable-table-container"><table class="chain-table table">
 <colgroup>
 <col style="width: 46.0%" />
@@ -376,84 +409,38 @@ only the part of a <code class="docutils literal notranslate"><span class="pre">
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sigma_r</span></code> evaluated at 50 3D radii</p></td>
-<td><p>0.648 ms</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LosTable</span></code>: the full build</p></td>
+<td><p>13 min</p></td>
 <td><p><span class="nogpu">no GPU acceleration</span></p></td>
-<td><p>0.736 ms</p></td>
+<td><p>46 min</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sigma_t</span></code> evaluated at 50 3D radii</p></td>
-<td><p>0.610 ms</p></td>
-<td><p><span class="nogpu">no GPU acceleration</span></p></td>
-<td><p>0.659 ms</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sigma_los</span></code> evaluated at 50 projected radii</p></td>
-<td><p>4.95 s</p></td>
-<td><p><span class="nogpu">no GPU acceleration</span></p></td>
-<td><p>8.09 s</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sigma_los_aperture</span></code> over a circle of radius 1</p></td>
-<td><p>4.94 s</p></td>
-<td><p><span class="nogpu">no GPU acceleration</span></p></td>
-<td><p>7.68 s</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pdf_v</span></code> evaluated at 10 3D radii, at the velocity <span class="math notranslate nohighlight">\(V = 0.3\)</span></p></td>
-<td><p>0.836 s</p></td>
-<td><p><span class="nogpu">no GPU acceleration</span></p></td>
-<td><p>1.69 s</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">jax.grad</span></code> of <code class="docutils literal notranslate"><span class="pre">sigma_los</span></code> at <span class="math notranslate nohighlight">\(R_{\rm 2D} = 1\)</span></p></td>
-<td><p>5.43 ms</p></td>
-<td><p>6.36 ms</p></td>
-<td><p>9.12 ms</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-</section>
-<section id="observables-from-the-line-of-sight-table">
-<h2>Observables from the line-of-sight table<a class="headerlink" href="#observables-from-the-line-of-sight-table" title="Link to this heading">#</a></h2>
-<div class="pst-scrollable-table-container"><table class="chain-table table">
-<colgroup>
-<col style="width: 46.0%" />
-<col style="width: 18.0%" />
-<col style="width: 18.0%" />
-<col style="width: 18.0%" />
-</colgroup>
-<thead>
-<tr class="row-odd"><th class="head"><p>Stage</p></th>
-<th class="head"><p>spock, CPU</p></th>
-<th class="head"><p>spock, CPU + GPU</p></th>
-<th class="head"><p>Laptop, CPU</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><div class="line-block">
+<tr class="row-odd"><td><div class="line-block">
 <div class="line"><code class="docutils literal notranslate"><span class="pre">losvd</span></code> at <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm 2D} = 1\)</span>,</span> evaluated at</div>
 <div class="line">201 line-of-sight velocities</div>
 </div>
 </td>
-<td><p>2.69 ms</p></td>
+<td><p>2.81 ms</p></td>
 <td><p><span class="nogpu">no GPU acceleration</span></p></td>
-<td><p>3.57 ms</p></td>
+<td><p>2.67 ms</p></td>
 </tr>
-<tr class="row-odd"><td><div class="line-block">
-<div class="line"><code class="docutils literal notranslate"><span class="pre">aperture_losvd</span></code> over a circle of radius 1,</div>
+<tr class="row-even"><td><div class="line-block">
+<div class="line"><code class="docutils literal notranslate"><span class="pre">aperture_losvd</span></code> over a centered circular aperture of radius <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm ap} = 1\)</span>,</span></div>
 <div class="line">evaluated at 201 line-of-sight velocities</div>
 </div>
 </td>
-<td><p>12.7 s</p></td>
+<td><p>12.9 s</p></td>
 <td><p><span class="nogpu">no GPU acceleration</span></p></td>
-<td><p>32.8 s</p></td>
+<td><p>27.9 s</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sigma_los_aperture</span></code> over a circle of radius 1</p></td>
-<td><p>12.7 s</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sigma_los_aperture</span></code> over a centered circular aperture of radius <span class="math notranslate nohighlight">\(R_{\rm ap} = 1\)</span></p></td>
+<td><p>2.27 ms</p></td>
 <td><p><span class="nogpu">no GPU acceleration</span></p></td>
-<td><p>29.5 s</p></td>
+<td><p>2.80 ms</p></td>
 </tr>
-<tr class="row-odd"><td><p>Gauss-Hermite moments evaluated at 10 projected radii</p></td>
-<td><p>55.2 ms</p></td>
+<tr class="row-even"><td><p>Gauss-Hermite moments evaluated at 10 projected radii</p></td>
+<td><p>55.9 ms</p></td>
 <td><p><span class="nogpu">no GPU acceleration</span></p></td>
-<td><p>77.4 ms</p></td>
+<td><p>66.5 ms</p></td>
 </tr>
 </tbody>
 </table>
@@ -484,9 +471,8 @@ only the part of a <code class="docutils literal notranslate"><span class="pre">
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#building-a-model">Building a model</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#observables-from-the-distribution-function">Observables from the distribution function</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#observables-from-the-line-of-sight-table">Observables from the line-of-sight table</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#building-a-model-and-computing-its-observables">Building a model and computing its observables</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-line-of-sight-table-and-the-observables-read-from-it">The line-of-sight table and the observables read from it</a></li>
 </ul>
   </nav></div>
 

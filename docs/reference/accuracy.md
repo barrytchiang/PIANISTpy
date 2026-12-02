@@ -17,7 +17,8 @@ cell without a tier is silent. The tier comes from every check of the result, so
 cell’s error alone gives.
 
 - **error** and the exception’s class, where the package raises an exception instead of returning a result:
-`UnphysicalModelError` where no physical equilibrium exists for the model’s parameters,
+`UnphysicalModelError` where no model with a non-negative, monotonic distribution function
+exists for the parameters,
 `InputError` where the parameters are outside what the package supports, and
 `AccuracyError` where the package cannot compute the model to the required accuracy. The
 exception’s full message is in the cell’s tooltip and in the CSV.
@@ -39,7 +40,7 @@ model. The tables use the default settings level. The
 downloadable files below hold every radial range the grid reads and the radius of each maximum, for the default
 and the quick settings level. The counts of each release are on [Accuracy by release](https://pianistpy.com/docs/project/accuracy).
 
-The grid of ver. 1.0.1 with the default settings level; the files that hold it, with the quick level’s grid, are listed under [The downloadable files](https://pianistpy.com/docs/reference/accuracy#the-downloadable-files) below.
+The grid of ver. 1.0.2 with the default settings level; the files that hold it, with the quick level’s grid, are listed under [The downloadable files](https://pianistpy.com/docs/reference/accuracy#the-downloadable-files) below.
 
 ## The main grid
 
@@ -64,29 +65,29 @@ excluded
 excluded
 \({1.2 \times 10^{-10}}\)\({1.9 \times 10^{-11}}\)
 \({6.4 \times 10^{-1}}\)\({1.2 \times 10^{-3}}\)
-\({1.4 \times 10^{-8}}\)\({1.5 \times 10^{-9}}\)
+\({1.4 \times 10^{-8}}\)\({1.4 \times 10^{-9}}\)
 excluded
 \({4.9 \times 10^{-1}}\)\({9.4 \times 10^{-6}}\)
 
 \({(\gamma, \beta) = (0.5, 3)}\)
-\({7.6 \times 10^{-10}}\)\({2.1 \times 10^{-12}}\)
+\({8.1 \times 10^{-11}}\)\({2.5 \times 10^{-12}}\)
 \({1.1 \times 10^{-10}}\)\({1.3 \times 10^{-13}}\)
-\({7.7 \times 10^{-9}}\)\({2.1 \times 10^{-12}}\)
+\({7.0 \times 10^{-9}}\)\({2.1 \times 10^{-12}}\)
 \({1.7 \times 10^{-11}}\)\({5.1 \times 10^{-12}}\)
 excluded
-\({7.6 \times 10^{-10}}\)\({4.9 \times 10^{-11}}\)
+\({9.4 \times 10^{-11}}\)\({4.5 \times 10^{-11}}\)
 \({6.3 \times 10^{-1}}\)\({1.9 \times 10^{-5}}\)
-\({4.4 \times 10^{-9}}\)\({1.9 \times 10^{-9}}\)
+\({4.7 \times 10^{-9}}\)\({2.0 \times 10^{-9}}\)
 \({1.8 \times 10^{-10}}\)\({1.8 \times 10^{-11}}\)
 \({4.7 \times 10^{-1}}\)\({1.3 \times 10^{-7}}\)
 
 \({(\gamma, \beta) = (1, 3)}\)
-\({2.9 \times 10^{-10}}\)\({1.7 \times 10^{-12}}\)
+\({9.0 \times 10^{-11}}\)\({1.7 \times 10^{-12}}\)
 \({7.7 \times 10^{-11}}\)\({1.7 \times 10^{-13}}\)
 \({1.2 \times 10^{-8}}\)\({1.7 \times 10^{-12}}\)
 \({8.8 \times 10^{-9}}\)\({4.7 \times 10^{-12}}\)
 \({1.1 \times 10^{-13}}\)\({3.9 \times 10^{-15}}\)
-\({2.9 \times 10^{-10}}\)\({5.9 \times 10^{-11}}\)recorded
+\({9.1 \times 10^{-11}}\)\({6.1 \times 10^{-11}}\)recorded
 \({6.2 \times 10^{-1}}\)\({4.7 \times 10^{-7}}\)
 \({1.2 \times 10^{-8}}\)\({2.7 \times 10^{-9}}\)
 \({8.8 \times 10^{-9}}\)\({4.7 \times 10^{-11}}\)
@@ -136,19 +137,19 @@ excluded
 excluded
 \({1.7 \times 10^{-11}}\)\({2.5 \times 10^{-12}}\)
 \({5.7 \times 10^{-1}}\)\({1.1 \times 10^{-4}}\)
-\({6.7 \times 10^{-9}}\)\({9.8 \times 10^{-11}}\)
+\({6.7 \times 10^{-9}}\)\({1.3 \times 10^{-10}}\)
 excluded
 \({3.7 \times 10^{-1}}\)\({9.7 \times 10^{-7}}\)
 
 \({(\gamma, \beta) = (0.5, 4)}\)
-\({9.6 \times 10^{-10}}\)\({1.4 \times 10^{-11}}\)
+\({9.6 \times 10^{-10}}\)\({1.3 \times 10^{-11}}\)
 \({7.8 \times 10^{-11}}\)\({9.4 \times 10^{-14}}\)
-\({7.5 \times 10^{-9}}\)\({1.0 \times 10^{-11}}\)
+\({7.0 \times 10^{-9}}\)\({1.0 \times 10^{-11}}\)
 \({5.4 \times 10^{-10}}\)\({5.0 \times 10^{-12}}\)
 excluded
-\({8.4 \times 10^{-10}}\)\({1.9 \times 10^{-12}}\)
+\({7.2 \times 10^{-11}}\)\({1.9 \times 10^{-12}}\)
 \({5.6 \times 10^{-1}}\)\({2.1 \times 10^{-6}}\)
-\({8.7 \times 10^{-9}}\)\({1.6 \times 10^{-10}}\)
+\({8.7 \times 10^{-9}}\)\({1.9 \times 10^{-10}}\)
 \({1.8 \times 10^{-10}}\)\({5.1 \times 10^{-12}}\)
 \({4.3 \times 10^{-1}}\)\({1.9 \times 10^{-8}}\)
 
@@ -158,7 +159,7 @@ excluded
 \({1.1 \times 10^{-8}}\)\({8.2 \times 10^{-12}}\)
 \({8.0 \times 10^{-9}}\)\({1.5 \times 10^{-11}}\)
 \({1.7 \times 10^{-14}}\)\({2.8 \times 10^{-15}}\)
-\({1.4 \times 10^{-10}}\)\({1.2 \times 10^{-12}}\)recorded
+\({9.1 \times 10^{-11}}\)\({1.2 \times 10^{-12}}\)recorded
 \({5.7 \times 10^{-1}}\)\({5.1 \times 10^{-8}}\)
 \({1.2 \times 10^{-8}}\)\({1.7 \times 10^{-10}}\)
 \({8.0 \times 10^{-9}}\)\({3.3 \times 10^{-11}}\)
@@ -213,14 +214,14 @@ excluded
 \({3.8 \times 10^{-1}}\)\({1.1 \times 10^{-7}}\)
 
 \({(\gamma, \beta) = (0.5, 5)}\)
-\({3.1 \times 10^{-9}}\)\({2.1 \times 10^{-11}}\)
+\({3.1 \times 10^{-9}}\)\({1.6 \times 10^{-11}}\)
 \({9.7 \times 10^{-11}}\)\({6.7 \times 10^{-14}}\)
-\({7.3 \times 10^{-9}}\)\({2.1 \times 10^{-11}}\)
+\({7.0 \times 10^{-9}}\)\({2.1 \times 10^{-11}}\)
 \({1.3 \times 10^{-9}}\)\({6.0 \times 10^{-12}}\)
 excluded
-\({7.9 \times 10^{-10}}\)\({1.5 \times 10^{-11}}\)
+\({7.9 \times 10^{-10}}\)\({1.4 \times 10^{-11}}\)
 \({5.0 \times 10^{-1}}\)\({2.3 \times 10^{-7}}\)
-\({8.2 \times 10^{-9}}\)\({1.2 \times 10^{-11}}\)
+\({7.0 \times 10^{-9}}\)\({1.2 \times 10^{-11}}\)
 \({4.5 \times 10^{-10}}\)\({8.1 \times 10^{-12}}\)
 refused
 
@@ -275,12 +276,12 @@ refused
 Plummer \({(\alpha = 2, \beta = 5, \gamma = 0)}\)
 \({2.3 \times 10^{-9}}\)\({9.2 \times 10^{-15}}\)
 \({4.2 \times 10^{-11}}\)\({1.9 \times 10^{-14}}\)
-\({3.6 \times 10^{-9}}\)\({2.8 \times 10^{-11}}\)
+\({3.5 \times 10^{-9}}\)\({2.8 \times 10^{-11}}\)
 excluded
 excluded
 \({5.9 \times 10^{-10}}\)\({8.1 \times 10^{-15}}\)
 \({4.9 \times 10^{-1}}\)\({1.5 \times 10^{-5}}\)
-\({3.6 \times 10^{-9}}\)\({1.6 \times 10^{-11}}\)
+\({3.5 \times 10^{-9}}\)\({1.6 \times 10^{-11}}\)
 excluded
 \({3.0 \times 10^{-1}}\)\({1.3 \times 10^{-7}}\)
 
@@ -300,12 +301,12 @@ The OM and COM models of the main grid (COM at \({\beta_{\rm c} = -0.25}\)), Typ
 
 NFW · OM I
 refused
-\({2.9 \times 10^{-10}}\)\({6.2 \times 10^{-11}}\)recorded
-\({2.9 \times 10^{-10}}\)\({6.0 \times 10^{-11}}\)recorded
-\({2.9 \times 10^{-10}}\)\({5.9 \times 10^{-11}}\)recorded
-\({2.9 \times 10^{-10}}\)\({6.0 \times 10^{-11}}\)recorded
-\({2.9 \times 10^{-10}}\)\({5.7 \times 10^{-11}}\)recorded
-\({9.9 \times 10^{-9}}\)\({7.0 \times 10^{-11}}\)recorded
+\({1.5 \times 10^{-10}}\)\({6.4 \times 10^{-11}}\)recorded
+\({1.2 \times 10^{-10}}\)\({6.1 \times 10^{-11}}\)recorded
+\({9.1 \times 10^{-11}}\)\({6.1 \times 10^{-11}}\)recorded
+\({1.0 \times 10^{-10}}\)\({6.1 \times 10^{-11}}\)recorded
+\({9.1 \times 10^{-11}}\)\({5.8 \times 10^{-11}}\)recorded
+\({9.9 \times 10^{-9}}\)\({7.3 \times 10^{-11}}\)recorded
 
 NFW · OM II
 \({8.9 \times 10^{-1}}\)\({1.3 \times 10^{-4}}\)
@@ -318,12 +319,12 @@ NFW · OM II
 
 NFW · COM I
 refused
-\({1.3 \times 10^{-8}}\)\({2.7 \times 10^{-9}}\)
-\({1.3 \times 10^{-8}}\)\({2.7 \times 10^{-9}}\)
 \({1.2 \times 10^{-8}}\)\({2.7 \times 10^{-9}}\)
-\({1.3 \times 10^{-8}}\)\({2.7 \times 10^{-9}}\)
-\({1.3 \times 10^{-8}}\)\({2.6 \times 10^{-9}}\)
-\({1.3 \times 10^{-8}}\)\({2.4 \times 10^{-9}}\)
+\({1.2 \times 10^{-8}}\)\({2.7 \times 10^{-9}}\)
+\({1.2 \times 10^{-8}}\)\({2.7 \times 10^{-9}}\)
+\({1.2 \times 10^{-8}}\)\({2.7 \times 10^{-9}}\)
+\({1.2 \times 10^{-8}}\)\({2.6 \times 10^{-9}}\)
+\({1.2 \times 10^{-8}}\)\({2.4 \times 10^{-9}}\)
 
 NFW · COM II
 \({5.5 \times 10^{-1}}\)\({1.8 \times 10^{-6}}\)
@@ -355,11 +356,11 @@ cored \({(\gamma = 0, \beta = 4)}\) · OM II
 cored \({(\gamma = 0, \beta = 4)}\) · COM I
 refused
 \({2.4 \times 10^{-9}}\)\({3.0 \times 10^{-12}}\)
-\({2.4 \times 10^{-9}}\)\({5.5 \times 10^{-12}}\)
-\({6.7 \times 10^{-9}}\)\({9.8 \times 10^{-11}}\)
-\({1.5 \times 10^{-8}}\)\({1.2 \times 10^{-10}}\)
-\({2.4 \times 10^{-9}}\)\({3.9 \times 10^{-11}}\)
-\({2.3 \times 10^{-9}}\)\({4.9 \times 10^{-11}}\)
+\({2.4 \times 10^{-9}}\)\({5.6 \times 10^{-12}}\)
+\({6.7 \times 10^{-9}}\)\({1.3 \times 10^{-10}}\)
+\({1.5 \times 10^{-8}}\)\({1.5 \times 10^{-10}}\)
+\({2.4 \times 10^{-9}}\)\({4.0 \times 10^{-11}}\)
+\({2.4 \times 10^{-9}}\)\({4.9 \times 10^{-11}}\)
 
 cored \({(\gamma = 0, \beta = 4)}\) · COM II
 \({6.1 \times 10^{-1}}\)\({3.1 \times 10^{-3}}\)
@@ -368,7 +369,7 @@ cored \({(\gamma = 0, \beta = 4)}\) · COM II
 \({3.7 \times 10^{-1}}\)\({9.7 \times 10^{-7}}\)
 \({6.0 \times 10^{-1}}\)\({2.9 \times 10^{-8}}\)
 \({3.1 \times 10^{-1}}\)\({2.7 \times 10^{-9}}\)
-\({3.8 \times 10^{-1}}\)\({1.6 \times 10^{-9}}\)
+\({3.8 \times 10^{-1}}\)\({1.5 \times 10^{-9}}\)
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · OM I
 \({1.9 \times 10^{-10}}\)\({1.1 \times 10^{-12}}\)
@@ -417,78 +418,78 @@ Four profiles as Method I models under six anisotropy models of the main grid, e
 \({\mathcal{K}_{\rm t} = 0.002}\)
 
 NFW · isotropic · Method I
-\({1.0 \times 10^{-7}}\)\({2.3 \times 10^{-12}}\)
+\({1.0 \times 10^{-7}}\)\({8.0 \times 10^{-13}}\)
+\({1.0 \times 10^{-7}}\)\({1.2 \times 10^{-12}}\)
+\({1.0 \times 10^{-7}}\)\({3.0 \times 10^{-12}}\)
 \({1.0 \times 10^{-7}}\)\({4.5 \times 10^{-12}}\)
-\({1.0 \times 10^{-7}}\)\({8.8 \times 10^{-12}}\)
-\({1.0 \times 10^{-7}}\)\({2.0 \times 10^{-11}}\)
-\({8.3 \times 10^{-7}}\)\({6.8 \times 10^{-11}}\)
+\({8.3 \times 10^{-7}}\)\({7.3 \times 10^{-12}}\)
 
 NFW · isotropic · Method II
-\({1.0 \times 10^{-7}}\)\({9.1 \times 10^{-11}}\)
-\({1.0 \times 10^{-7}}\)\({1.6 \times 10^{-10}}\)
-\({1.0 \times 10^{-7}}\)\({1.3 \times 10^{-10}}\)
-\({1.0 \times 10^{-7}}\)\({1.0 \times 10^{-10}}\)
-\({8.3 \times 10^{-7}}\)\({1.4 \times 10^{-10}}\)
+\({1.0 \times 10^{-7}}\)\({9.0 \times 10^{-11}}\)
+\({1.0 \times 10^{-7}}\)\({1.5 \times 10^{-10}}\)
+\({1.0 \times 10^{-7}}\)\({1.2 \times 10^{-10}}\)
+\({1.0 \times 10^{-7}}\)\({8.7 \times 10^{-11}}\)
+\({8.3 \times 10^{-7}}\)\({1.1 \times 10^{-10}}\)
 
 NFW · \({\beta_{\rm c} = -0.50}\) · Method I
-\({2.0 \times 10^{-7}}\)\({1.8 \times 10^{-11}}\)
-\({2.0 \times 10^{-7}}\)\({1.2 \times 10^{-11}}\)recorded
-\({2.0 \times 10^{-7}}\)\({1.5 \times 10^{-11}}\)
-\({2.0 \times 10^{-7}}\)\({2.5 \times 10^{-11}}\)
-\({2.2 \times 10^{-6}}\)\({4.6 \times 10^{-11}}\)recorded
+\({2.0 \times 10^{-7}}\)\({9.1 \times 10^{-12}}\)
+\({2.0 \times 10^{-7}}\)\({5.3 \times 10^{-12}}\)recorded
+\({2.0 \times 10^{-7}}\)\({9.3 \times 10^{-12}}\)
+\({2.0 \times 10^{-7}}\)\({1.2 \times 10^{-11}}\)
+\({2.2 \times 10^{-6}}\)\({2.3 \times 10^{-11}}\)recorded
 
 NFW · \({\beta_{\rm c} = -0.50}\) · Method II
 \({2.2 \times 10^{-7}}\)\({1.9 \times 10^{-9}}\)
-\({2.2 \times 10^{-7}}\)\({1.1 \times 10^{-9}}\)
+\({2.2 \times 10^{-7}}\)\({1.0 \times 10^{-9}}\)
 \({2.2 \times 10^{-7}}\)\({5.7 \times 10^{-10}}\)
-\({2.2 \times 10^{-7}}\)\({3.0 \times 10^{-10}}\)
-\({8.3 \times 10^{-7}}\)\({1.8 \times 10^{-10}}\)
+\({2.2 \times 10^{-7}}\)\({2.9 \times 10^{-10}}\)
+\({8.3 \times 10^{-7}}\)\({1.5 \times 10^{-10}}\)
 
 NFW · \({\beta_{\rm c} = 0.25}\) · Method I
-\({3.6 \times 10^{-8}}\)\({1.5 \times 10^{-12}}\)
-\({5.5 \times 10^{-8}}\)\({3.6 \times 10^{-12}}\)
-\({5.4 \times 10^{-8}}\)\({6.8 \times 10^{-12}}\)
-\({5.3 \times 10^{-8}}\)\({1.8 \times 10^{-11}}\)
-\({4.2 \times 10^{-7}}\)\({7.9 \times 10^{-11}}\)
+\({3.6 \times 10^{-8}}\)\({6.4 \times 10^{-13}}\)
+\({5.5 \times 10^{-8}}\)\({9.3 \times 10^{-13}}\)
+\({5.4 \times 10^{-8}}\)\({2.2 \times 10^{-12}}\)
+\({5.3 \times 10^{-8}}\)\({3.2 \times 10^{-12}}\)
+\({4.2 \times 10^{-7}}\)\({5.0 \times 10^{-12}}\)
 
 NFW · \({\beta_{\rm c} = 0.25}\) · Method II
 \({4.1 \times 10^{-8}}\)\({2.2 \times 10^{-9}}\)
-\({4.1 \times 10^{-8}}\)\({9.2 \times 10^{-10}}\)
-\({4.1 \times 10^{-8}}\)\({7.8 \times 10^{-10}}\)
-\({4.0 \times 10^{-8}}\)\({8.0 \times 10^{-10}}\)
-\({8.3 \times 10^{-7}}\)\({5.7 \times 10^{-10}}\)
+\({4.1 \times 10^{-8}}\)\({8.8 \times 10^{-10}}\)
+\({4.1 \times 10^{-8}}\)\({7.0 \times 10^{-10}}\)
+\({4.0 \times 10^{-8}}\)\({6.3 \times 10^{-10}}\)
+\({8.3 \times 10^{-7}}\)\({3.1 \times 10^{-10}}\)
 
 NFW · OM I \({R_{\rm a} = 10}\) · Method I
-\({1.0 \times 10^{-7}}\)\({2.3 \times 10^{-12}}\)recorded
-\({1.0 \times 10^{-7}}\)\({8.9 \times 10^{-12}}\)recorded
+\({1.0 \times 10^{-7}}\)\({8.4 \times 10^{-13}}\)recorded
+\({1.0 \times 10^{-7}}\)\({3.5 \times 10^{-12}}\)recorded
 errorUnphysicalModelError
 errorUnphysicalModelError
 errorUnphysicalModelError
 
 NFW · OM I \({R_{\rm a} = 10}\) · Method II
-\({1.0 \times 10^{-7}}\)\({3.3 \times 10^{-10}}\)
-\({1.0 \times 10^{-7}}\)\({2.8 \times 10^{-10}}\)
+\({1.0 \times 10^{-7}}\)\({3.1 \times 10^{-10}}\)
+\({1.0 \times 10^{-7}}\)\({2.3 \times 10^{-10}}\)
 \({1.0 \times 10^{-7}}\)\({5.8 \times 10^{-10}}\)
-\({1.0 \times 10^{-7}}\)\({6.8 \times 10^{-10}}\)
-\({8.3 \times 10^{-7}}\)\({5.2 \times 10^{-10}}\)
+\({1.0 \times 10^{-7}}\)\({6.4 \times 10^{-10}}\)
+\({8.3 \times 10^{-7}}\)\({4.3 \times 10^{-10}}\)
 
 NFW · OM II \({R_{\rm a} = 10}\) · Method I
-\({1.9 \times 10^{-7}}\)\({7.7 \times 10^{-11}}\)
+\({1.9 \times 10^{-7}}\)\({4.6 \times 10^{-11}}\)
 errorUnphysicalModelError
 errorUnphysicalModelError
 errorUnphysicalModelError
 errorUnphysicalModelError
 
 NFW · OM II \({R_{\rm a} = 10}\) · Method II
-\({1.0 \times 10^{-7}}\)\({2.7 \times 10^{-10}}\)
+\({1.0 \times 10^{-7}}\)\({2.5 \times 10^{-10}}\)
 errorInputError
 errorInputError
 errorInputError
 errorInputError
 
 NFW · COM I \({(\beta_{\rm c}, R_{\rm a}) = (-0.25, 10)}\) · Method I
-\({1.5 \times 10^{-7}}\)\({6.0 \times 10^{-12}}\)
-\({1.5 \times 10^{-7}}\)\({1.0 \times 10^{-11}}\)
+\({1.5 \times 10^{-7}}\)\({2.0 \times 10^{-12}}\)
+\({1.5 \times 10^{-7}}\)\({4.3 \times 10^{-12}}\)
 errorUnphysicalModelError
 errorUnphysicalModelError
 errorUnphysicalModelError
@@ -496,85 +497,85 @@ errorUnphysicalModelError
 NFW · COM I \({(\beta_{\rm c}, R_{\rm a}) = (-0.25, 10)}\) · Method II
 \({1.7 \times 10^{-7}}\)\({1.7 \times 10^{-9}}\)
 \({1.6 \times 10^{-7}}\)\({9.8 \times 10^{-10}}\)
+\({1.7 \times 10^{-7}}\)\({9.8 \times 10^{-10}}\)
 \({1.7 \times 10^{-7}}\)\({1.0 \times 10^{-9}}\)
-\({1.7 \times 10^{-7}}\)\({1.1 \times 10^{-9}}\)
-\({8.3 \times 10^{-7}}\)\({5.0 \times 10^{-10}}\)
+\({8.3 \times 10^{-7}}\)\({4.0 \times 10^{-10}}\)
 
 Hernquist · isotropic · Method I
-\({1.1 \times 10^{-8}}\)\({2.7 \times 10^{-12}}\)
-\({1.0 \times 10^{-7}}\)\({5.4 \times 10^{-12}}\)
-\({1.0 \times 10^{-7}}\)\({1.2 \times 10^{-11}}\)
-\({1.0 \times 10^{-7}}\)\({3.4 \times 10^{-11}}\)
-\({1.3 \times 10^{-6}}\)\({8.4 \times 10^{-11}}\)recorded
+\({1.1 \times 10^{-8}}\)\({7.2 \times 10^{-13}}\)
+\({1.0 \times 10^{-7}}\)\({1.1 \times 10^{-12}}\)
+\({1.0 \times 10^{-7}}\)\({3.2 \times 10^{-12}}\)
+\({1.0 \times 10^{-7}}\)\({8.2 \times 10^{-12}}\)
+\({1.3 \times 10^{-6}}\)\({1.2 \times 10^{-11}}\)recorded
 
 Hernquist · isotropic · Method II
-\({2.0 \times 10^{-8}}\)\({9.4 \times 10^{-11}}\)
+\({2.0 \times 10^{-8}}\)\({8.9 \times 10^{-11}}\)
+\({1.0 \times 10^{-7}}\)\({1.3 \times 10^{-10}}\)
 \({1.0 \times 10^{-7}}\)\({1.4 \times 10^{-10}}\)
-\({1.0 \times 10^{-7}}\)\({1.5 \times 10^{-10}}\)
-\({1.0 \times 10^{-7}}\)\({1.8 \times 10^{-10}}\)
-\({1.3 \times 10^{-6}}\)\({1.6 \times 10^{-10}}\)recorded
+\({1.0 \times 10^{-7}}\)\({1.6 \times 10^{-10}}\)
+\({1.3 \times 10^{-6}}\)\({1.3 \times 10^{-10}}\)recorded
 
 Hernquist · \({\beta_{\rm c} = -0.50}\) · Method I
-\({2.0 \times 10^{-7}}\)\({1.9 \times 10^{-11}}\)
-\({2.0 \times 10^{-7}}\)\({1.5 \times 10^{-11}}\)recorded
-\({2.0 \times 10^{-7}}\)\({2.0 \times 10^{-11}}\)
-\({2.0 \times 10^{-7}}\)\({2.8 \times 10^{-11}}\)
-\({2.7 \times 10^{-6}}\)\({5.0 \times 10^{-11}}\)recorded
+\({2.0 \times 10^{-7}}\)\({7.8 \times 10^{-12}}\)
+\({2.0 \times 10^{-7}}\)\({5.2 \times 10^{-12}}\)recorded
+\({2.0 \times 10^{-7}}\)\({8.6 \times 10^{-12}}\)
+\({2.0 \times 10^{-7}}\)\({1.8 \times 10^{-11}}\)
+\({2.7 \times 10^{-6}}\)\({2.6 \times 10^{-11}}\)recorded
 
 Hernquist · \({\beta_{\rm c} = -0.50}\) · Method II
 \({4.3 \times 10^{-8}}\)\({1.2 \times 10^{-9}}\)
-\({2.2 \times 10^{-7}}\)\({1.5 \times 10^{-9}}\)
+\({2.2 \times 10^{-7}}\)\({1.2 \times 10^{-9}}\)
 \({2.2 \times 10^{-7}}\)\({1.1 \times 10^{-9}}\)
 \({2.2 \times 10^{-7}}\)\({5.1 \times 10^{-10}}\)
-\({1.3 \times 10^{-6}}\)\({2.4 \times 10^{-10}}\)recorded
+\({1.3 \times 10^{-6}}\)\({2.3 \times 10^{-10}}\)recorded
 
 Hernquist · \({\beta_{\rm c} = 0.25}\) · Method I
-\({8.3 \times 10^{-9}}\)\({1.6 \times 10^{-12}}\)
-\({1.1 \times 10^{-8}}\)\({4.4 \times 10^{-12}}\)
-\({5.4 \times 10^{-8}}\)\({9.7 \times 10^{-12}}\)
-\({5.4 \times 10^{-8}}\)\({3.4 \times 10^{-11}}\)
-\({8.1 \times 10^{-7}}\)\({9.6 \times 10^{-11}}\)
+\({8.0 \times 10^{-9}}\)\({5.6 \times 10^{-13}}\)
+\({8.0 \times 10^{-9}}\)\({8.8 \times 10^{-13}}\)
+\({5.4 \times 10^{-8}}\)\({2.4 \times 10^{-12}}\)
+\({5.4 \times 10^{-8}}\)\({6.6 \times 10^{-12}}\)
+\({8.1 \times 10^{-7}}\)\({1.0 \times 10^{-11}}\)
 
 Hernquist · \({\beta_{\rm c} = 0.25}\) · Method II
 \({3.2 \times 10^{-8}}\)\({2.9 \times 10^{-9}}\)
-\({4.1 \times 10^{-8}}\)\({1.8 \times 10^{-9}}\)
-\({4.0 \times 10^{-8}}\)\({9.8 \times 10^{-10}}\)
-\({5.2 \times 10^{-8}}\)\({1.2 \times 10^{-9}}\)
-\({1.3 \times 10^{-6}}\)\({7.9 \times 10^{-10}}\)recorded
+\({4.1 \times 10^{-8}}\)\({1.7 \times 10^{-9}}\)
+\({4.0 \times 10^{-8}}\)\({8.8 \times 10^{-10}}\)
+\({5.2 \times 10^{-8}}\)\({1.0 \times 10^{-9}}\)
+\({1.3 \times 10^{-6}}\)\({5.2 \times 10^{-10}}\)recorded
 
 Hernquist · OM I \({R_{\rm a} = 10}\) · Method I
-\({1.1 \times 10^{-8}}\)\({2.7 \times 10^{-12}}\)recorded
-\({1.0 \times 10^{-7}}\)\({5.5 \times 10^{-12}}\)recorded
-\({1.0 \times 10^{-7}}\)\({1.2 \times 10^{-11}}\)recorded
-\({1.0 \times 10^{-7}}\)\({3.0 \times 10^{-11}}\)recorded
+\({1.1 \times 10^{-8}}\)\({7.2 \times 10^{-13}}\)recorded
+\({1.0 \times 10^{-7}}\)\({1.1 \times 10^{-12}}\)recorded
+\({1.0 \times 10^{-7}}\)\({3.0 \times 10^{-12}}\)recorded
+\({1.0 \times 10^{-7}}\)\({1.1 \times 10^{-12}}\)recorded
 errorUnphysicalModelError
 
 Hernquist · OM I \({R_{\rm a} = 10}\) · Method II
-\({2.0 \times 10^{-8}}\)\({5.8 \times 10^{-11}}\)
-\({1.0 \times 10^{-7}}\)\({1.2 \times 10^{-10}}\)
-\({1.0 \times 10^{-7}}\)\({1.7 \times 10^{-10}}\)
-\({1.0 \times 10^{-7}}\)\({4.3 \times 10^{-10}}\)
-\({1.3 \times 10^{-6}}\)\({3.5 \times 10^{-10}}\)recorded
+\({2.0 \times 10^{-8}}\)\({4.9 \times 10^{-11}}\)
+\({1.0 \times 10^{-7}}\)\({1.1 \times 10^{-10}}\)
+\({1.0 \times 10^{-7}}\)\({1.6 \times 10^{-10}}\)
+\({1.0 \times 10^{-7}}\)\({3.9 \times 10^{-10}}\)
+\({1.3 \times 10^{-6}}\)\({3.1 \times 10^{-10}}\)recorded
 
 Hernquist · OM II \({R_{\rm a} = 10}\) · Method I
-\({1.9 \times 10^{-7}}\)\({7.9 \times 10^{-11}}\)
-\({1.8 \times 10^{-7}}\)\({1.0 \times 10^{-10}}\)
+\({1.9 \times 10^{-7}}\)\({4.4 \times 10^{-11}}\)
+\({1.8 \times 10^{-7}}\)\({6.2 \times 10^{-11}}\)
 errorUnphysicalModelError
 errorUnphysicalModelError
 errorUnphysicalModelError
 
 Hernquist · OM II \({R_{\rm a} = 10}\) · Method II
-\({2.0 \times 10^{-8}}\)\({3.4 \times 10^{-10}}\)
-\({1.0 \times 10^{-7}}\)\({4.3 \times 10^{-10}}\)
+\({2.0 \times 10^{-8}}\)\({3.2 \times 10^{-10}}\)
+\({1.0 \times 10^{-7}}\)\({3.7 \times 10^{-10}}\)
 errorInputError
 errorInputError
 errorInputError
 
 Hernquist · COM I \({(\beta_{\rm c}, R_{\rm a}) = (-0.25, 10)}\) · Method I
-\({1.6 \times 10^{-7}}\)\({5.7 \times 10^{-12}}\)
-\({1.6 \times 10^{-7}}\)\({7.3 \times 10^{-12}}\)
-\({1.5 \times 10^{-7}}\)\({2.3 \times 10^{-11}}\)
-\({1.5 \times 10^{-7}}\)\({3.1 \times 10^{-11}}\)
+\({1.6 \times 10^{-7}}\)\({1.5 \times 10^{-12}}\)
+\({1.6 \times 10^{-7}}\)\({2.3 \times 10^{-12}}\)
+\({1.5 \times 10^{-7}}\)\({8.6 \times 10^{-12}}\)
+\({1.5 \times 10^{-7}}\)\({5.0 \times 10^{-14}}\)
 errorUnphysicalModelError
 
 Hernquist · COM I \({(\beta_{\rm c}, R_{\rm a}) = (-0.25, 10)}\) · Method II
@@ -585,32 +586,32 @@ Hernquist · COM I \({(\beta_{\rm c}, R_{\rm a}) = (-0.25, 10)}\) · Method II
 \({1.3 \times 10^{-6}}\)\({1.1 \times 10^{-9}}\)recorded
 
 cored \({(\gamma = 0, \beta = 4)}\) · isotropic · Method I
-\({2.3 \times 10^{-3}}\)\({4.6 \times 10^{-12}}\)warned
-\({1.8 \times 10^{-4}}\)\({7.9 \times 10^{-12}}\)warned
-\({5.2 \times 10^{-6}}\)\({1.6 \times 10^{-11}}\)recorded
-\({9.3 \times 10^{-8}}\)\({4.2 \times 10^{-11}}\)
-\({1.3 \times 10^{-6}}\)\({8.5 \times 10^{-11}}\)recorded
+\({2.3 \times 10^{-3}}\)\({7.9 \times 10^{-13}}\)warned
+\({1.8 \times 10^{-4}}\)\({1.5 \times 10^{-12}}\)warned
+\({5.2 \times 10^{-6}}\)\({5.2 \times 10^{-12}}\)recorded
+\({9.3 \times 10^{-8}}\)\({1.1 \times 10^{-11}}\)
+\({1.3 \times 10^{-6}}\)\({1.3 \times 10^{-11}}\)recorded
 
 cored \({(\gamma = 0, \beta = 4)}\) · isotropic · Method II
-\({2.3 \times 10^{-3}}\)\({1.1 \times 10^{-10}}\)warned
-\({1.8 \times 10^{-4}}\)\({1.7 \times 10^{-10}}\)warned
+\({2.3 \times 10^{-3}}\)\({1.0 \times 10^{-10}}\)warned
+\({1.8 \times 10^{-4}}\)\({1.6 \times 10^{-10}}\)warned
 \({5.2 \times 10^{-6}}\)\({1.8 \times 10^{-10}}\)recorded
-\({9.6 \times 10^{-8}}\)\({2.2 \times 10^{-10}}\)
-\({1.3 \times 10^{-6}}\)\({1.8 \times 10^{-10}}\)recorded
+\({9.6 \times 10^{-8}}\)\({1.9 \times 10^{-10}}\)
+\({1.3 \times 10^{-6}}\)\({1.4 \times 10^{-10}}\)recorded
 
 cored \({(\gamma = 0, \beta = 4)}\) · \({\beta_{\rm c} = -0.50}\) · Method I
-\({1.4 \times 10^{-3}}\)\({2.5 \times 10^{-11}}\)warned
-\({5.4 \times 10^{-5}}\)\({2.2 \times 10^{-11}}\)recorded
-\({6.9 \times 10^{-7}}\)\({2.2 \times 10^{-11}}\)
-\({1.1 \times 10^{-7}}\)\({4.1 \times 10^{-11}}\)
-\({2.7 \times 10^{-6}}\)\({7.4 \times 10^{-11}}\)recorded
+\({1.4 \times 10^{-3}}\)\({1.2 \times 10^{-11}}\)warned
+\({5.4 \times 10^{-5}}\)\({6.7 \times 10^{-12}}\)recorded
+\({6.9 \times 10^{-7}}\)\({1.1 \times 10^{-11}}\)
+\({1.1 \times 10^{-7}}\)\({2.1 \times 10^{-11}}\)
+\({2.7 \times 10^{-6}}\)\({2.9 \times 10^{-11}}\)recorded
 
 cored \({(\gamma = 0, \beta = 4)}\) · \({\beta_{\rm c} = -0.50}\) · Method II
 errorAccuracyError
 errorAccuracyError
 \({1.4 \times 10^{-4}}\)\({7.5 \times 10^{-10}}\)warned
 \({2.5 \times 10^{-6}}\)\({3.8 \times 10^{-10}}\)recorded
-\({1.3 \times 10^{-6}}\)\({2.2 \times 10^{-10}}\)recorded
+\({1.3 \times 10^{-6}}\)\({2.0 \times 10^{-10}}\)recorded
 
 cored \({(\gamma = 0, \beta = 4)}\) · \({\beta_{\rm c} = 0.25}\) · Method I
 errorUnphysicalModelError
@@ -627,130 +628,130 @@ errorUnphysicalModelError
 errorUnphysicalModelError
 
 cored \({(\gamma = 0, \beta = 4)}\) · OM I \({R_{\rm a} = 10}\) · Method I
-\({2.3 \times 10^{-3}}\)\({4.6 \times 10^{-12}}\)warned
-\({2.2 \times 10^{-4}}\)\({7.9 \times 10^{-12}}\)warned
-\({2.9 \times 10^{-5}}\)\({1.2 \times 10^{-11}}\)recorded
+\({2.3 \times 10^{-3}}\)\({8.0 \times 10^{-13}}\)warned
+\({2.2 \times 10^{-4}}\)\({1.5 \times 10^{-12}}\)warned
+\({2.9 \times 10^{-5}}\)\({3.2 \times 10^{-12}}\)recorded
 errorUnphysicalModelError
 errorUnphysicalModelError
 
 cored \({(\gamma = 0, \beta = 4)}\) · OM I \({R_{\rm a} = 10}\) · Method II
-\({2.3 \times 10^{-3}}\)\({4.3 \times 10^{-10}}\)warned
-\({1.8 \times 10^{-4}}\)\({6.1 \times 10^{-10}}\)warned
-\({5.2 \times 10^{-6}}\)\({4.1 \times 10^{-10}}\)recorded
-\({9.6 \times 10^{-8}}\)\({1.0 \times 10^{-9}}\)
-\({1.3 \times 10^{-6}}\)\({4.6 \times 10^{-10}}\)recorded
+\({2.3 \times 10^{-3}}\)\({4.2 \times 10^{-10}}\)warned
+\({1.8 \times 10^{-4}}\)\({5.8 \times 10^{-10}}\)warned
+\({5.2 \times 10^{-6}}\)\({3.9 \times 10^{-10}}\)recorded
+\({9.6 \times 10^{-8}}\)\({9.6 \times 10^{-10}}\)
+\({1.3 \times 10^{-6}}\)\({3.8 \times 10^{-10}}\)recorded
 
 cored \({(\gamma = 0, \beta = 4)}\) · OM II \({R_{\rm a} = 10}\) · Method I
-\({2.2 \times 10^{-3}}\)\({1.0 \times 10^{-10}}\)warned
+\({2.2 \times 10^{-3}}\)\({5.9 \times 10^{-11}}\)warned
 errorUnphysicalModelError
 errorUnphysicalModelError
 errorUnphysicalModelError
 errorUnphysicalModelError
 
 cored \({(\gamma = 0, \beta = 4)}\) · OM II \({R_{\rm a} = 10}\) · Method II
-\({2.3 \times 10^{-3}}\)\({7.1 \times 10^{-10}}\)warned
+\({2.3 \times 10^{-3}}\)\({6.8 \times 10^{-10}}\)warned
 errorInputError
 errorInputError
 errorInputError
 errorInputError
 
 cored \({(\gamma = 0, \beta = 4)}\) · COM I \({(\beta_{\rm c}, R_{\rm a}) = (-0.25, 10)}\) · Method I
-\({1.0 \times 10^{-2}}\)\({8.0 \times 10^{-12}}\)warned
-\({7.2 \times 10^{-4}}\)\({1.2 \times 10^{-11}}\)warned
-\({8.1 \times 10^{-5}}\)\({4.7 \times 10^{-11}}\)recorded
+\({1.0 \times 10^{-2}}\)\({1.7 \times 10^{-12}}\)warned
+\({7.2 \times 10^{-4}}\)\({4.3 \times 10^{-12}}\)warned
+\({8.1 \times 10^{-5}}\)\({2.2 \times 10^{-11}}\)recorded
 errorUnphysicalModelError
 errorUnphysicalModelError
 
 cored \({(\gamma = 0, \beta = 4)}\) · COM I \({(\beta_{\rm c}, R_{\rm a}) = (-0.25, 10)}\) · Method II
 errorAccuracyError
 \({2.3 \times 10^{-3}}\)\({1.1 \times 10^{-9}}\)warned
-\({6.8 \times 10^{-5}}\)\({9.0 \times 10^{-10}}\)warned
-\({1.2 \times 10^{-6}}\)\({8.8 \times 10^{-10}}\)recorded
-\({1.3 \times 10^{-6}}\)\({8.2 \times 10^{-10}}\)recorded
+\({6.8 \times 10^{-5}}\)\({8.9 \times 10^{-10}}\)warned
+\({1.2 \times 10^{-6}}\)\({8.5 \times 10^{-10}}\)recorded
+\({1.3 \times 10^{-6}}\)\({7.9 \times 10^{-10}}\)recorded
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · isotropic · Method I
-\({9.3 \times 10^{-9}}\)\({3.8 \times 10^{-12}}\)
-\({3.0 \times 10^{-7}}\)\({3.5 \times 10^{-12}}\)
-\({3.0 \times 10^{-7}}\)\({1.2 \times 10^{-11}}\)
-\({3.0 \times 10^{-7}}\)\({3.8 \times 10^{-11}}\)
-\({1.3 \times 10^{-6}}\)\({9.3 \times 10^{-11}}\)recorded
+\({9.3 \times 10^{-9}}\)\({6.4 \times 10^{-13}}\)
+\({3.0 \times 10^{-7}}\)\({8.2 \times 10^{-13}}\)
+\({3.0 \times 10^{-7}}\)\({2.5 \times 10^{-12}}\)
+\({3.0 \times 10^{-7}}\)\({7.7 \times 10^{-12}}\)
+\({1.3 \times 10^{-6}}\)\({1.3 \times 10^{-11}}\)recorded
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · isotropic · Method II
-\({4.9 \times 10^{-8}}\)\({1.4 \times 10^{-10}}\)
-\({3.0 \times 10^{-7}}\)\({1.1 \times 10^{-10}}\)
+\({4.9 \times 10^{-8}}\)\({1.2 \times 10^{-10}}\)
+\({3.0 \times 10^{-7}}\)\({1.0 \times 10^{-10}}\)
+\({3.0 \times 10^{-7}}\)\({1.2 \times 10^{-10}}\)
 \({3.0 \times 10^{-7}}\)\({1.3 \times 10^{-10}}\)
-\({3.0 \times 10^{-7}}\)\({1.6 \times 10^{-10}}\)
-\({1.3 \times 10^{-6}}\)\({1.7 \times 10^{-10}}\)recorded
+\({1.3 \times 10^{-6}}\)\({1.4 \times 10^{-10}}\)recorded
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · \({\beta_{\rm c} = -0.50}\) · Method I
-\({5.1 \times 10^{-7}}\)\({3.2 \times 10^{-11}}\)
-\({4.9 \times 10^{-7}}\)\({1.3 \times 10^{-11}}\)recorded
-\({4.9 \times 10^{-7}}\)\({2.1 \times 10^{-11}}\)
-\({4.9 \times 10^{-7}}\)\({4.4 \times 10^{-11}}\)
-\({2.7 \times 10^{-6}}\)\({8.0 \times 10^{-11}}\)recorded
+\({5.1 \times 10^{-7}}\)\({1.6 \times 10^{-11}}\)
+\({4.9 \times 10^{-7}}\)\({4.3 \times 10^{-12}}\)recorded
+\({4.9 \times 10^{-7}}\)\({8.4 \times 10^{-12}}\)
+\({4.9 \times 10^{-7}}\)\({1.9 \times 10^{-11}}\)
+\({2.7 \times 10^{-6}}\)\({3.3 \times 10^{-11}}\)recorded
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · \({\beta_{\rm c} = -0.50}\) · Method II
 \({3.8 \times 10^{-8}}\)\({8.1 \times 10^{-10}}\)
 \({5.1 \times 10^{-7}}\)\({8.0 \times 10^{-10}}\)
 \({5.1 \times 10^{-7}}\)\({1.7 \times 10^{-9}}\)
 \({5.1 \times 10^{-7}}\)\({9.4 \times 10^{-10}}\)
-\({1.3 \times 10^{-6}}\)\({3.5 \times 10^{-10}}\)recorded
+\({1.3 \times 10^{-6}}\)\({3.2 \times 10^{-10}}\)recorded
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · \({\beta_{\rm c} = 0.25}\) · Method I
-\({8.3 \times 10^{-9}}\)\({3.2 \times 10^{-12}}\)
-\({2.1 \times 10^{-7}}\)\({3.0 \times 10^{-12}}\)
-\({2.0 \times 10^{-7}}\)\({1.1 \times 10^{-11}}\)
-\({2.0 \times 10^{-7}}\)\({3.9 \times 10^{-11}}\)
-\({8.1 \times 10^{-7}}\)\({1.1 \times 10^{-10}}\)
+\({8.3 \times 10^{-9}}\)\({5.5 \times 10^{-13}}\)
+\({2.1 \times 10^{-7}}\)\({6.7 \times 10^{-13}}\)
+\({2.0 \times 10^{-7}}\)\({2.1 \times 10^{-12}}\)
+\({2.0 \times 10^{-7}}\)\({6.6 \times 10^{-12}}\)
+\({8.1 \times 10^{-7}}\)\({1.1 \times 10^{-11}}\)
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · \({\beta_{\rm c} = 0.25}\) · Method II
-\({7.0 \times 10^{-8}}\)\({2.4 \times 10^{-9}}\)
+\({7.0 \times 10^{-8}}\)\({2.2 \times 10^{-9}}\)
 \({1.9 \times 10^{-7}}\)\({2.2 \times 10^{-9}}\)
-\({1.9 \times 10^{-7}}\)\({9.1 \times 10^{-10}}\)
-\({1.9 \times 10^{-7}}\)\({1.1 \times 10^{-9}}\)
-\({1.3 \times 10^{-6}}\)\({7.5 \times 10^{-10}}\)recorded
+\({1.9 \times 10^{-7}}\)\({7.8 \times 10^{-10}}\)
+\({1.9 \times 10^{-7}}\)\({9.6 \times 10^{-10}}\)
+\({1.3 \times 10^{-6}}\)\({4.6 \times 10^{-10}}\)recorded
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · OM I \({R_{\rm a} = 10}\) · Method I
-\({9.3 \times 10^{-9}}\)\({4.0 \times 10^{-12}}\)
-\({3.0 \times 10^{-7}}\)\({3.6 \times 10^{-12}}\)
-\({3.0 \times 10^{-7}}\)\({1.2 \times 10^{-11}}\)
-\({3.0 \times 10^{-7}}\)\({3.3 \times 10^{-11}}\)
+\({9.3 \times 10^{-9}}\)\({6.8 \times 10^{-13}}\)
+\({3.0 \times 10^{-7}}\)\({8.3 \times 10^{-13}}\)
+\({3.0 \times 10^{-7}}\)\({2.6 \times 10^{-12}}\)
+\({3.0 \times 10^{-7}}\)\({3.3 \times 10^{-12}}\)
 errorUnphysicalModelError
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · OM I \({R_{\rm a} = 10}\) · Method II
-\({4.9 \times 10^{-8}}\)\({1.4 \times 10^{-10}}\)
-\({3.0 \times 10^{-7}}\)\({9.2 \times 10^{-11}}\)
-\({3.0 \times 10^{-7}}\)\({1.5 \times 10^{-10}}\)
-\({3.0 \times 10^{-7}}\)\({2.7 \times 10^{-10}}\)
-\({1.3 \times 10^{-6}}\)\({2.8 \times 10^{-10}}\)recorded
+\({4.9 \times 10^{-8}}\)\({1.3 \times 10^{-10}}\)
+\({3.0 \times 10^{-7}}\)\({8.4 \times 10^{-11}}\)
+\({3.0 \times 10^{-7}}\)\({1.4 \times 10^{-10}}\)
+\({3.0 \times 10^{-7}}\)\({2.2 \times 10^{-10}}\)
+\({1.3 \times 10^{-6}}\)\({2.3 \times 10^{-10}}\)recorded
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · OM II \({R_{\rm a} = 10}\) · Method I
-\({1.3 \times 10^{-6}}\)\({8.5 \times 10^{-11}}\)
-\({1.3 \times 10^{-6}}\)\({7.0 \times 10^{-11}}\)
+\({1.3 \times 10^{-6}}\)\({4.9 \times 10^{-11}}\)
+\({1.3 \times 10^{-6}}\)\({2.9 \times 10^{-11}}\)
 errorUnphysicalModelError
 errorUnphysicalModelError
 errorUnphysicalModelError
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · OM II \({R_{\rm a} = 10}\) · Method II
-\({4.9 \times 10^{-8}}\)\({3.2 \times 10^{-10}}\)
-\({3.0 \times 10^{-7}}\)\({3.4 \times 10^{-10}}\)
+\({4.9 \times 10^{-8}}\)\({2.9 \times 10^{-10}}\)
+\({3.0 \times 10^{-7}}\)\({3.2 \times 10^{-10}}\)
 errorInputError
 errorInputError
 errorInputError
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · COM I \({(\beta_{\rm c}, R_{\rm a}) = (-0.25, 10)}\) · Method I
-\({4.2 \times 10^{-7}}\)\({5.6 \times 10^{-12}}\)
-\({4.0 \times 10^{-7}}\)\({4.0 \times 10^{-12}}\)
-\({4.0 \times 10^{-7}}\)\({1.4 \times 10^{-11}}\)
-\({4.0 \times 10^{-7}}\)\({3.6 \times 10^{-11}}\)
+\({4.2 \times 10^{-7}}\)\({1.3 \times 10^{-12}}\)
+\({4.0 \times 10^{-7}}\)\({1.1 \times 10^{-12}}\)
+\({4.0 \times 10^{-7}}\)\({3.3 \times 10^{-12}}\)
+\({4.0 \times 10^{-7}}\)\({5.8 \times 10^{-12}}\)
 errorUnphysicalModelError
 
 steep \({(\gamma = 1.5, \beta = 4)}\) · COM I \({(\beta_{\rm c}, R_{\rm a}) = (-0.25, 10)}\) · Method II
 \({2.4 \times 10^{-8}}\)\({1.8 \times 10^{-9}}\)
 \({4.1 \times 10^{-7}}\)\({1.9 \times 10^{-9}}\)
 \({4.1 \times 10^{-7}}\)\({1.5 \times 10^{-9}}\)
-\({4.1 \times 10^{-7}}\)\({9.8 \times 10^{-10}}\)
-\({1.3 \times 10^{-6}}\)\({4.6 \times 10^{-10}}\)recorded
+\({4.1 \times 10^{-7}}\)\({9.7 \times 10^{-10}}\)
+\({1.3 \times 10^{-6}}\)\({3.5 \times 10^{-10}}\)recorded
 
 ## Limiting cases
 
@@ -766,30 +767,30 @@ OM I \({R_{\rm a} = 0.3}\) \({\mathcal{K}_{\rm t} = 0.01}\)
 
 \({(\gamma, \beta) = (0, 4)}\)
 \({9.6 \times 10^{-10}}\)\({1.2 \times 10^{-11}}\)
-\({3.3 \times 10^{-9}}\)\({5.3 \times 10^{-12}}\)
-\({6.1 \times 10^{-9}}\)\({1.8 \times 10^{-12}}\)
+\({3.1 \times 10^{-9}}\)\({4.6 \times 10^{-12}}\)
+\({6.1 \times 10^{-9}}\)\({7.7 \times 10^{-13}}\)
 \({9.2 \times 10^{-9}}\)\({8.2 \times 10^{-14}}\)
 excluded
 errorUnphysicalModelError
-\({2.1 \times 10^{-4}}\)\({2.2 \times 10^{-11}}\)warned
+\({2.1 \times 10^{-4}}\)\({7.1 \times 10^{-12}}\)warned
 
 \({(\gamma, \beta) = (0.5, 4)}\)
 \({5.4 \times 10^{-10}}\)\({5.0 \times 10^{-12}}\)
-\({5.7 \times 10^{-9}}\)\({4.9 \times 10^{-12}}\)
-\({3.9 \times 10^{-9}}\)\({1.0 \times 10^{-11}}\)
+\({5.1 \times 10^{-9}}\)\({3.2 \times 10^{-12}}\)
+\({1.7 \times 10^{-9}}\)\({5.2 \times 10^{-12}}\)
 \({1.6 \times 10^{-10}}\)\({7.0 \times 10^{-14}}\)
 excluded
 errorUnphysicalModelError
-\({1.0 \times 10^{-7}}\)\({1.7 \times 10^{-11}}\)
+\({1.0 \times 10^{-7}}\)\({7.4 \times 10^{-12}}\)
 
 \({(\gamma, \beta) = (1, 4)}\)
 \({1.7 \times 10^{-14}}\)\({2.8 \times 10^{-15}}\)
-\({8.7 \times 10^{-10}}\)\({3.4 \times 10^{-12}}\)
-\({3.0 \times 10^{-9}}\)\({2.6 \times 10^{-11}}\)recorded
+\({8.7 \times 10^{-10}}\)\({3.2 \times 10^{-12}}\)
+\({3.0 \times 10^{-9}}\)\({3.0 \times 10^{-11}}\)recorded
 \({1.3 \times 10^{-10}}\)\({1.6 \times 10^{-13}}\)
 excluded
 errorUnphysicalModelError
-\({2.0 \times 10^{-7}}\)\({1.5 \times 10^{-11}}\)recorded
+\({2.0 \times 10^{-7}}\)\({4.1 \times 10^{-12}}\)recorded
 
 \({(\gamma, \beta) = (1.5, 4)}\)
 \({8.2 \times 10^{-11}}\)\({1.4 \times 10^{-12}}\)
@@ -798,7 +799,7 @@ errorUnphysicalModelError
 \({2.4 \times 10^{-10}}\)\({1.2 \times 10^{-13}}\)
 \({8.2 \times 10^{-11}}\)\({1.4 \times 10^{-12}}\)
 errorUnphysicalModelError
-\({4.9 \times 10^{-7}}\)\({1.7 \times 10^{-11}}\)recorded
+\({4.9 \times 10^{-7}}\)\({5.1 \times 10^{-12}}\)recorded
 
 \({(\gamma, \beta) = (1.9, 4)}\)
 \({4.0 \times 10^{-10}}\)\({2.2 \times 10^{-11}}\)
@@ -820,12 +821,12 @@ errorInputError
 
 Plummer \({(\alpha = 2, \beta = 5, \gamma = 0)}\)
 \({2.3 \times 10^{-9}}\)\({9.2 \times 10^{-15}}\)
-\({3.0 \times 10^{-9}}\)\({5.9 \times 10^{-12}}\)
-\({4.4 \times 10^{-9}}\)\({2.2 \times 10^{-12}}\)
+\({2.6 \times 10^{-9}}\)\({5.3 \times 10^{-12}}\)
+\({4.4 \times 10^{-9}}\)\({1.1 \times 10^{-12}}\)
 \({7.9 \times 10^{-11}}\)\({1.7 \times 10^{-14}}\)
 excluded
 errorUnphysicalModelError
-\({9.7 \times 10^{-3}}\)\({3.0 \times 10^{-11}}\)warned
+\({9.7 \times 10^{-3}}\)\({5.4 \times 10^{-12}}\)warned
 
 \({(\gamma, \beta) = (2, 4)}\)
 errorInputError
@@ -847,13 +848,13 @@ errorInputError
 
 ## The downloadable files
 
-The grid of ver. 1.0.1 is published as three files, each of which opens with a comment block that repeats the definitions below (`#` lines, which `pandas.read_csv(path, comment='#')` skips):
+The grid of ver. 1.0.2 is published as three files, each of which opens with a comment block that repeats the definitions below (`#` lines, which `pandas.read_csv(path, comment='#')` skips):
 
-- [`grid_default.csv`](https://pianistpy.com/docs/_downloads/d367143ce8e9eae32c3df074fa144d07/grid_default.csv): the grid with the default settings level. One row is one model of the grid.
+- [`grid_default.csv`](https://pianistpy.com/docs/_downloads/7e2249302ef4e685368f26aba5024aaa/grid_default.csv): the grid with the default settings level. One row is one model of the grid.
 
-- [`grid_quick.csv`](https://pianistpy.com/docs/_downloads/0ea304e87b6e196b831110ea806b3c15/grid_quick.csv): the same grid with the quick settings level, in the same columns.
+- [`grid_quick.csv`](https://pianistpy.com/docs/_downloads/33c73ed54916b5a7877c0deb55faaa0d/grid_quick.csv): the same grid with the quick settings level, in the same columns.
 
-- [`members.csv`](https://pianistpy.com/docs/_downloads/d050650524a9eaecfb395fbbcda64c49/members.csv): the list of the grid’s models with the place of each in the tables above and the outcome the grid expects of it. One row is one model.
+- [`members.csv`](https://pianistpy.com/docs/_downloads/684c8eb7a442a4acf7c15e3672c814cc/members.csv): the list of the grid’s models with the place of each in the tables above and the outcome the grid expects of it. One row is one model.
 
 The columns of the grid files, in their order:
 
@@ -891,10 +892,10 @@ the truncation value as a fraction of the central potential; blank for an untrun
 for a Method II model, the Method I model whose truncated density it is built on (its profile, anisotropy model and truncation value); blank otherwise
 
 `expected outcome`
-what the grid expects of the model: “value” (a result is served), “value: not physical” (a result is served for a model that is not a physical equilibrium), “value: the Method I model’s DF within \(10^{-6}\), read by the package’s rule” (a Method II model whose distribution function equals its Method I model’s), or a refusal with the error the package raises (its kind, then the opening words of its message)
+what the grid expects of the model: “value” (a result is served), “value: not physical” (a result is served for a model whose distribution function is negative or not monotonic somewhere), “value: the Method I model’s DF within \(10^{-6}\), read by the package’s rule” (a Method II model whose distribution function equals its Method I model’s), or a refusal with the error the package raises (its kind, then the opening words of its message)
 
 `physical`
-whether the model is a physical equilibrium by the grid’s own criteria: True, False, or blank where the model is refused before the criteria apply; a result can be served for a model that is not physical
+whether the model’s distribution function is non-negative and monotonic by the grid’s own criteria: True, False, or blank where the model is refused before the criteria apply; a result can be served for a model that is not physical
 
 `outcome`
 what the package did: “value” (the model was computed and the error of the density computed back from its distribution function measured); “refused: the package’s tier (checks)” (the model was computed and its validation report is in the tier refused, with the checks beyond \(10^{-2}\) listed); “refusal: <error>: <message>” (the package raised that error; no model exists)

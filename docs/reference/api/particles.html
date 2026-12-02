@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Particles &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Particles &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../../_static/documentation_options.js?v=09c18862"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -117,7 +117,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -505,8 +505,8 @@ radius of the sampling.</p></li>
 <dt class="field-even">Variables<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
 <li><p><strong>validation</strong> (<a class="reference internal" href="validation#pianistpy.validation.ValidationReport" title="pianistpy.validation.ValidationReport"><em>ValidationReport</em></a>) – The report of the sampler: the velocity table’s checks <code class="docutils literal notranslate"><span class="pre">row_error</span></code> and
-<code class="docutils literal notranslate"><span class="pre">polish_residual</span></code>, and the model’s own report as the parent
-report. The report’s tier is the band of the largest relative error:
+<code class="docutils literal notranslate"><span class="pre">polish_residual</span></code>, and the level of the model’s own report as
+<cite>parents_level</cite>. The report’s tier is the band of the largest relative error:
 <code class="docutils literal notranslate"><span class="pre">&quot;silent&quot;</span></code> at or below <span class="nobr"><span class="math notranslate nohighlight">\(10^{-6}\)</span>,</span> <code class="docutils literal notranslate"><span class="pre">&quot;recorded&quot;</span></code> above
 <span class="math notranslate nohighlight">\(10^{-6}\)</span> and at or below <span class="nobr"><span class="math notranslate nohighlight">\(10^{-4}\)</span>,</span> <code class="docutils literal notranslate"><span class="pre">&quot;warned&quot;</span></code> above
 <span class="math notranslate nohighlight">\(10^{-4}\)</span> and at or below <span class="nobr"><span class="math notranslate nohighlight">\(10^{-2}\)</span>,</span> and <code class="docutils literal notranslate"><span class="pre">&quot;refused&quot;</span></code>
@@ -767,14 +767,14 @@ package exception for a superposed <cite>model</cite> and a valid <cite>k</cite>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">pianistpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pp</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">pianistpy.particles</span><span class="w"> </span><span class="kn">import</span> <span class="n">component_view</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">parent</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">method_1</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">pp</span><span class="o">.</span><span class="n">Component</span><span class="p">(</span><span class="n">pp</span><span class="o">.</span><span class="n">DoublePowerLaw</span><span class="o">.</span><span class="n">hernquist</span><span class="p">()),</span> <span class="n">pp</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(</span><span class="n">k_t</span><span class="o">=</span><span class="mf">0.05</span><span class="p">)</span>
 <span class="gp">... </span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">children</span> <span class="o">=</span> <span class="p">[</span>
-<span class="gp">... </span>    <span class="n">pp</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">pp</span><span class="o">.</span><span class="n">Component</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">profile</span><span class="p">,</span> <span class="n">pp</span><span class="o">.</span><span class="n">Anisotropy</span><span class="p">(</span><span class="n">beta_c</span><span class="o">=</span><span class="n">beta_c</span><span class="p">)))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">method_2</span> <span class="o">=</span> <span class="p">[</span>
+<span class="gp">... </span>    <span class="n">pp</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">pp</span><span class="o">.</span><span class="n">Component</span><span class="p">(</span><span class="n">method_1</span><span class="o">.</span><span class="n">profile</span><span class="p">,</span> <span class="n">pp</span><span class="o">.</span><span class="n">Anisotropy</span><span class="p">(</span><span class="n">beta_c</span><span class="o">=</span><span class="n">beta_c</span><span class="p">)))</span>
 <span class="gp">... </span>    <span class="k">for</span> <span class="n">beta_c</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)</span>
 <span class="gp">... </span><span class="p">]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">composite</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">superpose</span><span class="p">({</span><span class="n">children</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">children</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span> <span class="mf">0.5</span><span class="p">})</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">composite</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">superpose</span><span class="p">({</span><span class="n">method_2</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">method_2</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span> <span class="mf">0.5</span><span class="p">})</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">view</span> <span class="o">=</span> <span class="n">component_view</span><span class="p">(</span><span class="n">composite</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">composite</span><span class="o">.</span><span class="n">components</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">view</span><span class="o">.</span><span class="n">components</span><span class="p">)</span>
 <span class="go">(2, 1)</span>

@@ -53,10 +53,11 @@ A model is a sequence of components that share one total potential. A
 model of one component is a sequence of length one. compute_df and
 solve accept a model of one component.
 
-A component whose profile is the TruncatedProfile of another model
-(`parent.profile`) is Method II of [Chiang+(2026d)](https://arxiv.org/abs/2610.28758). The Method II
-component has the density of the parent model in the parent model’s
-potential, with the component’s own anisotropy.
+A component whose profile is the TruncatedProfile of another model,
+the Method I model (`method_i.profile`), belongs to Method II of
+[Chiang+(2026d)](https://arxiv.org/abs/2610.28758). The Method II component has the density of the Method I
+model in the Method I model’s potential, with the component’s own
+anisotropy.
 
 Parameters:
 
@@ -223,8 +224,8 @@ relative potential equals each value.
 table.
 
 - **k_t_min** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Lowest admissible truncation value \(\mathcal{K}_{\rm t}\), in
-internal units. `k_t_min` is zero where every untruncated DF is a
-valid equilibrium as it stands (is_physical). Otherwise
+internal units. `k_t_min` is zero where every untruncated DF is
+non-negative and monotonic as it stands (is_physical). Otherwise
 `k_t_min` is the largest of the highest K at which a DF is
 negative, the K of a DF’s interior minimum and, for a Type II
 model, the relative potential \(P(R_{\rm a})\) at the anisotropy
@@ -346,7 +347,7 @@ See also
 The DF computed by inversion of the density.
 
 [`DistributionFunction.is_physical`](https://pianistpy.com/docs/reference/api/df#pianistpy.df.DistributionFunction.is_physical)
-Whether the DF is a valid equilibrium as it stands.
+Whether the DF is non-negative and monotonic as it stands.
 
 References
 
@@ -369,7 +370,7 @@ The isotropic Plummer DF in internal units is
 
 property is_physical: [bool](https://docs.python.org/3/builtins/functions.html#bool)
 
-Whether the untruncated DFs are a valid equilibrium without a truncation.
+Whether the untruncated DFs are non-negative and monotonic as they stand.
 
 is_physical is true if k_t_min is zero.
 
@@ -425,7 +426,8 @@ Raises:
     non-negative DF; k_t_min and is_physical state where such a
     DF is negative.
 
-- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If units names a unit system whose scales are not set.
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If units names a unit system whose scales are not set, or if
+    k is a quantity outside the physical system.
 
 See also
 
@@ -661,8 +663,9 @@ error of at most \(10^{-6}\), and the key `"recorded"` the
 radius for a relative error of at most \(10^{-4}\)
 ([Accuracy tables](https://pianistpy.com/docs/reference/accuracy)). Each radius states how far out the
 model meets the tier’s bound, and is not itself an error of the
-model. On an untruncated model of an
-analytic profile, both radii are infinite. On every other model
+model. On an untruncated model of an analytic profile, the
+density, mass and potential are the closed forms, so no radius
+limits them and both radii are infinite. On every other model
 that truncate and solve return, the mapping is empty. A model
 read from a file holds the radii that the file records.
 
@@ -709,8 +712,85 @@ Whether the DF of each component diverges as K goes to zero.
 
 A DF that goes as \(\mathcal{K}^p\) with \(-1 < p < 0\) as
 \(\mathcal{K}\) goes to zero is integrable. A model
-with such a DF is a valid equilibrium with a finite density, but the
-model’s DF is not monotonic.
+with such a DF has a finite density, but the model’s DF is not
+monotonic.
+
+evaluate(*k*, *depth=None*)
+
+Return the model’s distribution function at given values of K.
+
+The DF is read through the package’s own lookup of the model’s DF
+table (table) and of the analytic forms below and above the table
+(form), the lookup that every stage of the package reads. The
+model holds one component in this release, and evaluate reads
+that component’s DF.
+
+Parameters:
+
+- **k** (*array-like*) – Values of \(\mathcal{K}\), the variable of the model’s DF
+table, in the unit system of the model (units): internal
+units by default. The support of the model’s DF ends at the
+model’s central relative potential \(P_0\) (`form.p_0`
+in internal units). In the physical system, a float in
+\({\rm km^2\,s^{-2}}\) or an Astropy quantity of any unit
+of a potential.
+
+- **depth** (*array-like**, **optional*) – Depth \(P_0 - \mathcal{K}\) at each value, in internal
+units, broadcast against k, given where the caller holds the
+depth to full relative precision and NaN where the point is
+given by k. Near \(P_0\) the subtraction
+\(P_0 - \mathcal{K}\) loses digits, and a given depth keeps
+them. Default: `None`, which means that every point is given
+by k.
+
+Returns:
+
+**df** – The DF \(F(\mathcal{K})\) at each value, with the shape of
+k, in the unit system of the model: a float64 array in the
+internal and the model systems, an Astropy quantity of mass per
+volume per velocity cubed in the physical system. Zero where the
+DF is zero: at and below \(\mathcal{K} = 0\) and at and above
+\(P_0\).
+
+Return type:
+
+array or Quantity
+
+Raises:
+
+[**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If units names a unit system whose scales are not set.
+
+See also
+
+[`DistributionFunction.evaluate`](https://pianistpy.com/docs/reference/api/df#pianistpy.df.DistributionFunction.evaluate)
+The untruncated DF at given values
+
+`of`
+math:mathcal{K}.
+
+[`Model.radial_profiles`](https://pianistpy.com/docs/reference/api/df#pianistpy.df.Model.radial_profiles)
+The radial profiles in the model’s unit system.
+
+References
+
+Notes Section T:2 (the DF table and its forms) and Notes Section T:3
+(the model).
+
+Examples
+
+A truncated Hernquist model’s DF, read at a node of the model’s DF
+table:
+
+```python
+>>> import pianistpy as pp
+>>> model = pp.solve(
+...     pp.Component(pp.DoublePowerLaw.hernquist()), pp.Truncation(k_t=0.05)
+... )
+>>> node = model.table.i_first[0] + 10
+>>> value = float(model.evaluate(model.table.k[0, node]))
+>>> round(value / 10.0 ** float(model.table.log_df[0, node]), 9)
+1.0
+```
 
 to(*system*, *concentration=None*, *mass_0=None*, *r_0=None*, *r_vir=None*)
 
@@ -984,9 +1064,11 @@ in internal units; infinite where the potential stayed above the
 floor out to the last radius.
 
 - **budget_table** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – The largest difference between the spline of the closure and the
-direct quadrature at the midpoints of sampled cells of the two
-tables: the part of error that the tables’ interpolation can
-contribute.
+direct quadrature by a finer rule at the midpoints of sampled cells
+of the two tables: a sampled estimate over the whole tables of the
+tables’ interpolation and the density’s quadrature. Cells beyond the
+largest radius of the call, which the call does not read, also set
+it, and it is not a bound on error at the radii asked.
 
 - **budget_tolerance** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – The largest difference in error between the solve at the
 settings’ relative tolerance and a solve at a hundred times that
@@ -1102,7 +1184,7 @@ Write the round trip to an HDF5 file.
 
 pianistpy.read reads the file back into a RoundTrip with the
 same identity and the same arrays. The file records the identity of
-the DistributionFunction as the round trip’s parent.
+the DistributionFunction from which the round trip was computed.
 
 Parameters:
 
@@ -1287,9 +1369,10 @@ Return the untruncated distribution function of a component.
 
 The distribution function (DF) is returned whatever its sign. The
 result states where the DF is negative, and the lowest truncation
-value \(\mathcal{K}_{\rm t}\) that gives a valid equilibrium. Call
-solve for the model itself. Call compute_df to inspect the DF before
-choosing a truncation, or to truncate one DF in several ways.
+value \(\mathcal{K}_{\rm t}\) at which the truncated DF is
+non-negative and monotonic. Call solve for the model itself. Call
+compute_df to inspect the DF before choosing a truncation, or to
+truncate one DF in several ways.
 
 Parameters:
 
@@ -1416,8 +1499,8 @@ Returns:
 enclosed mass, the density and the relative difference against the
 analytic density at each radius, the closure before Poisson’s
 equation, the radius at which the potential reached the floor of
-the DF table, and the two budgets (the tables’ interpolation and
-the integration’s tolerance).
+the DF table, and the two budgets (the tables’ interpolation with
+the density’s quadrature, and the integration’s tolerance).
 
 Return type:
 
@@ -1433,7 +1516,8 @@ Raises:
     judge its round trip either).
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a radius of radii lies inside the starting radius of the
-    integration or beyond the setting `log10_r_max`.
+    integration or beyond the setting `log10_r_max`, or if radii is
+    a quantity outside the physical system.
 
 - [**ResultError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.ResultError) – If the DF is negative somewhere on its table. The round trip reads
     a non-negative DF; DistributionFunction.k_t_min states where
@@ -1497,8 +1581,9 @@ Raises:
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If compute_df or truncate raises InputError for the inputs.
 
-- [**UnphysicalModelError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.UnphysicalModelError) – If no valid equilibrium exists for the inputs. The Raises sections
-    of compute_df and truncate list the conditions.
+- [**UnphysicalModelError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.UnphysicalModelError) – If no model with a non-negative, monotonic DF exists for the inputs.
+    The Raises sections of compute_df and truncate list the
+    conditions.
 
 - [**AccuracyError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.AccuracyError) – If the DF or the model misses the accuracy that compute_df and
     truncate require.
@@ -1541,7 +1626,7 @@ With a Truncation, the model’s DF is the untruncated DF shifted in
 by the untruncated DF’s value at \(\mathcal{K}_{\rm t}\), which
 gives a model of finite mass and finite radius (Method I of
 [Chiang+(2026d)](https://arxiv.org/abs/2610.28758)). Without a truncation, the untruncated DF is the
-model’s DF. An untruncated DF is a valid equilibrium only if
+model’s DF. An untruncated DF is non-negative and monotonic only if
 DistributionFunction.is_physical is true.
 
 Parameters:
@@ -1584,9 +1669,9 @@ Raises:
 - [**UnphysicalModelError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.UnphysicalModelError) – If the truncated model has no edge, or the edge of a Type II model
     lies at or beyond the anisotropy radius \(R_{\rm a}\).
 
-- [**UnphysicalModelError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.UnphysicalModelError) – If truncation is `None` and the untruncated DF is not a valid
-    equilibrium (`df.is_physical` is false), or the untruncated mass
-    diverges.
+- [**UnphysicalModelError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.UnphysicalModelError) – If truncation is `None` and the untruncated DF is negative or
+    not monotonic somewhere (`df.is_physical` is false), or the
+    untruncated mass diverges.
 
 - [**UnphysicalModelError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.UnphysicalModelError) – If the component is built on a TruncatedProfile and the DF is
     negative at a value of K inside the DF’s support.
@@ -1839,10 +1924,22 @@ parameters, at the nodes q. Each derivative of `rows` calls
 rows_jacobian, which raises InputError for a component on a
 TruncatedProfile.
 
-The steps of the finite differences in \(\beta_{\rm c}\) are
-measured once, at the parameters of component, and are used at every
-`theta`. The derivative at one `theta` therefore does not depend on
-the values of `theta` in earlier calls.
+The form of the inversion depends on \(\beta_{\rm c}\) and changes at
+certain values of \(\beta_{\rm c}\) (such as
+\(\beta_{\rm c} = 0\) or a half-integer \(\beta_{\rm c}\); see
+rows_jacobian). A \(\beta_{\rm c}\) exactly at one of these values
+counts as a form of its own (one-sided finite differences).
+
+The steps of the finite differences in \(\beta_{\rm c}\) are measured
+once for each form and are then used at every `theta` with that form.
+The steps are shortened at a `theta` close to a value at which the form
+changes. For the form at the \(\beta_{\rm c}\) of component, the
+steps are measured at the \(\beta_{\rm c}\) of component. The
+derivative at a `theta` with that form therefore does not depend on
+earlier calls. For any other form, the steps are measured at the first
+`theta` at which `rows` is differentiated with that form. The
+derivative at a later `theta` with that form therefore depends on that
+first `theta`.
 
 References
 
@@ -1946,9 +2043,26 @@ Notes
 The call computes the table and its derivatives once, at the
 component’s own parameters. Each call of `table` inverts the
 component again at the new parameters, with the held nodes. Each
-derivative of `table` calls table_jacobian. The steps of the finite
-differences in \(\beta_{\rm c}\) are measured once, at the
-component’s own parameters, and are used at every `theta`.
+derivative of `table` calls table_jacobian, or, for a component on a
+TruncatedProfile, the private function that table_jacobian calls for
+such a component.
+
+The table has two forms, the form of the inversion and the form of the DF
+below the table. Each form depends on \(\beta_{\rm c}\) and changes at
+certain values of \(\beta_{\rm c}\) (see make_inversion_rows). A
+\(\beta_{\rm c}\) exactly at a value where a form changes counts as a
+form of its own (one-sided finite differences).
+
+The steps of the finite differences in \(\beta_{\rm c}\) are measured
+once for each form and are then used at every `theta` with that form.
+The steps are shortened at a `theta` close to a value at which the form
+changes. For the forms at the \(\beta_{\rm c}\) of component, the
+steps are measured at the \(\beta_{\rm c}\) of component. The
+derivative at a `theta` with those forms therefore does not depend on
+earlier calls. For any other form, the steps are measured at the first
+`theta` at which `table` is differentiated with that form. The
+derivative at a later `theta` with that form therefore depends on that
+first `theta`.
 
 References
 
@@ -1994,10 +2108,13 @@ returns for component and settings.
 \(\beta_{\rm c}\) between calls. A call reads the steps from
 steps where steps holds steps for the call’s profile, anisotropy
 family, anisotropy kind, settings and form of the inversion. A call
-otherwise measures the steps and writes them into steps. Passing
-one dictionary to a sequence of calls makes every later call use the
-steps that the first call measured. Default: `None`, which means
-each call measures its own steps and keeps them nowhere.
+otherwise measures the steps and writes them into steps. A
+\(\beta_{\rm c}\) exactly at a value where the form changes
+counts as a form of its own (one-sided finite differences). Passing
+one dictionary to a sequence of calls makes every later call with
+the same form use the steps that the first call with that form
+measured. Default: `None`, which means each call measures its own
+steps and keeps them nowhere.
 
 Returns:
 

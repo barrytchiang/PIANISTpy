@@ -215,8 +215,8 @@ radius of the sampling.
 Variables:
 
 - **validation** ([*ValidationReport*](https://pianistpy.com/docs/reference/api/validation#pianistpy.validation.ValidationReport)) – The report of the sampler: the velocity table’s checks `row_error` and
-`polish_residual`, and the model’s own report as the parent
-report. The report’s tier is the band of the largest relative error:
+`polish_residual`, and the level of the model’s own report as
+parents_level. The report’s tier is the band of the largest relative error:
 `"silent"` at or below \(10^{-6}\), `"recorded"` above
 \(10^{-6}\) and at or below \(10^{-4}\), `"warned"` above
 \(10^{-4}\) and at or below \(10^{-2}\), and `"refused"`
@@ -488,14 +488,14 @@ Examples
 ```python
 >>> import pianistpy as pp
 >>> from pianistpy.particles import component_view
->>> parent = pp.solve(
+>>> method_1 = pp.solve(
 ...     pp.Component(pp.DoublePowerLaw.hernquist()), pp.Truncation(k_t=0.05)
 ... )
->>> children = [
-...     pp.solve(pp.Component(parent.profile, pp.Anisotropy(beta_c=beta_c)))
+>>> method_2 = [
+...     pp.solve(pp.Component(method_1.profile, pp.Anisotropy(beta_c=beta_c)))
 ...     for beta_c in (0.0, 0.2)
 ... ]
->>> composite = pp.superpose({children[0]: 0.5, children[1]: 0.5})
+>>> composite = pp.superpose({method_2[0]: 0.5, method_2[1]: 0.5})
 >>> view = component_view(composite, 1)
 >>> len(composite.components), len(view.components)
 (2, 1)

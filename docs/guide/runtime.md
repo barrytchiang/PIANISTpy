@@ -29,8 +29,8 @@ parallel processes.
 Environment variables set the verbosity, the timing and the number of cores at import: `PIANISTPY_VERBOSITY`,
 `PIANISTPY_TIMING` and `PIANISTPY_CORES`. The values of the three variables are read in any letter case.
 `PIANISTPY_TIMING` takes `1`, `true`, `yes` or `on` to switch the printing on, and `0`, `false`, `no`
-or `off` to switch the printing off. Any other value of `PIANISTPY_TIMING` raises `InputError`
-when the package is imported, and the message gives the variable.
+or `off`, or an empty value, to switch the printing off. Any other value of `PIANISTPY_TIMING` raises
+`InputError` when the package is imported, and the message gives the variable.
 
 The compilation cache keeps JAX’s compiled kernels between sessions, in one folder. The folder is
 `~/.cache/pianistpy/jax` by default, or the folder the environment variable `PIANISTPY_COMPILATION_CACHE`

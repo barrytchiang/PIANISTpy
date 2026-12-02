@@ -36,7 +36,9 @@ add with the weights:
 ## Accuracy
 
 The profile is tabulated in radius once per model. Radii are added to the profile until \(\sigma_{\rm r}\) at
-the midpoint of every interval between the profile’s radii is within a relative `profile_tolerance`:
+the midpoint of every interval between the profile’s radii is within a relative `profile_tolerance`, or until
+three rounds running make no progress or 40 rounds have run, when a logged warning gives the intervals left above
+the tolerance:
 \(10^{-7}\) with the default settings and \(10^{-6}\) with `Settings(quick=True)`. The default value of
 `profile_tolerance`, \(10^{-7}\), is a tenth of \(10^{-6}\), so the profile adds little to the error of the
 projected quantities computed from the profile. As for every observable, a model whose relative error is above

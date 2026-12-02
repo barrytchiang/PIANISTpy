@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Observables &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Observables &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../../_static/documentation_options.js?v=09c18862"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -117,7 +117,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -317,27 +317,36 @@ and the local velocity distribution of a model, at user-specified radii or in a
 user-specified aperture on the plane of the sky.</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="pianistpy.observables.Aperture">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pianistpy.observables.</span></span><span class="sig-name descname"><span class="pre">Aperture</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_off</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_ape</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">side_x</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">side_y</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pianistpy.observables.Aperture" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pianistpy.observables.</span></span><span class="sig-name descname"><span class="pre">Aperture</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_off</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_ap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">side_x</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">side_y</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angle</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_ape</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pianistpy.observables.Aperture" title="Link to this definition">#</a></dt>
 <dd><p>An aperture on the plane of the sky, circular or rectangular.</p>
 <p>The constructors <cite>Aperture.circle</cite> and <cite>Aperture.rectangle</cite> build an
 aperture. The lengths of an aperture are in the unit system of the
 model or <cite>LosTable</cite> that the aperture is used with. In the internal and
 the model systems, the unit of length is the scale radius <span class="nobr"><span class="math notranslate nohighlight">\(r_0\)</span>.</span>
-In the physical system, the unit of length is the parsec.</p>
+In the physical system, the unit of length is the parsec. A length is a
+plain float or an Astropy quantity of any unit of length. The aperture
+keeps a quantity as given. A model or <cite>Data</cite> in the physical system
+converts the quantity to parsecs where the aperture is used. A model or
+<cite>Data</cite> in the internal or the model system raises <cite>InputError</cite> for a
+quantity, because the scale radius has no physical length there. The
+lengths of one aperture are all plain floats or all quantities, except
+that a plain-float <cite>r_off</cite> of zero goes with quantities. An
+aperture built from quantities and an aperture built from the equal
+floats do not compare equal.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>shape</strong> (<em>{&quot;circle&quot;</em><em>, </em><em>&quot;rectangle&quot;}</em>) – Shape of the aperture. <code class="docutils literal notranslate"><span class="pre">&quot;circle&quot;</span></code> is a circle of radius <cite>r_ape</cite>.
+<li><p><strong>shape</strong> (<em>{&quot;circle&quot;</em><em>, </em><em>&quot;rectangle&quot;}</em>) – Shape of the aperture. <code class="docutils literal notranslate"><span class="pre">&quot;circle&quot;</span></code> is a circle of radius <cite>r_ap</cite>.
 <code class="docutils literal notranslate"><span class="pre">&quot;rectangle&quot;</span></code> is a rectangle of full sides <cite>side_x</cite> and <cite>side_y</cite>.</p></li>
-<li><p><strong>r_off</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em>, </em><em>optional</em>) – Projected distance <span class="math notranslate nohighlight">\(R_{\rm off}\)</span> of the center of the aperture
+<li><p><strong>r_off</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em> or </em><em>Quantity</em><em>, </em><em>optional</em>) – Projected distance <span class="math notranslate nohighlight">\(R_{\rm off}\)</span> of the center of the aperture
 from the center of the model. <cite>r_off</cite> must be zero or positive.
 Default: <code class="docutils literal notranslate"><span class="pre">0.0</span></code>, which means the aperture is centered on the model.</p></li>
-<li><p><strong>r_ape</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em>, </em><em>optional</em>) – Radius <span class="math notranslate nohighlight">\(R_{\rm ape}\)</span> of a circle. <cite>r_ape</cite> must be positive for
+<li><p><strong>r_ap</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em> or </em><em>Quantity</em><em>, </em><em>optional</em>) – Radius <span class="math notranslate nohighlight">\(R_{\rm ap}\)</span> of a circle. <cite>r_ap</cite> must be positive for
 a circle and must be <code class="docutils literal notranslate"><span class="pre">None</span></code> for a rectangle. Default: <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
-<li><p><strong>side_x</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em>, </em><em>optional</em>) – Full length of the rectangle’s side along the rectangle’s x axis.
+<li><p><strong>side_x</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em> or </em><em>Quantity</em><em>, </em><em>optional</em>) – Full length of the rectangle’s side along the rectangle’s x axis.
 <cite>side_x</cite> must be positive for a rectangle and must be <code class="docutils literal notranslate"><span class="pre">None</span></code> for a
 circle. Default: <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
-<li><p><strong>side_y</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em>, </em><em>optional</em>) – Full length of the rectangle’s side along the rectangle’s y axis.
+<li><p><strong>side_y</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em> or </em><em>Quantity</em><em>, </em><em>optional</em>) – Full length of the rectangle’s side along the rectangle’s y axis.
 <cite>side_y</cite> must be positive for a rectangle and must be <code class="docutils literal notranslate"><span class="pre">None</span></code> for a
 circle. Default: <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
 <li><p><strong>angle</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em>, </em><em>optional</em>) – Angle, in radians, between the rectangle’s x axis and the line
@@ -345,10 +354,16 @@ through the center of the model and the center of the rectangle.
 Default: <code class="docutils literal notranslate"><span class="pre">0.0</span></code>, which means the rectangle’s x axis lies on the
 line through the center of the model and the center of the
 rectangle. A circle accepts only <code class="docutils literal notranslate"><span class="pre">0.0</span></code>.</p></li>
+<li><p><strong>r_ape</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em>, </em><em>optional</em>) – Former name of <cite>r_ap</cite>, accepted as a keyword through ver. 1.0.x with
+a <cite>DeprecationWarning</cite> and planned to be removed in ver. 1.1.0.
+Default: <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a length is a quantity of a unit that is not a length, or some
+    lengths are quantities and others plain floats.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If both <cite>r_ap</cite> and <cite>r_ape</cite> are given.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>shape</cite> is neither <code class="docutils literal notranslate"><span class="pre">&quot;circle&quot;</span></code> nor <code class="docutils literal notranslate"><span class="pre">&quot;rectangle&quot;</span></code>.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>r_off</cite> is negative.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a length the shape requires is missing or not positive.</p></li>
@@ -373,30 +388,44 @@ rectangle. A circle accepts only <code class="docutils literal notranslate"><spa
 <span class="go">0.5</span>
 </pre></div>
 </div>
+<dl class="py property">
+<dt class="sig sig-object py" id="pianistpy.observables.Aperture.r_ape">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">r_ape</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><span class="pre">float</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)" rel="noopener" target="_blank"><span class="pre">None</span></a></span><a class="headerlink" href="#pianistpy.observables.Aperture.r_ape" title="Link to this definition">#</a></dt>
+<dd><p>Former name of <cite>r_ap</cite>, planned to be removed in ver. 1.1.0.</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="pianistpy.observables.Aperture.circle">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">circle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">r_ape</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_off</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pianistpy.observables.Aperture.circle" title="Link to this definition">#</a></dt>
-<dd><p>Return a circular aperture of radius <cite>r_ape</cite> at offset <cite>r_off</cite>.</p>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">circle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">r_ap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_off</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">r_ape</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pianistpy.observables.Aperture.circle" title="Link to this definition">#</a></dt>
+<dd><p>Return a circular aperture of radius <cite>r_ap</cite> at offset <cite>r_off</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>r_ape</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a>) – Radius <span class="math notranslate nohighlight">\(R_{\rm ape}\)</span> of the circle. <cite>r_ape</cite> must be
+<li><p><strong>r_ap</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em> or </em><em>Quantity</em>) – Radius <span class="math notranslate nohighlight">\(R_{\rm ap}\)</span> of the circle. <cite>r_ap</cite> must be
 positive.</p></li>
-<li><p><strong>r_off</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em>, </em><em>optional</em>) – Projected distance <span class="math notranslate nohighlight">\(R_{\rm off}\)</span> of the circle’s center
+<li><p><strong>r_off</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em> or </em><em>Quantity</em><em>, </em><em>optional</em>) – Projected distance <span class="math notranslate nohighlight">\(R_{\rm off}\)</span> of the circle’s center
 from the center of the model. <cite>r_off</cite> must be zero or positive.
 Default: <code class="docutils literal notranslate"><span class="pre">0.0</span></code>, which means the circle is centered on the
 model.</p></li>
+<li><p><strong>r_ape</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em>, </em><em>optional</em>) – Former name of <cite>r_ap</cite>, accepted as a keyword through ver. 1.0.x
+with a <cite>DeprecationWarning</cite> and planned to be removed in
+ver. 1.1.0.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>aperture</strong> – The circular aperture. The lengths <cite>r_ape</cite> and <cite>r_off</cite> are in
+<dd class="field-even"><p><strong>aperture</strong> – The circular aperture. The lengths <cite>r_ap</cite> and <cite>r_off</cite> are in
 the unit system of the model that the aperture is used with.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference internal" href="#pianistpy.observables.Aperture" title="pianistpy.observables.Aperture">Aperture</a></p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>r_ape</cite> is not positive or <cite>r_off</cite> is negative.</p>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>r_ap</cite> is not positive or <cite>r_off</cite> is negative.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a length is a quantity of a unit that is not a length, if
+    some lengths are quantities and others plain floats, or if both
+    <cite>r_ap</cite> and <cite>r_ape</cite> are given.</p></li>
+</ul>
 </dd>
 </dl>
 <div class="admonition seealso">
@@ -415,11 +444,11 @@ the unit system of the model that the aperture is used with.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>side_x</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a>) – Full length of the rectangle’s side along the rectangle’s x
+<li><p><strong>side_x</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em> or </em><em>Quantity</em>) – Full length of the rectangle’s side along the rectangle’s x
 axis. <cite>side_x</cite> must be positive.</p></li>
-<li><p><strong>side_y</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a>) – Full length of the rectangle’s side along the rectangle’s y
+<li><p><strong>side_y</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em> or </em><em>Quantity</em>) – Full length of the rectangle’s side along the rectangle’s y
 axis. <cite>side_y</cite> must be positive.</p></li>
-<li><p><strong>r_off</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em>, </em><em>optional</em>) – Projected distance <span class="math notranslate nohighlight">\(R_{\rm off}\)</span> of the rectangle’s center
+<li><p><strong>r_off</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em> or </em><em>Quantity</em><em>, </em><em>optional</em>) – Projected distance <span class="math notranslate nohighlight">\(R_{\rm off}\)</span> of the rectangle’s center
 from the center of the model. <cite>r_off</cite> must be zero or positive.
 Default: <code class="docutils literal notranslate"><span class="pre">0.0</span></code>, which means the rectangle is centered on the
 model.</p></li>
@@ -439,7 +468,11 @@ used with.</p>
 <dd class="field-odd"><p><a class="reference internal" href="#pianistpy.observables.Aperture" title="pianistpy.observables.Aperture">Aperture</a></p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>side_x</cite> or <cite>side_y</cite> is not positive, or <cite>r_off</cite> is negative.</p>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>side_x</cite> or <cite>side_y</cite> is not positive, or <cite>r_off</cite> is negative.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a length is a quantity of a unit that is not a length, or if
+    some lengths are quantities and others plain floats.</p></li>
+</ul>
 </dd>
 </dl>
 <div class="admonition seealso">
@@ -482,17 +515,29 @@ length of the aperture.</p>
 </dd>
 </dl>
 </div>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a length of the aperture is a quantity: <cite>Aperture.arc</cite> needs
+    plain floats.</p>
+</dd>
+<dt class="field-even">Parameters<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>r</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)" rel="noopener" target="_blank"><em>Any</em></a>)</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)" rel="noopener" target="_blank"><em>Any</em></a></p>
+</dd>
+</dl>
 <p class="rubric">Notes</p>
-<p>For a circle of radius <span class="math notranslate nohighlight">\(R_{\rm ape}\)</span> at offset
+<p>For a circle of radius <span class="math notranslate nohighlight">\(R_{\rm ap}\)</span> at offset
 <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm off} &gt; 0\)</span>,</span> the angle is <span class="math notranslate nohighlight">\(2\pi\)</span> for
-<span class="nobr"><span class="math notranslate nohighlight">\(r \le R_{\rm ape} - R_{\rm off}\)</span>,</span> zero for
-<span class="math notranslate nohighlight">\(r &lt; |R_{\rm off} - R_{\rm ape}|\)</span> or
-<span class="nobr"><span class="math notranslate nohighlight">\(r &gt; R_{\rm off} + R_{\rm ape}\)</span>,</span> and otherwise</p>
+<span class="nobr"><span class="math notranslate nohighlight">\(r \le R_{\rm ap} - R_{\rm off}\)</span>,</span> zero for
+<span class="math notranslate nohighlight">\(r &lt; R_{\rm off} - R_{\rm ap}\)</span> or
+<span class="nobr"><span class="math notranslate nohighlight">\(r &gt; R_{\rm off} + R_{\rm ap}\)</span>,</span> and otherwise</p>
 <div class="math notranslate nohighlight">
 \[{\rm arc}(r) = 4 \arcsin\sqrt{x/2}, \qquad
-x = \frac{R_{\rm ape}^2 - (r - R_{\rm off})^2}{2 r R_{\rm off}}.\]</div>
+x = \frac{R_{\rm ap}^2 - (r - R_{\rm off})^2}{2 r R_{\rm off}}.\]</div>
 <p>For a centered circle <span class="nobr">(<span class="math notranslate nohighlight">\(R_{\rm off} = 0\)</span>),</span> the angle is
-<span class="math notranslate nohighlight">\(2\pi\)</span> for <span class="math notranslate nohighlight">\(r \le R_{\rm ape}\)</span> and zero otherwise.</p>
+<span class="math notranslate nohighlight">\(2\pi\)</span> for <span class="math notranslate nohighlight">\(r \le R_{\rm ap}\)</span> and zero otherwise.</p>
 <p>For a rectangle, each of the rectangle’s four edge lines crosses
 the circle of radius <cite>r</cite> at angles given in closed form. These
 crossing angles cut the circle into arcs. Each arc lies wholly
@@ -513,11 +558,11 @@ projected radii integrates a smooth function on each interval.</p>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>breaks</strong> – The positive projected radii, in increasing order and in the
 unit of length of the aperture. For a centered circle, the
-list holds <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm ape}\)</span>.</span> For an offset circle, the list
+list holds <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm ap}\)</span>.</span> For an offset circle, the list
 holds the positive values among
-<span class="nobr"><span class="math notranslate nohighlight">\(|R_{\rm off} - R_{\rm ape}|\)</span>,</span>
-<span class="math notranslate nohighlight">\(R_{\rm ape} - R_{\rm off}\)</span> and
-<span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm off} + R_{\rm ape}\)</span>.</span> For a rectangle, the list
+<span class="nobr"><span class="math notranslate nohighlight">\(|R_{\rm off} - R_{\rm ap}|\)</span>,</span>
+<span class="math notranslate nohighlight">\(R_{\rm ap} - R_{\rm off}\)</span> and
+<span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm off} + R_{\rm ap}\)</span>.</span> For a rectangle, the list
 holds at most eight projected radii. Four of the eight are the
 distances from the center of the model to the rectangle’s four
 edge lines. Each such distance is included only where the point
@@ -527,6 +572,10 @@ model to the rectangle’s four corners.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)" rel="noopener" target="_blank">list</a> of <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank">float</a></p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a length of the aperture is a quantity: <cite>Aperture.breaks</cite>
+    needs plain floats.</p>
 </dd>
 </dl>
 <div class="admonition seealso">
@@ -544,8 +593,10 @@ model to the rectangle’s four corners.</p>
 <dd><p>Return the aperture as a plain dictionary.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>record</strong> – The six fields of the aperture by name: <code class="docutils literal notranslate"><span class="pre">shape</span></code>, <code class="docutils literal notranslate"><span class="pre">r_off</span></code>,
-<code class="docutils literal notranslate"><span class="pre">r_ape</span></code>, <code class="docutils literal notranslate"><span class="pre">side_x</span></code>, <code class="docutils literal notranslate"><span class="pre">side_y</span></code> and <code class="docutils literal notranslate"><span class="pre">angle</span></code>.
+<dd class="field-odd"><p><strong>record</strong> – The six fields of the aperture: <code class="docutils literal notranslate"><span class="pre">shape</span></code>, <code class="docutils literal notranslate"><span class="pre">r_off</span></code>, <code class="docutils literal notranslate"><span class="pre">r_ape</span></code>,
+<code class="docutils literal notranslate"><span class="pre">side_x</span></code>, <code class="docutils literal notranslate"><span class="pre">side_y</span></code> and <code class="docutils literal notranslate"><span class="pre">angle</span></code>. The key <code class="docutils literal notranslate"><span class="pre">r_ape</span></code> holds
+<cite>r_ap</cite> under the name result files have stored since ver. 1.0.0.
+A length given as a quantity is returned as the quantity.
 <cite>Aperture.from_dict</cite> builds the same aperture from the
 returned dictionary.</p>
 </dd>
@@ -580,8 +631,11 @@ or <code class="docutils literal notranslate"><span class="pre">angle</span></co
 <dd class="field-odd"><p><a class="reference internal" href="#pianistpy.observables.Aperture" title="pianistpy.observables.Aperture">Aperture</a></p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If the fields of <cite>record</cite> do not make a valid aperture, under
-    the rules of the <cite>Aperture</cite> constructor.</p>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If the fields of <cite>record</cite> do not make a valid aperture, under
+    the rules of the <cite>Aperture</cite> constructor.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)" rel="noopener" target="_blank"><strong>KeyError</strong></a> – If <cite>record</cite> has no key <code class="docutils literal notranslate"><span class="pre">shape</span></code>.</p></li>
+</ul>
 </dd>
 </dl>
 <div class="admonition seealso">
@@ -614,10 +668,10 @@ components, call <cite>likelihood</cite>.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>model</strong> (<a class="reference internal" href="df#pianistpy.df.Model" title="pianistpy.df.Model"><em>Model</em></a>) – Model of one component. The model must meet three conditions: the
 model is spatially finite (<code class="docutils literal notranslate"><span class="pre">model.spatially_finite</span></code> is True); the
-component’s profile is the truncated profile of a parent model and
-carries the parent’s distribution function (DF); and the component’s
-anisotropy family is isotropic, constant, Osipkov-Merritt (OM) Type
-I, OM Type II or Cuddeford-Osipkov-Merritt (COM) Type I.</p></li>
+component’s profile is the truncated profile of a Method I model and
+carries the Method I model’s distribution function (DF); and the
+component’s anisotropy family is isotropic, constant, Osipkov-Merritt
+(OM) Type I, OM Type II or Cuddeford-Osipkov-Merritt (COM) Type I.</p></li>
 <li><p><strong>settings</strong> (<a class="reference internal" href="settings#pianistpy.settings.Settings" title="pianistpy.settings.Settings"><em>Settings</em></a><em>, </em><em>optional</em>) – Numerical settings of the observables. Default: <code class="docutils literal notranslate"><span class="pre">None</span></code>, which
 means the settings of <cite>model</cite>.</p></li>
 </ul>
@@ -638,7 +692,7 @@ infinite <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm 
     component. The components of a model with several components are
     differentiated through <cite>likelihood</cite>.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If the model is not spatially finite, or if the component’s profile
-    is not a truncated profile that carries the DF of a parent model.</p></li>
+    is not a truncated profile that carries the DF of a Method I model.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If the component’s anisotropy family is COM Type II. The observables
     of a COM Type II component are not differentiable in the anisotropy.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a setting of the <code class="docutils literal notranslate"><span class="pre">observables</span></code> group is outside the setting’s
@@ -679,12 +733,18 @@ first call then builds the tables of the observable at <span class="nobr"><span 
 <cite>Differentiable</cite> keeps the tables of at most eight values of
 <span class="nobr"><span class="math notranslate nohighlight">\(\theta\)</span>:</span> the model’s own <span class="math notranslate nohighlight">\(\theta\)</span> and the seven other values
 of <span class="math notranslate nohighlight">\(\theta\)</span> first met most recently.</p>
-<p>At a <span class="math notranslate nohighlight">\(\theta\)</span> where rebuilding the model raises <cite>InputError</cite>,
-<cite>UnphysicalModelError</cite>, <cite>AccuracyError</cite> or <cite>ResultError</cite>, a method
-returns NaN and a zero gradient. Any other package error raised during
-the computation of a method reaches the caller as
-<code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code>. The message of the
-<code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the message of the package error.
+<p>At a trial <span class="nobr"><span class="math notranslate nohighlight">\(\theta\)</span>,</span> a <span class="math notranslate nohighlight">\(\theta\)</span> other than the component’s own,
+a method returns NaN and a zero gradient when rebuilding the model or
+computing the method raises an exception other than
+<cite>pianistpy.exceptions.WorkerError</cite> and <code class="docutils literal notranslate"><span class="pre">MemoryError</span></code>, and one line of the
+log gives the class and the message of the exception. The zero gradient is
+a placeholder and not a derivative; a caller that differentiates guards on
+the value, for example <code class="docutils literal notranslate"><span class="pre">jnp.where(jnp.isnan(value),</span> <span class="pre">-jnp.inf,</span> <span class="pre">log_p)</span></code>. At
+the component’s own <span class="math notranslate nohighlight">\(\theta\)</span> nothing is rebuilt, so an error there is
+the caller’s: it reaches the caller as <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code>, as
+do <cite>pianistpy.exceptions.WorkerError</cite> and <code class="docutils literal notranslate"><span class="pre">MemoryError</span></code> at every
+<span class="nobr"><span class="math notranslate nohighlight">\(\theta\)</span>.</span> The message of the <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries
+the message of the error.
 Three checks run before the computation and raise the package error
 directly: the check of a concrete radius against the tabulated radii in
 <cite>sigma_r</cite>, <cite>sigma_t</cite> and <cite>sigma_los</cite>; the check that the component’s DF
@@ -716,14 +776,14 @@ zero.</p></li>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">pianistpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pp</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">parent</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">truncate</span><span class="p">(</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">method_1</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">truncate</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">pp</span><span class="o">.</span><span class="n">compute_df</span><span class="p">(</span><span class="n">pp</span><span class="o">.</span><span class="n">Component</span><span class="p">(</span><span class="n">pp</span><span class="o">.</span><span class="n">DoublePowerLaw</span><span class="o">.</span><span class="n">hernquist</span><span class="p">(),</span> <span class="n">pp</span><span class="o">.</span><span class="n">Anisotropy</span><span class="p">())),</span>
 <span class="gp">... </span>    <span class="n">pp</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(</span><span class="n">k_t</span><span class="o">=</span><span class="mf">0.05</span><span class="p">),</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">member</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">truncate</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="n">pp</span><span class="o">.</span><span class="n">compute_df</span><span class="p">(</span>
 <span class="gp">... </span>        <span class="n">pp</span><span class="o">.</span><span class="n">Component</span><span class="p">(</span>
-<span class="gp">... </span>            <span class="n">profile</span><span class="o">=</span><span class="n">parent</span><span class="o">.</span><span class="n">profile</span><span class="p">,</span> <span class="n">anisotropy</span><span class="o">=</span><span class="n">pp</span><span class="o">.</span><span class="n">Anisotropy</span><span class="p">(</span><span class="n">beta_c</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
+<span class="gp">... </span>            <span class="n">profile</span><span class="o">=</span><span class="n">method_1</span><span class="o">.</span><span class="n">profile</span><span class="p">,</span> <span class="n">anisotropy</span><span class="o">=</span><span class="n">pp</span><span class="o">.</span><span class="n">Anisotropy</span><span class="p">(</span><span class="n">beta_c</span><span class="o">=</span><span class="mf">0.25</span><span class="p">)</span>
 <span class="gp">... </span>        <span class="p">)</span>
 <span class="gp">... </span>    <span class="p">)</span>
 <span class="gp">... </span><span class="p">)</span>
@@ -751,9 +811,12 @@ in every unit system of the model.</p></li>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><strong>sigma_r</strong> – Radial velocity dispersion <span class="math notranslate nohighlight">\(\sigma_{\rm r}\)</span> in internal
-units, with the shape of <cite>r</cite>. Every value is NaN when rebuilding
-the model at <cite>theta</cite> raises InputError, UnphysicalModelError,
-AccuracyError or ResultError.</p>
+units, with the shape of <cite>r</cite>. Every value is NaN at a <cite>theta</cite> other
+than the component’s own where the computation raises an exception
+other than WorkerError and MemoryError. The gradient there is zero,
+a placeholder and not a derivative; a caller that differentiates
+guards on the value, for example <code class="docutils literal notranslate"><span class="pre">jnp.where(jnp.isnan(value),</span>
+<span class="pre">-jnp.inf,</span> <span class="pre">log_p)</span></code>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>array</p>
@@ -763,11 +826,11 @@ AccuracyError or ResultError.</p>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a radius lies inside the innermost or beyond the outermost
     radius that the model tabulates. A radius inside a function
     compiled by <code class="docutils literal notranslate"><span class="pre">jax.jit</span></code> is not checked before the computation.</p></li>
-<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises a package error other than the four
-    package errors that give NaN, for example
-    <cite>pianistpy.exceptions.WorkerError</cite> when a parallel process ends.
-    The message of the <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the
-    message of the package error.</p></li>
+<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises <cite>pianistpy.exceptions.WorkerError</cite>,
+    when a parallel process ends, or MemoryError, at any <cite>theta</cite>, or
+    raises any exception at the component’s own <cite>theta</cite>. The message
+    of the <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the message of the
+    error.</p></li>
 </ul>
 </dd>
 </dl>
@@ -802,9 +865,12 @@ in every unit system of the model.</p></li>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><strong>sigma_t</strong> – Tangential velocity dispersion <span class="math notranslate nohighlight">\(\sigma_{\rm t}\)</span> in internal
-units, with the shape of <cite>r</cite>. Every value is NaN when rebuilding
-the model at <cite>theta</cite> raises InputError, UnphysicalModelError,
-AccuracyError or ResultError.</p>
+units, with the shape of <cite>r</cite>. Every value is NaN at a <cite>theta</cite> other
+than the component’s own where the computation raises an exception
+other than WorkerError and MemoryError. The gradient there is zero,
+a placeholder and not a derivative; a caller that differentiates
+guards on the value, for example <code class="docutils literal notranslate"><span class="pre">jnp.where(jnp.isnan(value),</span>
+<span class="pre">-jnp.inf,</span> <span class="pre">log_p)</span></code>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>array</p>
@@ -814,11 +880,11 @@ AccuracyError or ResultError.</p>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a radius lies inside the innermost or beyond the outermost
     radius that the model tabulates. A radius inside a function
     compiled by <code class="docutils literal notranslate"><span class="pre">jax.jit</span></code> is not checked before the computation.</p></li>
-<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises a package error other than the four
-    package errors that give NaN, for example
-    <cite>pianistpy.exceptions.WorkerError</cite> when a parallel process ends.
-    The message of the <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the
-    message of the package error.</p></li>
+<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises <cite>pianistpy.exceptions.WorkerError</cite>,
+    when a parallel process ends, or MemoryError, at any <cite>theta</cite>, or
+    raises any exception at the component’s own <cite>theta</cite>. The message
+    of the <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the message of the
+    error.</p></li>
 </ul>
 </dd>
 </dl>
@@ -851,9 +917,12 @@ radii are in internal units in every unit system of the model.</p></li>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><strong>sigma_los</strong> – Line-of-sight velocity dispersion <span class="math notranslate nohighlight">\(\sigma_{\rm los}\)</span> in
-internal units, with the shape of <cite>r_2d</cite>. Every value is NaN when
-rebuilding the model at <cite>theta</cite> raises InputError,
-UnphysicalModelError, AccuracyError or ResultError.</p>
+internal units, with the shape of <cite>r_2d</cite>. Every value is NaN at a
+<cite>theta</cite> other than the component’s own where the computation raises
+an exception other than WorkerError and MemoryError. The gradient
+there is zero, a placeholder and not a derivative; a caller that
+differentiates guards on the value, for example
+<code class="docutils literal notranslate"><span class="pre">jnp.where(jnp.isnan(value),</span> <span class="pre">-jnp.inf,</span> <span class="pre">log_p)</span></code>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>array</p>
@@ -864,11 +933,11 @@ UnphysicalModelError, AccuracyError or ResultError.</p>
     outermost projected radius that the model tabulates. A projected
     radius inside a function compiled by <code class="docutils literal notranslate"><span class="pre">jax.jit</span></code> is not checked
     before the computation.</p></li>
-<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises a package error other than the four
-    package errors that give NaN, for example
-    <cite>pianistpy.exceptions.WorkerError</cite> when a parallel process ends.
-    The message of the <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the
-    message of the package error.</p></li>
+<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises <cite>pianistpy.exceptions.WorkerError</cite>,
+    when a parallel process ends, or MemoryError, at any <cite>theta</cite>, or
+    raises any exception at the component’s own <cite>theta</cite>. The message
+    of the <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the message of the
+    error.</p></li>
 </ul>
 </dd>
 </dl>
@@ -888,7 +957,7 @@ UnphysicalModelError, AccuracyError or ResultError.</p>
 <span class="sig-name descname"><span class="pre">sigma_los_aperture</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">theta</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">aperture</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pianistpy.observables.Differentiable.sigma_los_aperture" title="Link to this definition">#</a></dt>
 <dd><p>Return the line-of-sight velocity dispersion over an aperture for
 the model at the anisotropy theta.</p>
-<p>The aperture dispersion <span class="math notranslate nohighlight">\(\sigma_{\rm ape}\)</span> is the root mean
+<p>The aperture dispersion <span class="math notranslate nohighlight">\(\sigma_{\rm ap}\)</span> is the root mean
 square of <span class="math notranslate nohighlight">\(\sigma_{\rm los}\)</span> over the aperture, weighted by the
 surface density. The value is <cite>pianistpy.sigma_los_aperture</cite> of the
 model rebuilt at <cite>theta</cite>.</p>
@@ -903,19 +972,32 @@ internal units in every unit system of the model.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>sigma_los</strong> – Aperture dispersion <span class="math notranslate nohighlight">\(\sigma_{\rm ape}\)</span> in internal units.
-The value is NaN when rebuilding the model at <cite>theta</cite> raises
-InputError, UnphysicalModelError, AccuracyError or ResultError.</p>
+<dd class="field-even"><p><strong>sigma_los</strong> – Aperture dispersion <span class="math notranslate nohighlight">\(\sigma_{\rm ap}\)</span> in internal units. The
+value is NaN at a <cite>theta</cite> other than the component’s own where the
+computation raises an exception other than WorkerError and
+MemoryError. The gradient there is zero, a placeholder and not a
+derivative; a caller that differentiates guards on the value, for
+example <code class="docutils literal notranslate"><span class="pre">jnp.where(jnp.isnan(value),</span> <span class="pre">-jnp.inf,</span> <span class="pre">log_p)</span></code>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>scalar array</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If <cite>pianistpy.sigma_los_aperture</cite> raises <cite>InputError</cite> for the
-    aperture on the model at <cite>theta</cite>, because the tables of the model
-    do not cover the aperture. The message of the
-    <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the message of the
-    <cite>InputError</cite>.</p>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If <cite>pianistpy.sigma_los_aperture</cite> raises <cite>InputError</cite> for the
+    aperture on the model at the component’s own <cite>theta</cite>, because the
+    tables of the model do not cover the aperture, or if the
+    computation raises <cite>pianistpy.exceptions.WorkerError</cite> or
+    MemoryError at any <cite>theta</cite>. At another <cite>theta</cite>, an aperture that
+    the tables do not cover gives NaN. The message of the
+    <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the message of the error.</p></li>
+<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises another package error at the component’s
+    own <cite>theta</cite>, for example an <cite>AccuracyError</cite> of
+    <cite>pianistpy.sigma_los_aperture</cite> for the aperture (an inner
+    surface-density slope not below 2). At another <cite>theta</cite> such an
+    error gives NaN. The message of the <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code>
+    carries the message of the package error.</p></li>
+</ul>
 </dd>
 </dl>
 <div class="admonition seealso">
@@ -930,11 +1012,11 @@ InputError, UnphysicalModelError, AccuracyError or ResultError.</p>
 </dl>
 </div>
 <p class="rubric">Notes</p>
-<p>The derivative of <span class="math notranslate nohighlight">\(\sigma_{\rm ape}\)</span> in a parameter
+<p>The derivative of <span class="math notranslate nohighlight">\(\sigma_{\rm ap}\)</span> in a parameter
 <span class="math notranslate nohighlight">\(\theta_i\)</span> <span class="nobr">(<span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span></span> or <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm a}\)</span>)</span> is</p>
 <div class="math notranslate nohighlight">
-\[\frac{\partial \sigma_{\rm ape}}{\partial \theta_i}
-= \frac{1}{2\sigma_{\rm ape}}
+\[\frac{\partial \sigma_{\rm ap}}{\partial \theta_i}
+= \frac{1}{2\sigma_{\rm ap}}
 \frac{\int_A \Sigma\, \partial \sigma_{\rm los}^2/\partial
 \theta_i \, {\rm d}A}{\int_A \Sigma \, {\rm d}A},\]</div>
 <p>with <span class="math notranslate nohighlight">\(A\)</span> the aperture and <span class="math notranslate nohighlight">\(\Sigma\)</span> the surface density of
@@ -965,9 +1047,12 @@ against each other.</p></li>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><strong>losvd</strong> – Line-of-sight velocity distribution per unit internal velocity,
-with the broadcast shape of <cite>r_2d</cite> and <cite>v</cite>. Every value is NaN
-when rebuilding the model at <cite>theta</cite> raises InputError,
-UnphysicalModelError, AccuracyError or ResultError.</p>
+with the broadcast shape of <cite>r_2d</cite> and <cite>v</cite>. Every value is NaN at a
+<cite>theta</cite> other than the component’s own where the computation raises
+an exception other than WorkerError and MemoryError. The gradient
+there is zero, a placeholder and not a derivative; a caller that
+differentiates guards on the value, for example
+<code class="docutils literal notranslate"><span class="pre">jnp.where(jnp.isnan(value),</span> <span class="pre">-jnp.inf,</span> <span class="pre">log_p)</span></code>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>array</p>
@@ -979,13 +1064,13 @@ UnphysicalModelError, AccuracyError or ResultError.</p>
     anisotropy. The DF of a component whose DF center lies on a
     critical branch is not differentiable in the anisotropy. The
     message states the reason.</p></li>
-<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises a package error other than the four
-    package errors that give NaN, for example
-    <cite>pianistpy.exceptions.WorkerError</cite> when a parallel process ends.
-    The message of the <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the
-    message of the package error. A projected radius outside the
-    table, for which <cite>pianistpy.losvd</cite> raises a package error, gives
-    a <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises <cite>pianistpy.exceptions.WorkerError</cite>, when
+    a parallel process ends, or MemoryError, at any <cite>theta</cite>, or raises
+    any exception at the component’s own <cite>theta</cite>. The message of the
+    <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the message of the error. A
+    projected radius outside the table, for which <cite>pianistpy.losvd</cite>
+    raises a package error, gives a <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> at
+    the component’s own <cite>theta</cite> and NaN at another <cite>theta</cite>.</p></li>
 </ul>
 </dd>
 </dl>
@@ -1004,7 +1089,9 @@ or <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm a}\)</
 derivative in <span class="math notranslate nohighlight">\(\theta_i\)</span> at a fixed DF table. The second part
 is the derivative through the values of the DF table, with the
 K values of the DF table held fixed. The method is not
-differentiable in <cite>r_2d</cite> or <cite>v</cite>.</p>
+differentiable in <cite>r_2d</cite> or <cite>v</cite>. The gradient of an Osipkov-Merritt
+component in <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> is NaN, because the DF path takes
+only <span class="math notranslate nohighlight">\(R_{\rm a}\)</span> for that family (<a class="reference internal" href="../../guide/differentiable"><span class="doc">Differentiable observables</span></a>).</p>
 <p class="rubric">References</p>
 <p>Notes Section T:7.1.</p>
 </dd></dl>
@@ -1029,9 +1116,12 @@ model. The arrays <cite>r</cite> and <cite>v</cite> broadcast against each other
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><strong>pdf_v</strong> – Local velocity distribution per unit internal velocity, with the
-broadcast shape of <cite>r</cite> and <cite>v</cite>. Every value is NaN when rebuilding
-the model at <cite>theta</cite> raises InputError, UnphysicalModelError,
-AccuracyError or ResultError.</p>
+broadcast shape of <cite>r</cite> and <cite>v</cite>. Every value is NaN at a <cite>theta</cite>
+other than the component’s own where the computation raises an
+exception other than WorkerError and MemoryError. The gradient
+there is zero, a placeholder and not a derivative; a caller that
+differentiates guards on the value, for example
+<code class="docutils literal notranslate"><span class="pre">jnp.where(jnp.isnan(value),</span> <span class="pre">-jnp.inf,</span> <span class="pre">log_p)</span></code>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>array</p>
@@ -1043,13 +1133,13 @@ AccuracyError or ResultError.</p>
     anisotropy. The DF of a component whose DF center lies on a
     critical branch is not differentiable in the anisotropy. The
     message states the reason.</p></li>
-<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises a package error other than the four
-    package errors that give NaN, for example
-    <cite>pianistpy.exceptions.WorkerError</cite> when a parallel process ends.
-    The message of the <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the
-    message of the package error. A radius outside the radii of the
-    model, for which <cite>pianistpy.pdf_v</cite> raises a package error, gives a
-    <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises <cite>pianistpy.exceptions.WorkerError</cite>, when
+    a parallel process ends, or MemoryError, at any <cite>theta</cite>, or raises
+    any exception at the component’s own <cite>theta</cite>. The message of the
+    <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the message of the error. A
+    radius outside the radii of the model, for which <cite>pianistpy.pdf_v</cite>
+    raises a package error, gives a <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> at
+    the component’s own <cite>theta</cite> and NaN at another <cite>theta</cite>.</p></li>
 </ul>
 </dd>
 </dl>
@@ -1068,7 +1158,9 @@ or <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm a}\)</
 derivative in <span class="math notranslate nohighlight">\(\theta_i\)</span> at a fixed DF table and at fixed
 velocities. The second part is the derivative through the values of the
 DF table, with the K values of the DF table held fixed. The method is
-not differentiable in <cite>r</cite> or <cite>v</cite>.</p>
+not differentiable in <cite>r</cite> or <cite>v</cite>. The gradient of an Osipkov-Merritt
+component in <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> is NaN, because the DF path takes
+only <span class="math notranslate nohighlight">\(R_{\rm a}\)</span> for that family (<a class="reference internal" href="../../guide/differentiable"><span class="doc">Differentiable observables</span></a>).</p>
 <p class="rubric">References</p>
 <p>Notes Section T:7.1.</p>
 </dd></dl>
@@ -1095,9 +1187,12 @@ unit system of the model.</p></li>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><strong>losvd</strong> – Line-of-sight velocity distribution in the aperture per unit
-internal velocity, with the shape of <cite>v</cite>. Every value is NaN when
-rebuilding the model at <cite>theta</cite> raises InputError,
-UnphysicalModelError, AccuracyError or ResultError.</p>
+internal velocity, with the shape of <cite>v</cite>. Every value is NaN at a
+<cite>theta</cite> other than the component’s own where the computation raises
+an exception other than WorkerError and MemoryError. The gradient
+there is zero, a placeholder and not a derivative; a caller that
+differentiates guards on the value, for example
+<code class="docutils literal notranslate"><span class="pre">jnp.where(jnp.isnan(value),</span> <span class="pre">-jnp.inf,</span> <span class="pre">log_p)</span></code>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>array</p>
@@ -1109,13 +1204,14 @@ UnphysicalModelError, AccuracyError or ResultError.</p>
     anisotropy. The DF of a component whose DF center lies on a
     critical branch is not differentiable in the anisotropy.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>aperture</cite> is not an <cite>Aperture</cite>.</p></li>
-<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises a package error other than the four
-    package errors that give NaN, for example
-    <cite>pianistpy.exceptions.WorkerError</cite> when a parallel process ends.
-    The message of the <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the
-    message of the package error. An aperture that the table does not
-    cover, for which <cite>pianistpy.aperture_losvd</cite> raises a package
-    error, gives a <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError" title="(in JAX)" rel="noopener" target="_blank"><strong>jax.errors.JaxRuntimeError</strong></a> – If the computation raises <cite>pianistpy.exceptions.WorkerError</cite>, when
+    a parallel process ends, or MemoryError, at any <cite>theta</cite>, or raises
+    any exception at the component’s own <cite>theta</cite>. The message of the
+    <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> carries the message of the error. An
+    aperture that the table does not cover, for which
+    <cite>pianistpy.aperture_losvd</cite> raises a package error, gives a
+    <code class="docutils literal notranslate"><span class="pre">jax.errors.JaxRuntimeError</span></code> at the component’s own <cite>theta</cite> and
+    NaN at another <cite>theta</cite>.</p></li>
 </ul>
 </dd>
 </dl>
@@ -1136,7 +1232,9 @@ or <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm a}\)</
 derivative in <span class="math notranslate nohighlight">\(\theta_i\)</span> at a fixed DF table. The second part
 is the derivative through the values of the DF table, with the
 K values of the DF table held fixed. The method is not
-differentiable in <cite>v</cite>.</p>
+differentiable in <cite>v</cite>. The gradient of an Osipkov-Merritt component
+in <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> is NaN, because the DF path takes only
+<span class="math notranslate nohighlight">\(R_{\rm a}\)</span> for that family (<a class="reference internal" href="../../guide/differentiable"><span class="doc">Differentiable observables</span></a>).</p>
 <p class="rubric">References</p>
 <p>Notes Section T:7.1.</p>
 </dd></dl>
@@ -1145,7 +1243,7 @@ differentiable in <cite>v</cite>.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="pianistpy.observables.LosTable">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pianistpy.observables.</span></span><span class="sig-name descname"><span class="pre">LosTable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pianistpy.observables.LosTable" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pianistpy.observables.</span></span><span class="sig-name descname"><span class="pre">LosTable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">losvd</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pianistpy.observables.LosTable" title="Link to this definition">#</a></dt>
 <dd><p>The projected tables of a model, built once for many calls.</p>
 <p>A LosTable holds the intrinsic velocity dispersions of a model, the
 projected velocity dispersion of the model, and the model’s table of
@@ -1154,10 +1252,29 @@ observable function given a LosTable reads the tables of the LosTable.
 A model passed to many observable calls through one LosTable is
 therefore projected once. Building a LosTable starts parallel
 processes, one per core set by <cite>set_cores</cite>.</p>
+<p>A LosTable built with <code class="docutils literal notranslate"><span class="pre">losvd=False</span></code> holds the intrinsic velocity
+dispersions and the projected velocity dispersion of each component, and
+no line-of-sight velocity distribution. <cite>sigma_r</cite>, <cite>sigma_t</cite>,
+<cite>sigma_los</cite>, <cite>sigma_los_aperture</cite> and <cite>pdf_v</cite> given such a table return
+the values that they return given the model, bit for bit, with the
+dispersions built once.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>model</strong> (<a class="reference internal" href="df#pianistpy.df.Model" title="pianistpy.df.Model"><em>Model</em></a>) – The model to project. The model has one component, or the model is
-a superposition of components (<cite>superpose</cite>).</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>model</strong> (<a class="reference internal" href="df#pianistpy.df.Model" title="pianistpy.df.Model"><em>Model</em></a>) – The model to project. The model has one component, or the model is
+a superposition of components (<cite>superpose</cite>).</p></li>
+<li><p><strong>losvd</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)" rel="noopener" target="_blank"><em>bool</em></a><em>, </em><em>optional</em>) – Whether the construction builds the table’s line-of-sight velocity
+distributions. With <code class="docutils literal notranslate"><span class="pre">True</span></code>, every distribution, one per row. With
+<code class="docutils literal notranslate"><span class="pre">False</span></code>, the construction builds the intrinsic velocity
+dispersions and the projected velocity dispersion of each component
+only, and starts no parallel process. In ver. 1.0.2 the
+default is <code class="docutils literal notranslate"><span class="pre">True</span></code>, and a call that reads velocity distributions
+(<cite>losvd</cite>, <cite>aperture_losvd</cite>, <cite>ProjectedSampler</cite>) refuses a table built
+with <code class="docutils literal notranslate"><span class="pre">losvd=False</span></code>; in a later version the default is planned to
+become <code class="docutils literal notranslate"><span class="pre">False</span></code>, with such a call building the velocity
+distributions it reads and keeping them. <code class="docutils literal notranslate"><span class="pre">losvd=True</span></code> written out
+reads the same before and after that change.</p></li>
+</ul>
 </dd>
 <dt class="field-even">Variables<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
@@ -1169,17 +1286,25 @@ the first component.</p></li>
 <li><p><strong>projected</strong> (<em>ProjectedDispersion</em>) – The surface density and the line-of-sight velocity dispersion over
 projected radius. For a superposition, <cite>projected</cite> belongs to the
 first component.</p></li>
-<li><p><strong>kept</strong> (<em>KeptRanges</em>) – The ranges of projected radius over which the velocity quadrature
+<li><p><strong>kept</strong> (<em>KeptRanges</em><em> or </em><em>None</em>) – The ranges of projected radius over which the velocity quadrature
 of the table keeps two of the table’s break velocities. For a
-superposition, <cite>kept</cite> belongs to the first component.</p></li>
-<li><p><strong>table</strong> (<em>LosvdTable</em>) – The line-of-sight velocity distributions over projected radius. For
-a superposition, <cite>table</cite> belongs to the first component.</p></li>
-<li><p><strong>validation</strong> (<a class="reference internal" href="validation#pianistpy.validation.ValidationReport" title="pianistpy.validation.ValidationReport"><em>ValidationReport</em></a>) – The checks of the table. Each check holds its relative error and
-the projected radius where the check’s relative error is largest. The
-report’s tier (<code class="docutils literal notranslate"><span class="pre">validation.tier</span></code>) is the band of the worst
-relative error among the table’s checks and the model’s own
+superposition, <cite>kept</cite> belongs to the first component. None for a
+table built with <code class="docutils literal notranslate"><span class="pre">losvd=False</span></code>.</p></li>
+<li><p><strong>table</strong> (<em>LosvdTable</em><em> or </em><em>None</em>) – The line-of-sight velocity distributions over projected radius. For
+a superposition, <cite>table</cite> belongs to the first component. None for a
+table built with <code class="docutils literal notranslate"><span class="pre">losvd=False</span></code>.</p></li>
+<li><p><strong>validation</strong> (<a class="reference internal" href="validation#pianistpy.validation.ValidationReport" title="pianistpy.validation.ValidationReport"><em>ValidationReport</em></a>) – The checks of the table. Each check holds its relative error. The
+checks <code class="docutils literal notranslate"><span class="pre">norm</span></code> and <code class="docutils literal notranslate"><span class="pre">second_moment</span></code> hold the projected radius
+where the check’s relative error is largest, the checks <code class="docutils literal notranslate"><span class="pre">unjudged</span></code>
+and <code class="docutils literal notranslate"><span class="pre">t_converged</span></code> the first projected radius that fails the check,
+and the checks <code class="docutils literal notranslate"><span class="pre">certificate</span></code> and <code class="docutils literal notranslate"><span class="pre">layer_floor</span></code> no radius
+(<cite>validate_table</cite>). The report’s tier (<code class="docutils literal notranslate"><span class="pre">validation.tier</span></code>) is the
+band of the worst relative error among the table’s checks and the model’s own
 validation report. For a superposition, each check holds its
-largest relative error over the components.</p></li>
+largest relative error over the components. A table built without
+rows has no check of its own, and its tier is the model’s tier; the
+record of the projection’s row placement is
+<code class="docutils literal notranslate"><span class="pre">projected.certificate</span></code>.</p></li>
 <li><p><strong>parts</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)" rel="noopener" target="_blank"><em>tuple</em></a><em> of </em><a class="reference internal" href="#pianistpy.observables.LosTable" title="pianistpy.observables.LosTable"><em>LosTable</em></a>) – For a superposition, one LosTable per component, each built from
 the component as a model of one component. For a model of one
 component, <cite>parts</cite> is <code class="docutils literal notranslate"><span class="pre">(self,)</span></code>.</p></li>
@@ -1190,10 +1315,13 @@ component, <cite>parts</cite> is <code class="docutils literal notranslate"><spa
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>model</cite> is not a <cite>Model</cite>, or <cite>model</cite> has several components in
     one potential.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a setting of the <code class="docutils literal notranslate"><span class="pre">observables</span></code> group is outside its valid
-    range: <code class="docutils literal notranslate"><span class="pre">n_projection_nodes</span></code> below 20, or <code class="docutils literal notranslate"><span class="pre">rows_route</span></code> other than
-    <code class="docutils literal notranslate"><span class="pre">&quot;kernel&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;numpy&quot;</span></code>.</p></li>
+    range: <code class="docutils literal notranslate"><span class="pre">n_projection_nodes</span></code> below 20, or, for a table built with
+    <code class="docutils literal notranslate"><span class="pre">losvd=True</span></code>, <code class="docutils literal notranslate"><span class="pre">rows_route</span></code> other than <code class="docutils literal notranslate"><span class="pre">&quot;kernel&quot;</span></code> or
+    <code class="docutils literal notranslate"><span class="pre">&quot;numpy&quot;</span></code>.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If the model’s or the table’s relative error is above
     <span class="math notranslate nohighlight">\(10^{-2}\)</span> and the settings do not set <code class="docutils literal notranslate"><span class="pre">write_anyway=True</span></code>.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If the projection gives a negative squared line-of-sight
+    dispersion at a projected radius, whatever the settings.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.ResultError" title="pianistpy.exceptions.ResultError"><strong>ResultError</strong></a> – If an intermediate result fails a check that the next step of the
     computation needs. Examples are a degenerate model, and a <code class="docutils literal notranslate"><span class="pre">losvd</span></code>
     setting that leaves the table no valid quadrature
@@ -1534,7 +1662,8 @@ same <cite>LosTable</cite>. The call compares the second moment of the aperture 
 with the squared
 aperture dispersion computed from the projected dispersion, without the
 distribution. The relative difference enters the validation report of
-the aperture distribution.</p>
+the aperture distribution, with the difference of the distribution’s
+integral from one (the checks <code class="docutils literal notranslate"><span class="pre">second_moment</span></code> and <code class="docutils literal notranslate"><span class="pre">norm</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1544,7 +1673,9 @@ model, pass <code class="docutils literal notranslate"><span class="pre">pp.LosT
 <li><p><strong>aperture</strong> (<a class="reference internal" href="#pianistpy.observables.Aperture" title="pianistpy.observables.Aperture"><em>Aperture</em></a>) – The aperture, built by <cite>Aperture.circle</cite> or <cite>Aperture.rectangle</cite>.
 The unit of the aperture’s lengths is the scale radius <span class="math notranslate nohighlight">\(r_0\)</span>
 in the internal and the model systems, and the parsec in the
-physical system (<cite>Model.to</cite>). Each length is a float.</p></li>
+physical system (<cite>Model.to</cite>). Each length is a float; in the
+physical system, an Astropy quantity of any length unit is also
+accepted.</p></li>
 <li><p><strong>v</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em>, </em><em>array-like</em><em> or </em><em>Quantity</em>) – Line-of-sight velocity <span class="nobr"><span class="math notranslate nohighlight">\(v\)</span>.</span> The unit is the internal unit in
 the internal system, <span class="math notranslate nohighlight">\((G M_0/r_0)^{1/2}\)</span> in the model system,
 and km/s in the physical system. In the physical system, an Astropy
@@ -1566,6 +1697,7 @@ the physical system, an Astropy quantity in s/km.</p>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>source</cite> is neither a <cite>Model</cite> nor a <cite>LosTable</cite>.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>source</cite> is a <cite>LosTable</cite> built with <code class="docutils literal notranslate"><span class="pre">losvd=False</span></code>.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>source</cite> is a <cite>Model</cite> and building the model’s <cite>LosTable</cite> raises
     InputError (see <cite>LosTable</cite>).</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If <cite>source</cite> is a <cite>Model</cite> and building the model’s <cite>LosTable</cite> raises
@@ -1581,8 +1713,14 @@ the physical system, an Astropy quantity in s/km.</p>
     radius; or the part of the aperture inside the innermost tabulated
     projected radius carries more than <span class="math notranslate nohighlight">\(10^{-6}\)</span> of the
     aperture’s weight.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a length of the aperture, or <cite>v</cite>, is an Astropy quantity and the
+    model is in the internal or the model system.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If the aperture distribution’s relative error is above
     <span class="math notranslate nohighlight">\(10^{-2}\)</span> and the settings do not set <code class="docutils literal notranslate"><span class="pre">write_anyway=True</span></code>.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – Whatever the settings, if the projected mass inside the innermost
+    tabulated projected radius must be estimated and the slope of the
+    surface density between the first two tabulated projected radii is
+    not below 2.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.WorkerError" title="pianistpy.exceptions.WorkerError"><strong>WorkerError</strong></a> – If more than one core is set by <cite>set_cores</cite> and a parallel process
     of the call ends before finishing its task. The usual cause is a
     lack of memory.</p></li>
@@ -1637,8 +1775,11 @@ tracers at projected radius <span class="nobr"><span class="math notranslate noh
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>source</strong> (<a class="reference internal" href="df#pianistpy.df.Model" title="pianistpy.df.Model"><em>Model</em></a><em> or </em><a class="reference internal" href="#pianistpy.observables.LosTable" title="pianistpy.observables.LosTable"><em>LosTable</em></a>) – The model, or the <cite>LosTable</cite> of the model. Given a <cite>Model</cite>, the call
-builds the model’s <cite>LosTable</cite> at every call. For many calls on one
-model, pass <code class="docutils literal notranslate"><span class="pre">pp.LosTable(model)</span></code>.</p></li>
+builds, at every call, the rows of the model’s <cite>LosTable</cite> that the
+radii <cite>r_2d</cite> read, each equal to the row of the whole table; the
+table’s validation and its intervals that do not meet the tolerance
+then cover those rows only. For many calls on one model, pass
+<code class="docutils literal notranslate"><span class="pre">pp.LosTable(model)</span></code>.</p></li>
 <li><p><strong>r_2d</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a><em>, </em><em>array-like</em><em> or </em><em>Quantity</em>) – User-specified projected radii <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm 2D}\)</span>.</span> The unit is the
 scale radius <span class="math notranslate nohighlight">\(r_0\)</span> in the internal and the model systems, and
 the parsec in the physical system (<cite>Model.to</cite>). In the physical
@@ -1666,6 +1807,7 @@ the physical system, an Astropy quantity in s/km.</p>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>source</cite> is neither a <cite>Model</cite> nor a <cite>LosTable</cite>.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>source</cite> is a <cite>LosTable</cite> built with <code class="docutils literal notranslate"><span class="pre">losvd=False</span></code>.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>source</cite> is a <cite>Model</cite> and building the model’s <cite>LosTable</cite> raises
     InputError (see <cite>LosTable</cite>).</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If <cite>source</cite> is a <cite>Model</cite> and building the model’s <cite>LosTable</cite> raises
@@ -1674,12 +1816,22 @@ the physical system, an Astropy quantity in s/km.</p>
     ResultError (see <cite>LosTable</cite>).</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.WorkerError" title="pianistpy.exceptions.WorkerError"><strong>WorkerError</strong></a> – If <cite>source</cite> is a <cite>Model</cite> and building the model’s <cite>LosTable</cite> raises
     WorkerError (see <cite>LosTable</cite>).</p></li>
-<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a radius lies inside the innermost or beyond the outermost
-    projected radius of the table. The call does not extrapolate.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>r_2d</cite> or <cite>v</cite> is an Astropy quantity and the model is in the
+    internal or the model system.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a radius lies inside the innermost projected radius of the
+    table, or beyond its outermost projected radius; a table of a
+    spatially finite model whose rows are not cut at the outer end
+    (<code class="docutils literal notranslate"><span class="pre">losvd.outer_mass_share</span></code>) is read up to the edge. The call does
+    not extrapolate.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.ResultError" title="pianistpy.exceptions.ResultError"><strong>ResultError</strong></a> – If a radius lies inside an interval of projected radius where the
     table does not meet its tolerance
-    (the attribute <code class="docutils literal notranslate"><span class="pre">r_uncertified</span></code> of <code class="docutils literal notranslate"><span class="pre">LosTable.table</span></code>). The message gives the
-    interval and the reason.</p></li>
+    (the attribute <code class="docutils literal notranslate"><span class="pre">r_uncertified</span></code> of <code class="docutils literal notranslate"><span class="pre">LosTable.table</span></code>, and for a
+    superposition of each <code class="docutils literal notranslate"><span class="pre">LosTable.parts[k].table</span></code>). The message
+    gives the interval and the reason.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.ResultError" title="pianistpy.exceptions.ResultError"><strong>ResultError</strong></a> – If the stored table is inconsistent at a radius: the stretch
+    between two break radii that holds the radius has no tabulated
+    radius, or the subinterval layout at the radius differs from the one
+    stored for its stretch.</p></li>
 </ul>
 </dd>
 </dl>
@@ -1728,7 +1880,9 @@ radius <span class="nobr"><span class="math notranslate nohighlight">\(r\)</span
 three ways: the norm of the distribution against the density; the
 second moment of the distribution against the velocity dispersion from
 the dispersion integral; and the change of the distribution when the angular
-quadrature is refined (<cite>pianistpy.observables.stages.velocity_distribution</cite>).</p>
+quadrature is refined (<cite>pianistpy.observables.stages.velocity_distribution</cite>).
+The tier of the distribution at a radius is the worse of the tier of
+these checks and the tier of the model (<cite>Model.validation</cite>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1750,11 +1904,14 @@ against each other.</p></li>
 <span class="nobr"><span class="math notranslate nohighlight">\((r, V)\)</span>,</span> with the broadcast shape of <cite>r</cite> and <cite>v</cite>. The
 density integrates to one over <span class="nobr"><span class="math notranslate nohighlight">\(V \geq 0\)</span>.</span> The density is zero
 beyond the end of the support of the distribution function (DF).
-For a Type II model, the support ends at
-<span class="nobr"><span class="math notranslate nohighlight">\(V_{\rm esc}/\sqrt{1 - r^2/r_{\rm a}^2}\)</span>,</span> with
-<span class="math notranslate nohighlight">\(V_{\rm esc}\)</span> the escape velocity and <span class="math notranslate nohighlight">\(r_{\rm a}\)</span> the
-anisotropy radius. For every other model, the support ends at the
-escape velocity <span class="nobr"><span class="math notranslate nohighlight">\(V_{\rm esc}\)</span>.</span> In the internal and the model
+With <span class="math notranslate nohighlight">\(P\)</span> the relative potential and <span class="math notranslate nohighlight">\(K_{\rm c}\)</span> the
+DF’s floor value (0 where the DF has no floor), the support ends at
+<span class="math notranslate nohighlight">\(\sqrt{2(P - K_{\rm c})/(1 - r^2/r_{\rm a}^2)}\)</span> for a Type II
+model, with <span class="math notranslate nohighlight">\(r_{\rm a}\)</span> the anisotropy radius, and at
+<span class="math notranslate nohighlight">\(\sqrt{2(P - K_{\rm c})}\)</span> for every other model
+(<cite>VelocityDistribution</cite>). For a DF without a floor, these are
+<span class="math notranslate nohighlight">\(V_{\rm esc}/\sqrt{1 - r^2/r_{\rm a}^2}\)</span> and the escape
+velocity <span class="nobr"><span class="math notranslate nohighlight">\(V_{\rm esc} = \sqrt{2P}\)</span>.</span> In the internal and the model
 systems, a plain array per unit velocity of the system. In the
 physical system, an Astropy quantity in s/km.</p>
 </dd>
@@ -1783,7 +1940,9 @@ physical system, an Astropy quantity in s/km.</p>
 </dd>
 <dt class="field-odd">Warns<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>AccuracyWarning</strong> – If the relative error of the distribution at a radius is above
-<span class="math notranslate nohighlight">\(10^{-4}\)</span> (tier <code class="docutils literal notranslate"><span class="pre">&quot;warned&quot;</span></code>).</p>
+<span class="math notranslate nohighlight">\(10^{-4}\)</span> (tier <code class="docutils literal notranslate"><span class="pre">&quot;warned&quot;</span></code>), or if the model’s tier is
+<code class="docutils literal notranslate"><span class="pre">&quot;warned&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;refused&quot;</span></code> with <code class="docutils literal notranslate"><span class="pre">write_anyway=True</span></code>; the
+distribution then carries the model’s tier.</p>
 </dd>
 </dl>
 <div class="admonition seealso">
@@ -1816,17 +1975,17 @@ Notes Section T:6.8 (the local velocity distribution).</p>
 <dt class="sig sig-object py" id="pianistpy.observables.sigma_los_aperture">
 <span class="sig-prename descclassname"><span class="pre">pianistpy.observables.</span></span><span class="sig-name descname"><span class="pre">sigma_los_aperture</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">aperture</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pianistpy.observables.sigma_los_aperture" title="Link to this definition">#</a></dt>
 <dd><p>Return the line-of-sight velocity dispersion inside an aperture.</p>
-<p>The line-of-sight velocity dispersion <span class="math notranslate nohighlight">\(\sigma_{\rm ape}\)</span> inside
+<p>The line-of-sight velocity dispersion <span class="math notranslate nohighlight">\(\sigma_{\rm ap}\)</span> inside
 an aperture is the square root of the second moment of the
 line-of-sight velocity over the aperture, weighted by the surface
-density. Given a <cite>Model</cite>, the call computes the projected dispersion
-only at the projected radii that the aperture covers. Given a
-<cite>LosTable</cite>, the call computes <span class="math notranslate nohighlight">\(\sigma_{\rm ape}\)</span> as the square
-root of the second moment of the distribution that <cite>aperture_losvd</cite>
-returns. The call then compares the second moment of the aperture
-distribution with <span class="math notranslate nohighlight">\(\sigma_{\rm ape}^2\)</span> computed from the
-projected dispersion. The relative difference enters the validation
-report of the aperture distribution.</p>
+density. Given a <cite>Model</cite>, the call computes the model’s projected
+dispersion, the one a <cite>LosTable</cite> holds, and integrates it over the
+aperture. Given a
+<cite>LosTable</cite>, the call reads the table’s projected dispersion, whether or
+not the table holds velocity distributions, and returns the value of the
+call given the model. The second moment of the velocity distribution in
+the aperture is <cite>aperture_losvd</cite>’s, whose validation compares it with
+<span class="nobr"><span class="math notranslate nohighlight">\(\sigma_{\rm ap}^2\)</span>.</span></p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1834,11 +1993,13 @@ report of the aperture distribution.</p>
 <li><p><strong>aperture</strong> (<a class="reference internal" href="#pianistpy.observables.Aperture" title="pianistpy.observables.Aperture"><em>Aperture</em></a>) – The aperture, built by <cite>Aperture.circle</cite> or <cite>Aperture.rectangle</cite>.
 The unit of the aperture’s lengths is the scale radius <span class="math notranslate nohighlight">\(r_0\)</span>
 in the internal and the model systems, and the parsec in the
-physical system (<cite>Model.to</cite>). Each length is a float.</p></li>
+physical system (<cite>Model.to</cite>). Each length is a float; in the
+physical system, an Astropy quantity of any length unit is also
+accepted.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>sigma_ape</strong> – Line-of-sight velocity dispersion <span class="math notranslate nohighlight">\(\sigma_{\rm ape}\)</span> inside
+<dd class="field-even"><p><strong>sigma_ap</strong> – Line-of-sight velocity dispersion <span class="math notranslate nohighlight">\(\sigma_{\rm ap}\)</span> inside
 the aperture. In the internal system, a float in internal units. In
 the model system, a float in units of <span class="nobr"><span class="math notranslate nohighlight">\((G M_0/r_0)^{1/2}\)</span>.</span> In
 the physical system, an Astropy quantity in km/s.</p>
@@ -1855,6 +2016,13 @@ the physical system, an Astropy quantity in km/s.</p>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If <cite>source</cite> is a <cite>Model</cite> whose relative error is above
     <span class="math notranslate nohighlight">\(10^{-2}\)</span> and whose settings do not set
     <code class="docutils literal notranslate"><span class="pre">write_anyway=True</span></code>.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – Whatever the settings, if the projected mass inside the innermost
+    tabulated projected radius must be estimated and the slope of the
+    surface density between the first two tabulated projected radii is
+    not below 2, or if the squared line-of-sight dispersion is negative at
+    a projected radius that the call reads.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a length of the aperture is an Astropy quantity and the model is
+    in the internal or the model system.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If the aperture fails one of four conditions: the aperture lies
     wholly outside the tabulated projected radii; a centered circle’s
     radius does not exceed the innermost tabulated projected radius; a
@@ -1862,21 +2030,10 @@ the physical system, an Astropy quantity in km/s.</p>
     radius; or the part of the aperture inside the innermost tabulated
     projected radius carries more than <span class="math notranslate nohighlight">\(10^{-6}\)</span> of the
     aperture’s weight.</p></li>
-<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If <cite>source</cite> is a <cite>LosTable</cite>, the aperture distribution’s relative
-    error is above <span class="nobr"><span class="math notranslate nohighlight">\(10^{-2}\)</span>,</span> and the settings do not set
-    <code class="docutils literal notranslate"><span class="pre">write_anyway=True</span></code>.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.ResultError" title="pianistpy.exceptions.ResultError"><strong>ResultError</strong></a> – If <cite>source</cite> is a <cite>Model</cite> and an intermediate result fails a check
     that the next step of the computation needs, such as values that
     are not finite for a degenerate model.</p></li>
-<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.WorkerError" title="pianistpy.exceptions.WorkerError"><strong>WorkerError</strong></a> – If <cite>source</cite> is a <cite>LosTable</cite>, more than one core is set by
-    <cite>set_cores</cite>, and a parallel process of the call ends before
-    finishing its task. The usual cause is a lack of memory.</p></li>
 </ul>
-</dd>
-<dt class="field-odd">Warns<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>AccuracyWarning</strong> – If <cite>source</cite> is a <cite>LosTable</cite> and the relative error of the aperture
-distribution, or of the <cite>LosTable</cite>, is above <span class="math notranslate nohighlight">\(10^{-4}\)</span> (tier
-<code class="docutils literal notranslate"><span class="pre">&quot;warned&quot;</span></code>).</p>
 </dd>
 </dl>
 <div class="admonition seealso">
@@ -1891,19 +2048,15 @@ distribution, or of the <cite>LosTable</cite>, is above <span class="math notran
 </dl>
 </div>
 <p class="rubric">Notes</p>
-<p>Given a <cite>Model</cite>, the call evaluates</p>
+<p>The call evaluates</p>
 <div class="math notranslate nohighlight">
-\[\sigma_{\rm ape}^2 = \frac{\int_A \Sigma\,\sigma_{\rm los}^2\,{\rm d}A}
+\[\sigma_{\rm ap}^2 = \frac{\int_A \Sigma\,\sigma_{\rm los}^2\,{\rm d}A}
 {\int_A \Sigma\,{\rm d}A},\]</div>
 <p>with <span class="math notranslate nohighlight">\(A\)</span> the aperture, <span class="math notranslate nohighlight">\(\Sigma\)</span> the surface density and
 <span class="math notranslate nohighlight">\(\sigma_{\rm los}\)</span> the line-of-sight velocity dispersion. For a
 superposition of components <span class="math notranslate nohighlight">\(k\)</span> with weights <span class="nobr"><span class="math notranslate nohighlight">\(w_k\)</span>,</span> the
 numerator integrates <span class="math notranslate nohighlight">\(\sum_k w_k \Sigma_k \sigma_{{\rm los},k}^2\)</span>
-and the denominator integrates <span class="nobr"><span class="math notranslate nohighlight">\(\sum_k w_k \Sigma_k\)</span>.</span> Given a
-<cite>LosTable</cite>, the call sums the second moments of the components’
-aperture distributions with the weights <span class="nobr"><span class="math notranslate nohighlight">\(w_k M_k\)</span>,</span> with
-<span class="math notranslate nohighlight">\(M_k\)</span> the projected mass of component <span class="math notranslate nohighlight">\(k\)</span> inside the
-aperture.</p>
+and the denominator integrates <span class="nobr"><span class="math notranslate nohighlight">\(\sum_k w_k \Sigma_k\)</span>.</span></p>
 <p class="rubric">References</p>
 <p>Notes Section T:6.3 (apertures) and Notes Section T:6.6 (the
 distribution in an aperture).</p>
@@ -1956,6 +2109,11 @@ quantity in km/s.</p>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If <cite>source</cite> is a <cite>Model</cite> whose relative error is above
     <span class="math notranslate nohighlight">\(10^{-2}\)</span> and whose settings do not set
     <code class="docutils literal notranslate"><span class="pre">write_anyway=True</span></code>.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If the squared line-of-sight dispersion is negative at a tabulated
+    projected radius or where it is read between two, whatever the
+    settings.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>r_2d</cite> is an Astropy quantity and the model is in the internal
+    or the model system.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a radius lies inside the innermost or beyond the outermost
     projected radius that the model tabulates. The call does not
     extrapolate.</p></li>
@@ -2030,9 +2188,15 @@ In the physical system, an Astropy quantity in km/s.</p>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If <cite>source</cite> is a <cite>Model</cite> whose relative error is above
     <span class="math notranslate nohighlight">\(10^{-2}\)</span> and whose settings do not set
     <code class="docutils literal notranslate"><span class="pre">write_anyway=True</span></code>.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>r</cite> is an Astropy quantity and the model is in the internal or
+    the model system.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a radius lies inside the innermost or beyond the outermost
-    radius that the model tabulates, or beyond the edge of a spatially
-    finite model. The call does not extrapolate.</p></li>
+    radius that the model tabulates with a positive
+    <span class="math notranslate nohighlight">\(\sigma_{\rm r}^2\)</span> and a positive auxiliary density, or
+    beyond the edge of a spatially finite model; on a spatially finite
+    model whose DF states no power law at the edge (<cite>edge_limit</cite> NaN),
+    beyond the outermost such radius short of the edge
+    (<cite>DispersionProfile</cite>). The call does not extrapolate.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.ResultError" title="pianistpy.exceptions.ResultError"><strong>ResultError</strong></a> – If <cite>source</cite> is a <cite>Model</cite> and an intermediate result fails a check
     that the next step of the computation needs, such as values that
     are not finite for a degenerate model.</p></li>
@@ -2052,8 +2216,9 @@ In the physical system, an Astropy quantity in km/s.</p>
 </div>
 <p class="rubric">Notes</p>
 <p>For a superposition of components <span class="math notranslate nohighlight">\(k\)</span> with weights <span class="nobr"><span class="math notranslate nohighlight">\(w_k\)</span>,</span>
-densities <span class="math notranslate nohighlight">\(\rho_k\)</span> and radial velocity dispersions
-<span class="nobr"><span class="math notranslate nohighlight">\(\sigma_{r,k}\)</span>,</span></p>
+radial velocity dispersions <span class="nobr"><span class="math notranslate nohighlight">\(\sigma_{r,k}\)</span>,</span> and densities
+<span class="math notranslate nohighlight">\(\rho_k\)</span> of each component’s own model of mass 1 (the shared
+density, not the weighted density of the superposed model),</p>
 <div class="math notranslate nohighlight">
 \[\sigma_r^2 = \frac{\sum_k w_k \rho_k \sigma_{r,k}^2}
 {\sum_k w_k \rho_k}.\]</div>
@@ -2109,9 +2274,15 @@ quantity in km/s.</p>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If <cite>source</cite> is a <cite>Model</cite> whose relative error is above
     <span class="math notranslate nohighlight">\(10^{-2}\)</span> and whose settings do not set
     <code class="docutils literal notranslate"><span class="pre">write_anyway=True</span></code>.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>r</cite> is an Astropy quantity and the model is in the internal or
+    the model system.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a radius lies inside the innermost or beyond the outermost
-    radius that the model tabulates, or beyond the edge of a spatially
-    finite model. The call does not extrapolate.</p></li>
+    radius that the model tabulates with a positive
+    <span class="math notranslate nohighlight">\(\sigma_{\rm r}^2\)</span> and a positive auxiliary density, or
+    beyond the edge of a spatially finite model; on a spatially finite
+    model whose DF states no power law at the edge (<cite>edge_limit</cite> NaN),
+    beyond the outermost such radius short of the edge
+    (<cite>DispersionProfile</cite>). The call does not extrapolate.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.ResultError" title="pianistpy.exceptions.ResultError"><strong>ResultError</strong></a> – If <cite>source</cite> is a <cite>Model</cite> and an intermediate result fails a check
     that the next step of the computation needs, such as values that
     are not finite for a degenerate model.</p></li>
@@ -2129,8 +2300,9 @@ quantity in km/s.</p>
 </div>
 <p class="rubric">Notes</p>
 <p>For a superposition of components <span class="math notranslate nohighlight">\(k\)</span> with weights <span class="nobr"><span class="math notranslate nohighlight">\(w_k\)</span>,</span>
-densities <span class="math notranslate nohighlight">\(\rho_k\)</span> and tangential velocity dispersions
-<span class="nobr"><span class="math notranslate nohighlight">\(\sigma_{{\rm t},k}\)</span>,</span></p>
+tangential velocity dispersions <span class="nobr"><span class="math notranslate nohighlight">\(\sigma_{{\rm t},k}\)</span>,</span> and
+densities <span class="math notranslate nohighlight">\(\rho_k\)</span> of each component’s own model of mass 1 (the
+shared density, not the weighted density of the superposed model),</p>
 <div class="math notranslate nohighlight">
 \[\sigma_{\rm t}^2 = \frac{\sum_k w_k \rho_k \sigma_{{\rm t},k}^2}
 {\sum_k w_k \rho_k}.\]</div>
@@ -2167,7 +2339,8 @@ same distribution at many radii and velocities, in the model’s unit system.</p
 <li><p><strong>r</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a>) – 3D radius <span class="nobr"><span class="math notranslate nohighlight">\(R\)</span>.</span> The radius is in internal units in all three
 unit systems: a model set to the model system or to the physical
 system (<cite>Model.to</cite>) still takes <cite>r</cite> in internal units. An Astropy
-quantity is not accepted. The radius must lie at or beyond the
+quantity is not accepted: a length quantity raises TypeError,
+not InputError. The radius must lie at or beyond the
 innermost radius of the model’s tabulated profile and below the
 outermost radius of the model’s tabulated profile. For a Type II
 model, the radius must also lie below the anisotropy radius
@@ -2265,16 +2438,17 @@ Type II model, <span class="math notranslate nohighlight">\(V_{\rm max}\)</span>
 share of the distribution between <span class="math notranslate nohighlight">\(V_{\rm esc}\)</span> and
 <span class="nobr"><span class="math notranslate nohighlight">\(V_{\rm max}\)</span>.</span></p>
 <p>The angle integral starts with <code class="docutils literal notranslate"><span class="pre">n_velocity_angle_nodes</span></code> nodes per
-interval. The nodes double, at most three times, until the largest
-change of the distribution between the integral and the integral with
-doubled nodes is at most <code class="docutils literal notranslate"><span class="pre">velocity_tolerance</span></code> times the largest absolute
-value of the distribution with doubled nodes. <code class="docutils literal notranslate"><span class="pre">record[&quot;halving&quot;]</span></code> is
-the ratio of the two maxima for the kept distribution.
-<code class="docutils literal notranslate"><span class="pre">velocity_tolerance</span></code> is <span class="math notranslate nohighlight">\(10^{-6}\)</span> in the default settings and
-<span class="math notranslate nohighlight">\(10^{-4}\)</span> in the quick settings. Velocities within a
-relative distance of <span class="math notranslate nohighlight">\(10^{-9}\)</span> from <span class="math notranslate nohighlight">\(V_*\)</span> are left out of
-that comparison. On a DF that diverges at its floor value, the
-distribution diverges at <span class="nobr"><span class="math notranslate nohighlight">\(V_*\)</span>,</span> and the divergence is integrable.</p>
+subinterval, on <code class="docutils literal notranslate"><span class="pre">n_velocity_angle_panels</span></code> subintervals on each half of
+each piece of the interval. The nodes double, at most three times, until
+the largest change of the distribution between the integral and the
+integral with doubled nodes is at most <code class="docutils literal notranslate"><span class="pre">velocity_tolerance</span></code> times the
+largest absolute value of the distribution with doubled nodes.
+<code class="docutils literal notranslate"><span class="pre">record[&quot;halving&quot;]</span></code> is the ratio of the two maxima for the kept
+distribution. <code class="docutils literal notranslate"><span class="pre">velocity_tolerance</span></code> is <span class="math notranslate nohighlight">\(10^{-6}\)</span> in the default
+settings and <span class="math notranslate nohighlight">\(10^{-4}\)</span> in the quick settings. Velocities within a
+relative distance of <span class="math notranslate nohighlight">\(10^{-9}\)</span> from <span class="math notranslate nohighlight">\(V_*\)</span> are left out of that
+comparison. On a DF that diverges at its floor value, the distribution
+diverges at <span class="nobr"><span class="math notranslate nohighlight">\(V_*\)</span>,</span> and the divergence is integrable.</p>
 <p class="rubric">References</p>
 <p><a class="reference external" href="https://arxiv.org/abs/2610.28758" rel="noopener" target="_blank">Chiang+(2026d)</a>, Eq. (B38). <a class="reference external" href="https://arxiv.org/abs/2610.28758" rel="noopener" target="_blank">Chiang+(2026d)</a>, Eq. (B39). <a class="reference external" href="https://arxiv.org/abs/2610.28758" rel="noopener" target="_blank">Chiang+(2026d)</a>,
 Eq. (B40). Notes Eq. (T:6.4).</p>
@@ -2316,6 +2490,7 @@ Eq. (B40). Notes Eq. (T:6.4).</p>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pianistpy.observables.Aperture"><code class="docutils literal notranslate"><span class="pre">Aperture</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pianistpy.observables.Aperture.r_ape"><code class="docutils literal notranslate"><span class="pre">Aperture.r_ape</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pianistpy.observables.Aperture.circle"><code class="docutils literal notranslate"><span class="pre">Aperture.circle()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pianistpy.observables.Aperture.rectangle"><code class="docutils literal notranslate"><span class="pre">Aperture.rectangle()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pianistpy.observables.Aperture.arc"><code class="docutils literal notranslate"><span class="pre">Aperture.arc()</span></code></a></li>

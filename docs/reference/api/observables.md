@@ -11,7 +11,7 @@ line-of-sight velocity dispersions, the line-of-sight velocity distribution,
 and the local velocity distribution of a model, at user-specified radii or in a
 user-specified aperture on the plane of the sky.
 
-class pianistpy.observables.Aperture(*shape*, *r_off=0.0*, *r_ape=None*, *side_x=None*, *side_y=None*, *angle=0.0*)
+class pianistpy.observables.Aperture(*shape*, *r_off=0.0*, *r_ap=None*, *side_x=None*, *side_y=None*, *angle=0.0*, ***, *r_ape=None*)
 
 An aperture on the plane of the sky, circular or rectangular.
 
@@ -19,25 +19,34 @@ The constructors Aperture.circle and Aperture.rectangle build an
 aperture. The lengths of an aperture are in the unit system of the
 model or LosTable that the aperture is used with. In the internal and
 the model systems, the unit of length is the scale radius \(r_0\).
-In the physical system, the unit of length is the parsec.
+In the physical system, the unit of length is the parsec. A length is a
+plain float or an Astropy quantity of any unit of length. The aperture
+keeps a quantity as given. A model or Data in the physical system
+converts the quantity to parsecs where the aperture is used. A model or
+Data in the internal or the model system raises InputError for a
+quantity, because the scale radius has no physical length there. The
+lengths of one aperture are all plain floats or all quantities, except
+that a plain-float r_off of zero goes with quantities. An
+aperture built from quantities and an aperture built from the equal
+floats do not compare equal.
 
 Parameters:
 
-- **shape** (*{"circle"**, **"rectangle"}*) – Shape of the aperture. `"circle"` is a circle of radius r_ape.
+- **shape** (*{"circle"**, **"rectangle"}*) – Shape of the aperture. `"circle"` is a circle of radius r_ap.
 `"rectangle"` is a rectangle of full sides side_x and side_y.
 
-- **r_off** ([*float*](https://docs.python.org/3/builtins/functions.html#float)*, **optional*) – Projected distance \(R_{\rm off}\) of the center of the aperture
+- **r_off** ([*float*](https://docs.python.org/3/builtins/functions.html#float)* or **Quantity**, **optional*) – Projected distance \(R_{\rm off}\) of the center of the aperture
 from the center of the model. r_off must be zero or positive.
 Default: `0.0`, which means the aperture is centered on the model.
 
-- **r_ape** ([*float*](https://docs.python.org/3/builtins/functions.html#float)*, **optional*) – Radius \(R_{\rm ape}\) of a circle. r_ape must be positive for
+- **r_ap** ([*float*](https://docs.python.org/3/builtins/functions.html#float)* or **Quantity**, **optional*) – Radius \(R_{\rm ap}\) of a circle. r_ap must be positive for
 a circle and must be `None` for a rectangle. Default: `None`.
 
-- **side_x** ([*float*](https://docs.python.org/3/builtins/functions.html#float)*, **optional*) – Full length of the rectangle’s side along the rectangle’s x axis.
+- **side_x** ([*float*](https://docs.python.org/3/builtins/functions.html#float)* or **Quantity**, **optional*) – Full length of the rectangle’s side along the rectangle’s x axis.
 side_x must be positive for a rectangle and must be `None` for a
 circle. Default: `None`.
 
-- **side_y** ([*float*](https://docs.python.org/3/builtins/functions.html#float)*, **optional*) – Full length of the rectangle’s side along the rectangle’s y axis.
+- **side_y** ([*float*](https://docs.python.org/3/builtins/functions.html#float)* or **Quantity**, **optional*) – Full length of the rectangle’s side along the rectangle’s y axis.
 side_y must be positive for a rectangle and must be `None` for a
 circle. Default: `None`.
 
@@ -47,7 +56,16 @@ Default: `0.0`, which means the rectangle’s x axis lies on the
 line through the center of the model and the center of the
 rectangle. A circle accepts only `0.0`.
 
+- **r_ape** ([*float*](https://docs.python.org/3/builtins/functions.html#float)*, **optional*) – Former name of r_ap, accepted as a keyword through ver. 1.0.x with
+a DeprecationWarning and planned to be removed in ver. 1.1.0.
+Default: `None`.
+
 Raises:
+
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a length is a quantity of a unit that is not a length, or some
+    lengths are quantities and others plain floats.
+
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If both r_ap and r_ape are given.
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If shape is neither `"circle"` nor `"rectangle"`.
 
@@ -75,23 +93,31 @@ Examples
 0.5
 ```
 
-classmethod circle(*r_ape*, *r_off=0.0*)
+property r_ape: [float](https://docs.python.org/3/builtins/functions.html#float) | [None](https://docs.python.org/3/builtins/constants.html#None)
 
-Return a circular aperture of radius r_ape at offset r_off.
+Former name of r_ap, planned to be removed in ver. 1.1.0.
+
+classmethod circle(*r_ap=None*, *r_off=0.0*, ***, *r_ape=None*)
+
+Return a circular aperture of radius r_ap at offset r_off.
 
 Parameters:
 
-- **r_ape** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Radius \(R_{\rm ape}\) of the circle. r_ape must be
+- **r_ap** ([*float*](https://docs.python.org/3/builtins/functions.html#float)* or **Quantity*) – Radius \(R_{\rm ap}\) of the circle. r_ap must be
 positive.
 
-- **r_off** ([*float*](https://docs.python.org/3/builtins/functions.html#float)*, **optional*) – Projected distance \(R_{\rm off}\) of the circle’s center
+- **r_off** ([*float*](https://docs.python.org/3/builtins/functions.html#float)* or **Quantity**, **optional*) – Projected distance \(R_{\rm off}\) of the circle’s center
 from the center of the model. r_off must be zero or positive.
 Default: `0.0`, which means the circle is centered on the
 model.
 
+- **r_ape** ([*float*](https://docs.python.org/3/builtins/functions.html#float)*, **optional*) – Former name of r_ap, accepted as a keyword through ver. 1.0.x
+with a DeprecationWarning and planned to be removed in
+ver. 1.1.0.
+
 Returns:
 
-**aperture** – The circular aperture. The lengths r_ape and r_off are in
+**aperture** – The circular aperture. The lengths r_ap and r_off are in
 the unit system of the model that the aperture is used with.
 
 Return type:
@@ -100,7 +126,11 @@ Return type:
 
 Raises:
 
-[**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If r_ape is not positive or r_off is negative.
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If r_ap is not positive or r_off is negative.
+
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a length is a quantity of a unit that is not a length, if
+    some lengths are quantities and others plain floats, or if both
+    r_ap and r_ape are given.
 
 See also
 
@@ -113,13 +143,13 @@ Return a rectangular aperture of full sides side_x by side_y.
 
 Parameters:
 
-- **side_x** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Full length of the rectangle’s side along the rectangle’s x
+- **side_x** ([*float*](https://docs.python.org/3/builtins/functions.html#float)* or **Quantity*) – Full length of the rectangle’s side along the rectangle’s x
 axis. side_x must be positive.
 
-- **side_y** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Full length of the rectangle’s side along the rectangle’s y
+- **side_y** ([*float*](https://docs.python.org/3/builtins/functions.html#float)* or **Quantity*) – Full length of the rectangle’s side along the rectangle’s y
 axis. side_y must be positive.
 
-- **r_off** ([*float*](https://docs.python.org/3/builtins/functions.html#float)*, **optional*) – Projected distance \(R_{\rm off}\) of the rectangle’s center
+- **r_off** ([*float*](https://docs.python.org/3/builtins/functions.html#float)* or **Quantity**, **optional*) – Projected distance \(R_{\rm off}\) of the rectangle’s center
 from the center of the model. r_off must be zero or positive.
 Default: `0.0`, which means the rectangle is centered on the
 model.
@@ -142,7 +172,10 @@ Return type:
 
 Raises:
 
-[**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If side_x or side_y is not positive, or r_off is negative.
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If side_x or side_y is not positive, or r_off is negative.
+
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a length is a quantity of a unit that is not a length, or if
+    some lengths are quantities and others plain floats.
 
 See also
 
@@ -180,19 +213,32 @@ See also
 [`Aperture.breaks`](https://pianistpy.com/docs/reference/api/observables#pianistpy.observables.Aperture.breaks)
 The projected radii at which \({\rm arc}(r)\) is not smooth.
 
+Raises:
+
+[**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a length of the aperture is a quantity: Aperture.arc needs
+    plain floats.
+
+Parameters:
+
+**r** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
+
+Return type:
+
+[*Any*](https://docs.python.org/3/library/typing.html#typing.Any)
+
 Notes
 
-For a circle of radius \(R_{\rm ape}\) at offset
+For a circle of radius \(R_{\rm ap}\) at offset
 \(R_{\rm off} > 0\), the angle is \(2\pi\) for
-\(r \le R_{\rm ape} - R_{\rm off}\), zero for
-\(r < |R_{\rm off} - R_{\rm ape}|\) or
-\(r > R_{\rm off} + R_{\rm ape}\), and otherwise
+\(r \le R_{\rm ap} - R_{\rm off}\), zero for
+\(r < R_{\rm off} - R_{\rm ap}\) or
+\(r > R_{\rm off} + R_{\rm ap}\), and otherwise
 
 \[{\rm arc}(r) = 4 \arcsin\sqrt{x/2}, \qquad
-x = \frac{R_{\rm ape}^2 - (r - R_{\rm off})^2}{2 r R_{\rm off}}.\]
+x = \frac{R_{\rm ap}^2 - (r - R_{\rm off})^2}{2 r R_{\rm off}}.\]
 
 For a centered circle (\(R_{\rm off} = 0\)), the angle is
-\(2\pi\) for \(r \le R_{\rm ape}\) and zero otherwise.
+\(2\pi\) for \(r \le R_{\rm ap}\) and zero otherwise.
 
 For a rectangle, each of the rectangle’s four edge lines crosses
 the circle of radius r at angles given in closed form. These
@@ -214,11 +260,11 @@ Returns:
 
 **breaks** – The positive projected radii, in increasing order and in the
 unit of length of the aperture. For a centered circle, the
-list holds \(R_{\rm ape}\). For an offset circle, the list
+list holds \(R_{\rm ap}\). For an offset circle, the list
 holds the positive values among
-\(|R_{\rm off} - R_{\rm ape}|\),
-\(R_{\rm ape} - R_{\rm off}\) and
-\(R_{\rm off} + R_{\rm ape}\). For a rectangle, the list
+\(|R_{\rm off} - R_{\rm ap}|\),
+\(R_{\rm ap} - R_{\rm off}\) and
+\(R_{\rm off} + R_{\rm ap}\). For a rectangle, the list
 holds at most eight projected radii. Four of the eight are the
 distances from the center of the model to the rectangle’s four
 edge lines. Each such distance is included only where the point
@@ -229,6 +275,11 @@ model to the rectangle’s four corners.
 Return type:
 
 [list](https://docs.python.org/3/builtins/stdtypes.html#list) of [float](https://docs.python.org/3/builtins/functions.html#float)
+
+Raises:
+
+[**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a length of the aperture is a quantity: Aperture.breaks
+    needs plain floats.
 
 See also
 
@@ -241,8 +292,10 @@ Return the aperture as a plain dictionary.
 
 Returns:
 
-**record** – The six fields of the aperture by name: `shape`, `r_off`,
-`r_ape`, `side_x`, `side_y` and `angle`.
+**record** – The six fields of the aperture: `shape`, `r_off`, `r_ape`,
+`side_x`, `side_y` and `angle`. The key `r_ape` holds
+r_ap under the name result files have stored since ver. 1.0.0.
+A length given as a quantity is returned as the quantity.
 Aperture.from_dict builds the same aperture from the
 returned dictionary.
 
@@ -276,8 +329,10 @@ Return type:
 
 Raises:
 
-[**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If the fields of record do not make a valid aperture, under
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If the fields of record do not make a valid aperture, under
     the rules of the Aperture constructor.
+
+- [**KeyError**](https://docs.python.org/3/builtins/exceptions.html#KeyError) – If record has no key `shape`.
 
 See also
 
@@ -303,10 +358,10 @@ Parameters:
 
 - **model** ([*Model*](https://pianistpy.com/docs/reference/api/df#pianistpy.df.Model)) – Model of one component. The model must meet three conditions: the
 model is spatially finite (`model.spatially_finite` is True); the
-component’s profile is the truncated profile of a parent model and
-carries the parent’s distribution function (DF); and the component’s
-anisotropy family is isotropic, constant, Osipkov-Merritt (OM) Type
-I, OM Type II or Cuddeford-Osipkov-Merritt (COM) Type I.
+component’s profile is the truncated profile of a Method I model and
+carries the Method I model’s distribution function (DF); and the
+component’s anisotropy family is isotropic, constant, Osipkov-Merritt
+(OM) Type I, OM Type II or Cuddeford-Osipkov-Merritt (COM) Type I.
 
 - **settings** ([*Settings*](https://pianistpy.com/docs/reference/api/settings#pianistpy.settings.Settings)*, **optional*) – Numerical settings of the observables. Default: `None`, which
 means the settings of model.
@@ -328,7 +383,7 @@ Raises:
     differentiated through likelihood.
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If the model is not spatially finite, or if the component’s profile
-    is not a truncated profile that carries the DF of a parent model.
+    is not a truncated profile that carries the DF of a Method I model.
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If the component’s anisotropy family is COM Type II. The observables
     of a COM Type II component are not differentiable in the anisotropy.
@@ -377,12 +432,18 @@ Differentiable keeps the tables of at most eight values of
 \(\theta\): the model’s own \(\theta\) and the seven other values
 of \(\theta\) first met most recently.
 
-At a \(\theta\) where rebuilding the model raises InputError,
-UnphysicalModelError, AccuracyError or ResultError, a method
-returns NaN and a zero gradient. Any other package error raised during
-the computation of a method reaches the caller as
-`jax.errors.JaxRuntimeError`. The message of the
-`jax.errors.JaxRuntimeError` carries the message of the package error.
+At a trial \(\theta\), a \(\theta\) other than the component’s own,
+a method returns NaN and a zero gradient when rebuilding the model or
+computing the method raises an exception other than
+pianistpy.exceptions.WorkerError and `MemoryError`, and one line of the
+log gives the class and the message of the exception. The zero gradient is
+a placeholder and not a derivative; a caller that differentiates guards on
+the value, for example `jnp.where(jnp.isnan(value), -jnp.inf, log_p)`. At
+the component’s own \(\theta\) nothing is rebuilt, so an error there is
+the caller’s: it reaches the caller as `jax.errors.JaxRuntimeError`, as
+do pianistpy.exceptions.WorkerError and `MemoryError` at every
+\(\theta\). The message of the `jax.errors.JaxRuntimeError` carries
+the message of the error.
 Three checks run before the computation and raise the package error
 directly: the check of a concrete radius against the tabulated radii in
 sigma_r, sigma_t and sigma_los; the check that the component’s DF
@@ -422,14 +483,14 @@ Examples
 ```python
 >>> import jax
 >>> import pianistpy as pp
->>> parent = pp.truncate(
+>>> method_1 = pp.truncate(
 ...     pp.compute_df(pp.Component(pp.DoublePowerLaw.hernquist(), pp.Anisotropy())),
 ...     pp.Truncation(k_t=0.05),
 ... )
 >>> member = pp.truncate(
 ...     pp.compute_df(
 ...         pp.Component(
-...             profile=parent.profile, anisotropy=pp.Anisotropy(beta_c=0.25)
+...             profile=method_1.profile, anisotropy=pp.Anisotropy(beta_c=0.25)
 ...         )
 ...     )
 ... )
@@ -458,9 +519,12 @@ in every unit system of the model.
 Returns:
 
 **sigma_r** – Radial velocity dispersion \(\sigma_{\rm r}\) in internal
-units, with the shape of r. Every value is NaN when rebuilding
-the model at theta raises InputError, UnphysicalModelError,
-AccuracyError or ResultError.
+units, with the shape of r. Every value is NaN at a theta other
+than the component’s own where the computation raises an exception
+other than WorkerError and MemoryError. The gradient there is zero,
+a placeholder and not a derivative; a caller that differentiates
+guards on the value, for example `jnp.where(jnp.isnan(value),
+-jnp.inf, log_p)`.
 
 Return type:
 
@@ -472,11 +536,11 @@ Raises:
     radius that the model tabulates. A radius inside a function
     compiled by `jax.jit` is not checked before the computation.
 
-- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises a package error other than the four
-    package errors that give NaN, for example
-    pianistpy.exceptions.WorkerError when a parallel process ends.
-    The message of the `jax.errors.JaxRuntimeError` carries the
-    message of the package error.
+- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises pianistpy.exceptions.WorkerError,
+    when a parallel process ends, or MemoryError, at any theta, or
+    raises any exception at the component’s own theta. The message
+    of the `jax.errors.JaxRuntimeError` carries the message of the
+    error.
 
 See also
 
@@ -507,9 +571,12 @@ in every unit system of the model.
 Returns:
 
 **sigma_t** – Tangential velocity dispersion \(\sigma_{\rm t}\) in internal
-units, with the shape of r. Every value is NaN when rebuilding
-the model at theta raises InputError, UnphysicalModelError,
-AccuracyError or ResultError.
+units, with the shape of r. Every value is NaN at a theta other
+than the component’s own where the computation raises an exception
+other than WorkerError and MemoryError. The gradient there is zero,
+a placeholder and not a derivative; a caller that differentiates
+guards on the value, for example `jnp.where(jnp.isnan(value),
+-jnp.inf, log_p)`.
 
 Return type:
 
@@ -521,11 +588,11 @@ Raises:
     radius that the model tabulates. A radius inside a function
     compiled by `jax.jit` is not checked before the computation.
 
-- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises a package error other than the four
-    package errors that give NaN, for example
-    pianistpy.exceptions.WorkerError when a parallel process ends.
-    The message of the `jax.errors.JaxRuntimeError` carries the
-    message of the package error.
+- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises pianistpy.exceptions.WorkerError,
+    when a parallel process ends, or MemoryError, at any theta, or
+    raises any exception at the component’s own theta. The message
+    of the `jax.errors.JaxRuntimeError` carries the message of the
+    error.
 
 See also
 
@@ -554,9 +621,12 @@ radii are in internal units in every unit system of the model.
 Returns:
 
 **sigma_los** – Line-of-sight velocity dispersion \(\sigma_{\rm los}\) in
-internal units, with the shape of r_2d. Every value is NaN when
-rebuilding the model at theta raises InputError,
-UnphysicalModelError, AccuracyError or ResultError.
+internal units, with the shape of r_2d. Every value is NaN at a
+theta other than the component’s own where the computation raises
+an exception other than WorkerError and MemoryError. The gradient
+there is zero, a placeholder and not a derivative; a caller that
+differentiates guards on the value, for example
+`jnp.where(jnp.isnan(value), -jnp.inf, log_p)`.
 
 Return type:
 
@@ -569,11 +639,11 @@ Raises:
     radius inside a function compiled by `jax.jit` is not checked
     before the computation.
 
-- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises a package error other than the four
-    package errors that give NaN, for example
-    pianistpy.exceptions.WorkerError when a parallel process ends.
-    The message of the `jax.errors.JaxRuntimeError` carries the
-    message of the package error.
+- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises pianistpy.exceptions.WorkerError,
+    when a parallel process ends, or MemoryError, at any theta, or
+    raises any exception at the component’s own theta. The message
+    of the `jax.errors.JaxRuntimeError` carries the message of the
+    error.
 
 See also
 
@@ -588,7 +658,7 @@ sigma_los_aperture(*theta*, *aperture*)
 Return the line-of-sight velocity dispersion over an aperture for
 the model at the anisotropy theta.
 
-The aperture dispersion \(\sigma_{\rm ape}\) is the root mean
+The aperture dispersion \(\sigma_{\rm ap}\) is the root mean
 square of \(\sigma_{\rm los}\) over the aperture, weighted by the
 surface density. The value is pianistpy.sigma_los_aperture of the
 model rebuilt at theta.
@@ -604,9 +674,12 @@ internal units in every unit system of the model.
 
 Returns:
 
-**sigma_los** – Aperture dispersion \(\sigma_{\rm ape}\) in internal units.
-The value is NaN when rebuilding the model at theta raises
-InputError, UnphysicalModelError, AccuracyError or ResultError.
+**sigma_los** – Aperture dispersion \(\sigma_{\rm ap}\) in internal units. The
+value is NaN at a theta other than the component’s own where the
+computation raises an exception other than WorkerError and
+MemoryError. The gradient there is zero, a placeholder and not a
+derivative; a caller that differentiates guards on the value, for
+example `jnp.where(jnp.isnan(value), -jnp.inf, log_p)`.
 
 Return type:
 
@@ -614,11 +687,20 @@ scalar array
 
 Raises:
 
-[**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If pianistpy.sigma_los_aperture raises InputError for the
-    aperture on the model at theta, because the tables of the model
-    do not cover the aperture. The message of the
-    `jax.errors.JaxRuntimeError` carries the message of the
-    InputError.
+- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If pianistpy.sigma_los_aperture raises InputError for the
+    aperture on the model at the component’s own theta, because the
+    tables of the model do not cover the aperture, or if the
+    computation raises pianistpy.exceptions.WorkerError or
+    MemoryError at any theta. At another theta, an aperture that
+    the tables do not cover gives NaN. The message of the
+    `jax.errors.JaxRuntimeError` carries the message of the error.
+
+- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises another package error at the component’s
+    own theta, for example an AccuracyError of
+    pianistpy.sigma_los_aperture for the aperture (an inner
+    surface-density slope not below 2). At another theta such an
+    error gives NaN. The message of the `jax.errors.JaxRuntimeError`
+    carries the message of the package error.
 
 See also
 
@@ -633,11 +715,11 @@ The line-of-sight velocity distribution in an aperture as a JAX function of the 
 
 Notes
 
-The derivative of \(\sigma_{\rm ape}\) in a parameter
+The derivative of \(\sigma_{\rm ap}\) in a parameter
 \(\theta_i\) (\(\beta_{\rm c}\) or \(R_{\rm a}\)) is
 
-\[\frac{\partial \sigma_{\rm ape}}{\partial \theta_i}
-= \frac{1}{2\sigma_{\rm ape}}
+\[\frac{\partial \sigma_{\rm ap}}{\partial \theta_i}
+= \frac{1}{2\sigma_{\rm ap}}
 \frac{\int_A \Sigma\, \partial \sigma_{\rm los}^2/\partial
 \theta_i \, {\rm d}A}{\int_A \Sigma \, {\rm d}A},\]
 
@@ -670,9 +752,12 @@ against each other.
 Returns:
 
 **losvd** – Line-of-sight velocity distribution per unit internal velocity,
-with the broadcast shape of r_2d and v. Every value is NaN
-when rebuilding the model at theta raises InputError,
-UnphysicalModelError, AccuracyError or ResultError.
+with the broadcast shape of r_2d and v. Every value is NaN at a
+theta other than the component’s own where the computation raises
+an exception other than WorkerError and MemoryError. The gradient
+there is zero, a placeholder and not a derivative; a caller that
+differentiates guards on the value, for example
+`jnp.where(jnp.isnan(value), -jnp.inf, log_p)`.
 
 Return type:
 
@@ -686,13 +771,13 @@ Raises:
     critical branch is not differentiable in the anisotropy. The
     message states the reason.
 
-- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises a package error other than the four
-    package errors that give NaN, for example
-    pianistpy.exceptions.WorkerError when a parallel process ends.
-    The message of the `jax.errors.JaxRuntimeError` carries the
-    message of the package error. A projected radius outside the
-    table, for which pianistpy.losvd raises a package error, gives
-    a `jax.errors.JaxRuntimeError`.
+- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises pianistpy.exceptions.WorkerError, when
+    a parallel process ends, or MemoryError, at any theta, or raises
+    any exception at the component’s own theta. The message of the
+    `jax.errors.JaxRuntimeError` carries the message of the error. A
+    projected radius outside the table, for which pianistpy.losvd
+    raises a package error, gives a `jax.errors.JaxRuntimeError` at
+    the component’s own theta and NaN at another theta.
 
 See also
 
@@ -709,7 +794,9 @@ or \(R_{\rm a}\)) is the sum of two parts. The first part is the
 derivative in \(\theta_i\) at a fixed DF table. The second part
 is the derivative through the values of the DF table, with the
 K values of the DF table held fixed. The method is not
-differentiable in r_2d or v.
+differentiable in r_2d or v. The gradient of an Osipkov-Merritt
+component in \(\beta_{\rm c}\) is NaN, because the DF path takes
+only \(R_{\rm a}\) for that family ([Differentiable observables](https://pianistpy.com/docs/guide/differentiable)).
 
 References
 
@@ -737,9 +824,12 @@ model. The arrays r and v broadcast against each other.
 Returns:
 
 **pdf_v** – Local velocity distribution per unit internal velocity, with the
-broadcast shape of r and v. Every value is NaN when rebuilding
-the model at theta raises InputError, UnphysicalModelError,
-AccuracyError or ResultError.
+broadcast shape of r and v. Every value is NaN at a theta
+other than the component’s own where the computation raises an
+exception other than WorkerError and MemoryError. The gradient
+there is zero, a placeholder and not a derivative; a caller that
+differentiates guards on the value, for example
+`jnp.where(jnp.isnan(value), -jnp.inf, log_p)`.
 
 Return type:
 
@@ -753,13 +843,13 @@ Raises:
     critical branch is not differentiable in the anisotropy. The
     message states the reason.
 
-- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises a package error other than the four
-    package errors that give NaN, for example
-    pianistpy.exceptions.WorkerError when a parallel process ends.
-    The message of the `jax.errors.JaxRuntimeError` carries the
-    message of the package error. A radius outside the radii of the
-    model, for which pianistpy.pdf_v raises a package error, gives a
-    `jax.errors.JaxRuntimeError`.
+- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises pianistpy.exceptions.WorkerError, when
+    a parallel process ends, or MemoryError, at any theta, or raises
+    any exception at the component’s own theta. The message of the
+    `jax.errors.JaxRuntimeError` carries the message of the error. A
+    radius outside the radii of the model, for which pianistpy.pdf_v
+    raises a package error, gives a `jax.errors.JaxRuntimeError` at
+    the component’s own theta and NaN at another theta.
 
 See also
 
@@ -776,7 +866,9 @@ or \(R_{\rm a}\)) is the sum of two parts. The first part is the
 derivative in \(\theta_i\) at a fixed DF table and at fixed
 velocities. The second part is the derivative through the values of the
 DF table, with the K values of the DF table held fixed. The method is
-not differentiable in r or v.
+not differentiable in r or v. The gradient of an Osipkov-Merritt
+component in \(\beta_{\rm c}\) is NaN, because the DF path takes
+only \(R_{\rm a}\) for that family ([Differentiable observables](https://pianistpy.com/docs/guide/differentiable)).
 
 References
 
@@ -806,9 +898,12 @@ unit system of the model.
 Returns:
 
 **losvd** – Line-of-sight velocity distribution in the aperture per unit
-internal velocity, with the shape of v. Every value is NaN when
-rebuilding the model at theta raises InputError,
-UnphysicalModelError, AccuracyError or ResultError.
+internal velocity, with the shape of v. Every value is NaN at a
+theta other than the component’s own where the computation raises
+an exception other than WorkerError and MemoryError. The gradient
+there is zero, a placeholder and not a derivative; a caller that
+differentiates guards on the value, for example
+`jnp.where(jnp.isnan(value), -jnp.inf, log_p)`.
 
 Return type:
 
@@ -823,13 +918,14 @@ Raises:
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If aperture is not an Aperture.
 
-- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises a package error other than the four
-    package errors that give NaN, for example
-    pianistpy.exceptions.WorkerError when a parallel process ends.
-    The message of the `jax.errors.JaxRuntimeError` carries the
-    message of the package error. An aperture that the table does not
-    cover, for which pianistpy.aperture_losvd raises a package
-    error, gives a `jax.errors.JaxRuntimeError`.
+- [**jax.errors.JaxRuntimeError**](https://docs.jax.dev/en/latest/101/errors.html#jax.errors.JaxRuntimeError) – If the computation raises pianistpy.exceptions.WorkerError, when
+    a parallel process ends, or MemoryError, at any theta, or raises
+    any exception at the component’s own theta. The message of the
+    `jax.errors.JaxRuntimeError` carries the message of the error. An
+    aperture that the table does not cover, for which
+    pianistpy.aperture_losvd raises a package error, gives a
+    `jax.errors.JaxRuntimeError` at the component’s own theta and
+    NaN at another theta.
 
 See also
 
@@ -849,13 +945,15 @@ or \(R_{\rm a}\)) is the sum of two parts. The first part is the
 derivative in \(\theta_i\) at a fixed DF table. The second part
 is the derivative through the values of the DF table, with the
 K values of the DF table held fixed. The method is not
-differentiable in v.
+differentiable in v. The gradient of an Osipkov-Merritt component
+in \(\beta_{\rm c}\) is NaN, because the DF path takes only
+\(R_{\rm a}\) for that family ([Differentiable observables](https://pianistpy.com/docs/guide/differentiable)).
 
 References
 
 Notes Section T:7.1.
 
-class pianistpy.observables.LosTable(*model*)
+class pianistpy.observables.LosTable(*model*, *losvd=True*)
 
 The projected tables of a model, built once for many calls.
 
@@ -867,10 +965,29 @@ A model passed to many observable calls through one LosTable is
 therefore projected once. Building a LosTable starts parallel
 processes, one per core set by set_cores.
 
+A LosTable built with `losvd=False` holds the intrinsic velocity
+dispersions and the projected velocity dispersion of each component, and
+no line-of-sight velocity distribution. sigma_r, sigma_t,
+sigma_los, sigma_los_aperture and pdf_v given such a table return
+the values that they return given the model, bit for bit, with the
+dispersions built once.
+
 Parameters:
 
-**model** ([*Model*](https://pianistpy.com/docs/reference/api/df#pianistpy.df.Model)) – The model to project. The model has one component, or the model is
+- **model** ([*Model*](https://pianistpy.com/docs/reference/api/df#pianistpy.df.Model)) – The model to project. The model has one component, or the model is
 a superposition of components (superpose).
+
+- **losvd** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)*, **optional*) – Whether the construction builds the table’s line-of-sight velocity
+distributions. With `True`, every distribution, one per row. With
+`False`, the construction builds the intrinsic velocity
+dispersions and the projected velocity dispersion of each component
+only, and starts no parallel process. In ver. 1.0.2 the
+default is `True`, and a call that reads velocity distributions
+(losvd, aperture_losvd, ProjectedSampler) refuses a table built
+with `losvd=False`; in a later version the default is planned to
+become `False`, with such a call building the velocity
+distributions it reads and keeping them. `losvd=True` written out
+reads the same before and after that change.
 
 Variables:
 
@@ -885,19 +1002,27 @@ the first component.
 projected radius. For a superposition, projected belongs to the
 first component.
 
-- **kept** (*KeptRanges*) – The ranges of projected radius over which the velocity quadrature
+- **kept** (*KeptRanges** or **None*) – The ranges of projected radius over which the velocity quadrature
 of the table keeps two of the table’s break velocities. For a
-superposition, kept belongs to the first component.
+superposition, kept belongs to the first component. None for a
+table built with `losvd=False`.
 
-- **table** (*LosvdTable*) – The line-of-sight velocity distributions over projected radius. For
-a superposition, table belongs to the first component.
+- **table** (*LosvdTable** or **None*) – The line-of-sight velocity distributions over projected radius. For
+a superposition, table belongs to the first component. None for a
+table built with `losvd=False`.
 
-- **validation** ([*ValidationReport*](https://pianistpy.com/docs/reference/api/validation#pianistpy.validation.ValidationReport)) – The checks of the table. Each check holds its relative error and
-the projected radius where the check’s relative error is largest. The
-report’s tier (`validation.tier`) is the band of the worst
-relative error among the table’s checks and the model’s own
+- **validation** ([*ValidationReport*](https://pianistpy.com/docs/reference/api/validation#pianistpy.validation.ValidationReport)) – The checks of the table. Each check holds its relative error. The
+checks `norm` and `second_moment` hold the projected radius
+where the check’s relative error is largest, the checks `unjudged`
+and `t_converged` the first projected radius that fails the check,
+and the checks `certificate` and `layer_floor` no radius
+(validate_table). The report’s tier (`validation.tier`) is the
+band of the worst relative error among the table’s checks and the model’s own
 validation report. For a superposition, each check holds its
-largest relative error over the components.
+largest relative error over the components. A table built without
+rows has no check of its own, and its tier is the model’s tier; the
+record of the projection’s row placement is
+`projected.certificate`.
 
 - **parts** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple)* of *[*LosTable*](https://pianistpy.com/docs/reference/api/observables#pianistpy.observables.LosTable)) – For a superposition, one LosTable per component, each built from
 the component as a model of one component. For a model of one
@@ -909,11 +1034,15 @@ Raises:
     one potential.
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a setting of the `observables` group is outside its valid
-    range: `n_projection_nodes` below 20, or `rows_route` other than
-    `"kernel"` or `"numpy"`.
+    range: `n_projection_nodes` below 20, or, for a table built with
+    `losvd=True`, `rows_route` other than `"kernel"` or
+    `"numpy"`.
 
 - [**AccuracyError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.AccuracyError) – If the model’s or the table’s relative error is above
     \(10^{-2}\) and the settings do not set `write_anyway=True`.
+
+- [**AccuracyError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.AccuracyError) – If the projection gives a negative squared line-of-sight
+    dispersion at a projected radius, whatever the settings.
 
 - [**ResultError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.ResultError) – If an intermediate result fails a check that the next step of the
     computation needs. Examples are a degenerate model, and a `losvd`
@@ -1268,7 +1397,8 @@ same LosTable. The call compares the second moment of the aperture distribution
 with the squared
 aperture dispersion computed from the projected dispersion, without the
 distribution. The relative difference enters the validation report of
-the aperture distribution.
+the aperture distribution, with the difference of the distribution’s
+integral from one (the checks `second_moment` and `norm`).
 
 Parameters:
 
@@ -1279,7 +1409,9 @@ model, pass `pp.LosTable(model)`.
 - **aperture** ([*Aperture*](https://pianistpy.com/docs/reference/api/observables#pianistpy.observables.Aperture)) – The aperture, built by Aperture.circle or Aperture.rectangle.
 The unit of the aperture’s lengths is the scale radius \(r_0\)
 in the internal and the model systems, and the parsec in the
-physical system (Model.to). Each length is a float.
+physical system (Model.to). Each length is a float; in the
+physical system, an Astropy quantity of any length unit is also
+accepted.
 
 - **v** ([*float*](https://docs.python.org/3/builtins/functions.html#float)*, **array-like** or **Quantity*) – Line-of-sight velocity \(v\). The unit is the internal unit in
 the internal system, \((G M_0/r_0)^{1/2}\) in the model system,
@@ -1304,6 +1436,8 @@ Raises:
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If source is neither a Model nor a LosTable.
 
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If source is a LosTable built with `losvd=False`.
+
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If source is a Model and building the model’s LosTable raises
     InputError (see LosTable).
 
@@ -1324,8 +1458,16 @@ Raises:
     projected radius carries more than \(10^{-6}\) of the
     aperture’s weight.
 
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a length of the aperture, or v, is an Astropy quantity and the
+    model is in the internal or the model system.
+
 - [**AccuracyError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.AccuracyError) – If the aperture distribution’s relative error is above
     \(10^{-2}\) and the settings do not set `write_anyway=True`.
+
+- [**AccuracyError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.AccuracyError) – Whatever the settings, if the projected mass inside the innermost
+    tabulated projected radius must be estimated and the slope of the
+    surface density between the first two tabulated projected radii is
+    not below 2.
 
 - [**WorkerError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.WorkerError) – If more than one core is set by set_cores and a parallel process
     of the call ends before finishing its task. The usual cause is a
@@ -1384,8 +1526,11 @@ tracers at projected radius \(R_{\rm 2D}\).
 Parameters:
 
 - **source** ([*Model*](https://pianistpy.com/docs/reference/api/df#pianistpy.df.Model)* or *[*LosTable*](https://pianistpy.com/docs/reference/api/observables#pianistpy.observables.LosTable)) – The model, or the LosTable of the model. Given a Model, the call
-builds the model’s LosTable at every call. For many calls on one
-model, pass `pp.LosTable(model)`.
+builds, at every call, the rows of the model’s LosTable that the
+radii r_2d read, each equal to the row of the whole table; the
+table’s validation and its intervals that do not meet the tolerance
+then cover those rows only. For many calls on one model, pass
+`pp.LosTable(model)`.
 
 - **r_2d** ([*float*](https://docs.python.org/3/builtins/functions.html#float)*, **array-like** or **Quantity*) – User-specified projected radii \(R_{\rm 2D}\). The unit is the
 scale radius \(r_0\) in the internal and the model systems, and
@@ -1417,6 +1562,8 @@ Raises:
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If source is neither a Model nor a LosTable.
 
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If source is a LosTable built with `losvd=False`.
+
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If source is a Model and building the model’s LosTable raises
     InputError (see LosTable).
 
@@ -1429,13 +1576,25 @@ Raises:
 - [**WorkerError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.WorkerError) – If source is a Model and building the model’s LosTable raises
     WorkerError (see LosTable).
 
-- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a radius lies inside the innermost or beyond the outermost
-    projected radius of the table. The call does not extrapolate.
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If r_2d or v is an Astropy quantity and the model is in the
+    internal or the model system.
+
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a radius lies inside the innermost projected radius of the
+    table, or beyond its outermost projected radius; a table of a
+    spatially finite model whose rows are not cut at the outer end
+    (`losvd.outer_mass_share`) is read up to the edge. The call does
+    not extrapolate.
 
 - [**ResultError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.ResultError) – If a radius lies inside an interval of projected radius where the
     table does not meet its tolerance
-    (the attribute `r_uncertified` of `LosTable.table`). The message gives the
-    interval and the reason.
+    (the attribute `r_uncertified` of `LosTable.table`, and for a
+    superposition of each `LosTable.parts[k].table`). The message
+    gives the interval and the reason.
+
+- [**ResultError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.ResultError) – If the stored table is inconsistent at a radius: the stretch
+    between two break radii that holds the radius has no tabulated
+    radius, or the subinterval layout at the radius differs from the one
+    stored for its stretch.
 
 See also
 
@@ -1487,6 +1646,8 @@ three ways: the norm of the distribution against the density; the
 second moment of the distribution against the velocity dispersion from
 the dispersion integral; and the change of the distribution when the angular
 quadrature is refined (pianistpy.observables.stages.velocity_distribution).
+The tier of the distribution at a radius is the worse of the tier of
+these checks and the tier of the model (Model.validation).
 
 Parameters:
 
@@ -1510,11 +1671,14 @@ Returns:
 \((r, V)\), with the broadcast shape of r and v. The
 density integrates to one over \(V \geq 0\). The density is zero
 beyond the end of the support of the distribution function (DF).
-For a Type II model, the support ends at
-\(V_{\rm esc}/\sqrt{1 - r^2/r_{\rm a}^2}\), with
-\(V_{\rm esc}\) the escape velocity and \(r_{\rm a}\) the
-anisotropy radius. For every other model, the support ends at the
-escape velocity \(V_{\rm esc}\). In the internal and the model
+With \(P\) the relative potential and \(K_{\rm c}\) the
+DF’s floor value (0 where the DF has no floor), the support ends at
+\(\sqrt{2(P - K_{\rm c})/(1 - r^2/r_{\rm a}^2)}\) for a Type II
+model, with \(r_{\rm a}\) the anisotropy radius, and at
+\(\sqrt{2(P - K_{\rm c})}\) for every other model
+(VelocityDistribution). For a DF without a floor, these are
+\(V_{\rm esc}/\sqrt{1 - r^2/r_{\rm a}^2}\) and the escape
+velocity \(V_{\rm esc} = \sqrt{2P}\). In the internal and the model
 systems, a plain array per unit velocity of the system. In the
 physical system, an Astropy quantity in s/km.
 
@@ -1549,7 +1713,9 @@ Raises:
 Warns:
 
 **AccuracyWarning** – If the relative error of the distribution at a radius is above
-\(10^{-4}\) (tier `"warned"`).
+\(10^{-4}\) (tier `"warned"`), or if the model’s tier is
+`"warned"`, or `"refused"` with `write_anyway=True`; the
+distribution then carries the model’s tier.
 
 See also
 
@@ -1584,17 +1750,17 @@ pianistpy.observables.sigma_los_aperture(*source*, *aperture*)
 
 Return the line-of-sight velocity dispersion inside an aperture.
 
-The line-of-sight velocity dispersion \(\sigma_{\rm ape}\) inside
+The line-of-sight velocity dispersion \(\sigma_{\rm ap}\) inside
 an aperture is the square root of the second moment of the
 line-of-sight velocity over the aperture, weighted by the surface
-density. Given a Model, the call computes the projected dispersion
-only at the projected radii that the aperture covers. Given a
-LosTable, the call computes \(\sigma_{\rm ape}\) as the square
-root of the second moment of the distribution that aperture_losvd
-returns. The call then compares the second moment of the aperture
-distribution with \(\sigma_{\rm ape}^2\) computed from the
-projected dispersion. The relative difference enters the validation
-report of the aperture distribution.
+density. Given a Model, the call computes the model’s projected
+dispersion, the one a LosTable holds, and integrates it over the
+aperture. Given a
+LosTable, the call reads the table’s projected dispersion, whether or
+not the table holds velocity distributions, and returns the value of the
+call given the model. The second moment of the velocity distribution in
+the aperture is aperture_losvd’s, whose validation compares it with
+\(\sigma_{\rm ap}^2\).
 
 Parameters:
 
@@ -1603,11 +1769,13 @@ Parameters:
 - **aperture** ([*Aperture*](https://pianistpy.com/docs/reference/api/observables#pianistpy.observables.Aperture)) – The aperture, built by Aperture.circle or Aperture.rectangle.
 The unit of the aperture’s lengths is the scale radius \(r_0\)
 in the internal and the model systems, and the parsec in the
-physical system (Model.to). Each length is a float.
+physical system (Model.to). Each length is a float; in the
+physical system, an Astropy quantity of any length unit is also
+accepted.
 
 Returns:
 
-**sigma_ape** – Line-of-sight velocity dispersion \(\sigma_{\rm ape}\) inside
+**sigma_ap** – Line-of-sight velocity dispersion \(\sigma_{\rm ap}\) inside
 the aperture. In the internal system, a float in internal units. In
 the model system, a float in units of \((G M_0/r_0)^{1/2}\). In
 the physical system, an Astropy quantity in km/s.
@@ -1628,6 +1796,15 @@ Raises:
     \(10^{-2}\) and whose settings do not set
     `write_anyway=True`.
 
+- [**AccuracyError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.AccuracyError) – Whatever the settings, if the projected mass inside the innermost
+    tabulated projected radius must be estimated and the slope of the
+    surface density between the first two tabulated projected radii is
+    not below 2, or if the squared line-of-sight dispersion is negative at
+    a projected radius that the call reads.
+
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a length of the aperture is an Astropy quantity and the model is
+    in the internal or the model system.
+
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If the aperture fails one of four conditions: the aperture lies
     wholly outside the tabulated projected radii; a centered circle’s
     radius does not exceed the innermost tabulated projected radius; a
@@ -1636,23 +1813,9 @@ Raises:
     projected radius carries more than \(10^{-6}\) of the
     aperture’s weight.
 
-- [**AccuracyError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.AccuracyError) – If source is a LosTable, the aperture distribution’s relative
-    error is above \(10^{-2}\), and the settings do not set
-    `write_anyway=True`.
-
 - [**ResultError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.ResultError) – If source is a Model and an intermediate result fails a check
     that the next step of the computation needs, such as values that
     are not finite for a degenerate model.
-
-- [**WorkerError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.WorkerError) – If source is a LosTable, more than one core is set by
-    set_cores, and a parallel process of the call ends before
-    finishing its task. The usual cause is a lack of memory.
-
-Warns:
-
-**AccuracyWarning** – If source is a LosTable and the relative error of the aperture
-distribution, or of the LosTable, is above \(10^{-4}\) (tier
-`"warned"`).
 
 See also
 
@@ -1667,20 +1830,16 @@ A circular or rectangular aperture.
 
 Notes
 
-Given a Model, the call evaluates
+The call evaluates
 
-\[\sigma_{\rm ape}^2 = \frac{\int_A \Sigma\,\sigma_{\rm los}^2\,{\rm d}A}
+\[\sigma_{\rm ap}^2 = \frac{\int_A \Sigma\,\sigma_{\rm los}^2\,{\rm d}A}
 {\int_A \Sigma\,{\rm d}A},\]
 
 with \(A\) the aperture, \(\Sigma\) the surface density and
 \(\sigma_{\rm los}\) the line-of-sight velocity dispersion. For a
 superposition of components \(k\) with weights \(w_k\), the
 numerator integrates \(\sum_k w_k \Sigma_k \sigma_{{\rm los},k}^2\)
-and the denominator integrates \(\sum_k w_k \Sigma_k\). Given a
-LosTable, the call sums the second moments of the components’
-aperture distributions with the weights \(w_k M_k\), with
-\(M_k\) the projected mass of component \(k\) inside the
-aperture.
+and the denominator integrates \(\sum_k w_k \Sigma_k\).
 
 References
 
@@ -1740,6 +1899,13 @@ Raises:
 - [**AccuracyError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.AccuracyError) – If source is a Model whose relative error is above
     \(10^{-2}\) and whose settings do not set
     `write_anyway=True`.
+
+- [**AccuracyError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.AccuracyError) – If the squared line-of-sight dispersion is negative at a tabulated
+    projected radius or where it is read between two, whatever the
+    settings.
+
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If r_2d is an Astropy quantity and the model is in the internal
+    or the model system.
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a radius lies inside the innermost or beyond the outermost
     projected radius that the model tabulates. The call does not
@@ -1823,9 +1989,16 @@ Raises:
     \(10^{-2}\) and whose settings do not set
     `write_anyway=True`.
 
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If r is an Astropy quantity and the model is in the internal or
+    the model system.
+
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a radius lies inside the innermost or beyond the outermost
-    radius that the model tabulates, or beyond the edge of a spatially
-    finite model. The call does not extrapolate.
+    radius that the model tabulates with a positive
+    \(\sigma_{\rm r}^2\) and a positive auxiliary density, or
+    beyond the edge of a spatially finite model; on a spatially finite
+    model whose DF states no power law at the edge (edge_limit NaN),
+    beyond the outermost such radius short of the edge
+    (DispersionProfile). The call does not extrapolate.
 
 - [**ResultError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.ResultError) – If source is a Model and an intermediate result fails a check
     that the next step of the computation needs, such as values that
@@ -1845,8 +2018,9 @@ Local velocity distribution at 3D radii.
 Notes
 
 For a superposition of components \(k\) with weights \(w_k\),
-densities \(\rho_k\) and radial velocity dispersions
-\(\sigma_{r,k}\),
+radial velocity dispersions \(\sigma_{r,k}\), and densities
+\(\rho_k\) of each component’s own model of mass 1 (the shared
+density, not the weighted density of the superposed model),
 
 \[\sigma_r^2 = \frac{\sum_k w_k \rho_k \sigma_{r,k}^2}
 {\sum_k w_k \rho_k}.\]
@@ -1910,9 +2084,16 @@ Raises:
     \(10^{-2}\) and whose settings do not set
     `write_anyway=True`.
 
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If r is an Astropy quantity and the model is in the internal or
+    the model system.
+
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a radius lies inside the innermost or beyond the outermost
-    radius that the model tabulates, or beyond the edge of a spatially
-    finite model. The call does not extrapolate.
+    radius that the model tabulates with a positive
+    \(\sigma_{\rm r}^2\) and a positive auxiliary density, or
+    beyond the edge of a spatially finite model; on a spatially finite
+    model whose DF states no power law at the edge (edge_limit NaN),
+    beyond the outermost such radius short of the edge
+    (DispersionProfile). The call does not extrapolate.
 
 - [**ResultError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.ResultError) – If source is a Model and an intermediate result fails a check
     that the next step of the computation needs, such as values that
@@ -1929,8 +2110,9 @@ Line-of-sight velocity dispersion at projected radii.
 Notes
 
 For a superposition of components \(k\) with weights \(w_k\),
-densities \(\rho_k\) and tangential velocity dispersions
-\(\sigma_{{\rm t},k}\),
+tangential velocity dispersions \(\sigma_{{\rm t},k}\), and
+densities \(\rho_k\) of each component’s own model of mass 1 (the
+shared density, not the weighted density of the superposed model),
 
 \[\sigma_{\rm t}^2 = \frac{\sum_k w_k \rho_k \sigma_{{\rm t},k}^2}
 {\sum_k w_k \rho_k}.\]
@@ -1973,7 +2155,8 @@ Parameters:
 - **r** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – 3D radius \(R\). The radius is in internal units in all three
 unit systems: a model set to the model system or to the physical
 system (Model.to) still takes r in internal units. An Astropy
-quantity is not accepted. The radius must lie at or beyond the
+quantity is not accepted: a length quantity raises TypeError,
+not InputError. The radius must lie at or beyond the
 innermost radius of the model’s tabulated profile and below the
 outermost radius of the model’s tabulated profile. For a Type II
 model, the radius must also lie below the anisotropy radius
@@ -2081,16 +2264,17 @@ share of the distribution between \(V_{\rm esc}\) and
 \(V_{\rm max}\).
 
 The angle integral starts with `n_velocity_angle_nodes` nodes per
-interval. The nodes double, at most three times, until the largest
-change of the distribution between the integral and the integral with
-doubled nodes is at most `velocity_tolerance` times the largest absolute
-value of the distribution with doubled nodes. `record["halving"]` is
-the ratio of the two maxima for the kept distribution.
-`velocity_tolerance` is \(10^{-6}\) in the default settings and
-\(10^{-4}\) in the quick settings. Velocities within a
-relative distance of \(10^{-9}\) from \(V_*\) are left out of
-that comparison. On a DF that diverges at its floor value, the
-distribution diverges at \(V_*\), and the divergence is integrable.
+subinterval, on `n_velocity_angle_panels` subintervals on each half of
+each piece of the interval. The nodes double, at most three times, until
+the largest change of the distribution between the integral and the
+integral with doubled nodes is at most `velocity_tolerance` times the
+largest absolute value of the distribution with doubled nodes.
+`record["halving"]` is the ratio of the two maxima for the kept
+distribution. `velocity_tolerance` is \(10^{-6}\) in the default
+settings and \(10^{-4}\) in the quick settings. Velocities within a
+relative distance of \(10^{-9}\) from \(V_*\) are left out of that
+comparison. On a DF that diverges at its floor value, the distribution
+diverges at \(V_*\), and the divergence is integrable.
 
 References
 

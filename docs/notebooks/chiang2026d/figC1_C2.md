@@ -23,13 +23,7 @@ import warnings
 
 import pianistpy as pp
 
-# The figures of the paper are made with ver. 1.0.1 of the package; any other installed version stops the notebook here.
-PIANISTPY_PIN = "1.0.1"
 print(f"pianistpy {pp.__version__}")
-if pp.__version__ != PIANISTPY_PIN:
-    raise RuntimeError(
-        f"These figures are made with pianistpy {PIANISTPY_PIN}; the installed version is {pp.__version__}."
-    )
 
 # The package reports each result's accuracy twice per call: a line of the pianistpy log and Python's AccuracyWarning.
 # set_verbosity("quiet") hides the log's INFO line of a result in the band "recorded"; the pianistpy logger set to
@@ -61,7 +55,7 @@ def tier_line(label, result):
 ```
 
 ```myst
-pianistpy 1.0.1
+pianistpy 1.0.2
 ```
 
 ```ipython3
@@ -92,28 +86,26 @@ beta_c = -0.5                      tier silent    worst check round_trip 6.11e-0
 beta_c = -0.4                      tier silent    worst check round_trip 6.11e-08
 beta_c = -0.3                      tier silent    worst check round_trip 6.11e-08
 beta_c = -0.2                      tier silent    worst check round_trip 6.11e-08
-beta_c = -0.1                      tier silent    worst check round_trip 7.06e-08
+beta_c = -0.1                      tier silent    worst check round_trip 6.99e-08
 beta_c = +0.0, Method I            tier silent    worst check round_trip 6.11e-08
-beta_c = +0.1                      tier silent    worst check top_form 7.51e-08
-beta_c = +0.2                      tier silent    worst check round_trip 9.41e-08
-beta_c = +0.3                      tier silent    worst check round_trip 1.27e-07
-beta_c = +0.4                      tier silent    worst check round_trip 1.69e-07
-beta_c = +0.5                      tier silent    worst check round_trip 2.22e-07
+beta_c = +0.1                      tier silent    worst check top_form 8.19e-08
+beta_c = +0.2                      tier silent    worst check round_trip 6.11e-08
+beta_c = +0.3                      tier silent    worst check round_trip 6.11e-08
+beta_c = +0.4                      tier silent    worst check round_trip 6.64e-08
+beta_c = +0.5                      tier silent    worst check round_trip 6.11e-08
 ```
 
 ## Figure C1: the distribution functions of eleven constant anisotropies on one density
 
 \(\log_{10}\hat{F}\) against \(\hat{\mathcal{Z}}\) for the NFW halo truncated at \(\mathcal{Z}_{\rm t} = k_{\rm t} = 0.00796\) (Method I, isotropic, \(\beta_{\rm c} = 0\)) and ten Method II models on its density, \(\beta_{\rm c} = -0.5\) to \(+0.5\).
 
-The solid curves are each model’s DF table (`Model.table`). Where a Method II table ends below the center, a filled circle marks the table’s last row and the dashed curve beyond it is the DF’s form at the center (`pianistpy.df.lookup.log10_df` past the table’s last row), drawn to \(P_0 - \hat{\mathcal{Z}} = 10^{-10}\), the right panel’s edge. The Method I table (\(\beta_{\rm c} = 0\)) reaches the right panel’s edge on its own rows and has no anchor: it is drawn solid, without a circle.
+The solid curves are each model’s DF table (`Model.table`). Where a Method II table ends below the center, a filled circle marks the table’s last row and the dashed curve beyond it is the DF’s form at the center (`Model.evaluate` past the table’s last row), drawn to \(P_0 - \hat{\mathcal{Z}} = 10^{-10}\), the right panel’s edge. The Method I table (\(\beta_{\rm c} = 0\)) reaches the right panel’s edge on its own rows and has no anchor: it is drawn solid, without a circle.
 
 Internal units throughout (the scale radius is 1). Everything here is computed by the package’s public calls; nothing is read from stored data.
 
 Each model’s DF as the figure reads it (its energies, \(\log_{10}\) of the DF there, and \(P_0\)): the table’s rows and, past a Method II table’s anchor, the form at the center out to \(P_0 - \hat{\mathcal{Z}} = 10^{-10}\); each model’s anchor; and the Method I model’s profile (radius and potential).
 
 ```ipython3
-from pianistpy.df.lookup import log10_df
-
 N_FORM = 113  # energies past each anchor (the arXiv figure's input files carried 113 there)
 
 df_tables = {}  # beta_c: (energies, log10 of the DF, P0)
@@ -126,7 +118,7 @@ for b, m in models.items():
     if np.isfinite(k_anchor):
         k_form = p_0 - np.geomspace(p_0 - k_anchor, 1e-10, N_FORM + 1)[1:]
         k = np.concatenate([k, k_form])
-        log_df = np.concatenate([log_df, np.asarray(log10_df(m.table, m.form, k_form), dtype=np.float64)])
+        log_df = np.concatenate([log_df, np.log10(np.asarray(m.evaluate(k_form), dtype=np.float64))])
     df_tables[b] = (k, log_df, p_0)
     anchors[b] = (0.0, k_anchor)
     print(f"beta_c = {b:+.1f}: {m.table.k.shape[1]} table rows to P0 - K = {p_0 - float(m.table.k[0][-1]):.4e}; anchor "
@@ -150,7 +142,7 @@ beta_c = +0.2: 9763 table rows to P0 - K = 1.1000e-09; anchor at P0 - K = 1.1000
 beta_c = +0.3: 9763 table rows to P0 - K = 1.1000e-09; anchor at P0 - K = 1.1000e-09, then 113 energies of the form to 1e-10, log10 F there 12.6130 to 14.2644
 beta_c = +0.4: 9763 table rows to P0 - K = 1.1000e-09; anchor at P0 - K = 1.1000e-09, then 113 energies of the form to 1e-10, log10 F there 9.6393 to 10.9811
 beta_c = +0.5: 9763 table rows to P0 - K = 1.1000e-09; anchor at P0 - K = 1.1000e-09, then 113 energies of the form to 1e-10, log10 F there -0.6933 to -0.6933
-the Method I model's profile: 77319 rows, R from 2.000000e-10 to 1213.635364, potential from 0.000000e+00 to 0.992041001883
+the Method I model's profile: 77319 rows, R from 2.000000e-10 to 1213.635362, potential from 0.000000e+00 to 0.992041001883
 ```
 
 The figure.
@@ -905,17 +897,17 @@ The Method I model's profile: 77319 rows
      1.000e+00          0.0     6.8518901512e-01     3.1481098488e-01
      1.000e+01          1.0     2.3185703033e-01     7.6814296967e-01
      1.000e+02          2.0     3.8536273179e-02     9.6146372682e-01
-     1.000e+03          3.0     8.6819105505e-04     9.9913180894e-01
+     1.000e+03          3.0     8.6819104847e-04     9.9913180895e-01
 
   Left-panel top-axis table (first/last 3 rows):
                  Phi              R           Rt-R       u=log10((Rt-R)/Rt)
   ---------------------------------------------------------------------------
-    3.1600690042e-03     681.994070     531.641294            -0.3584695161
-    3.1568780357e-03     682.297737     531.337627            -0.3587176507
-    3.1536916646e-03     682.601230     531.034134            -0.3589657854
-    1.0202824049e-10    1213.635334       0.000030            -7.6002531048
-    1.0202709621e-10    1213.635334       0.000030            -7.6002579730
-    1.0000000000e-10    1213.635334       0.000030            -7.6089735046
+    3.1600690060e-03     681.994069     531.641293            -0.3584695164
+    3.1568780375e-03     682.297736     531.337626            -0.3587176510
+    3.1536916664e-03     682.601230     531.034132            -0.3589657857
+    1.0199662289e-10    1213.635332       0.000030            -7.6003877075
+    1.0199547861e-10    1213.635332       0.000030            -7.6003925803
+    1.0000000000e-10    1213.635332       0.000030            -7.6089735039
   u range: [-7.6090, -0.3585]
 
   beta_c = -0.5: 9876 energies, P0 = 9.9204100198340417e-01
@@ -929,6 +921,9 @@ The Method I model's profile: 77319 rows
   beta_c = +0.3: 9876 energies, P0 = 9.9204100198340417e-01
   beta_c = +0.4: 9876 energies, P0 = 9.9204100198340417e-01
   beta_c = +0.5: 9876 energies, P0 = 9.9204100198340417e-01
+```
+
+```myst
 Figure saved → Visualize_DF_Anisotropy.pdf
 ```
 
@@ -975,7 +970,7 @@ print(f"{len(BETAS_C2)} models x {R.size} radii (to R = {R_T:.11f}) x {X.size} v
 ```
 
 ```myst
-4 models x 3005 radii (to R = 1213.63533413635) x 201 velocities; CDF at the last velocity from 1.00000000 to 1.00000000
+4 models x 3005 radii (to R = 1213.63533213314) x 201 velocities; CDF at the last velocity from 1.00000000 to 1.00000000
 ```
 
 ```ipython3
@@ -987,9 +982,9 @@ for b in BETAS_C2:
 
 ```myst
 Figure C2: the four models and the Sampler of each model
-beta_c = +0.5                      tier silent    worst check round_trip 2.22e-07
+beta_c = +0.5                      tier silent    worst check round_trip 6.11e-08
 beta_c = +0.5, Sampler             tier silent    worst check row_error 2.44e-07
-beta_c = +0.3                      tier silent    worst check round_trip 1.27e-07
+beta_c = +0.3                      tier silent    worst check round_trip 6.11e-08
 beta_c = +0.3, Sampler             tier silent    worst check row_error 2.20e-07
 beta_c = +0.0                      tier silent    worst check round_trip 6.11e-08
 beta_c = +0.0, Sampler             tier silent    worst check row_error 2.03e-07
@@ -1394,9 +1389,9 @@ sys.path.insert(0, "scripts")
 from print_frame import print_frame
 print_frame(fig, f=0.93, slot="text", tight=True, pad_inches=0.1)  # frames and ticks at their printed size in the paper (slot 0.93 of the text)
 fig.savefig(OUTPUT_FIG, dpi=300, bbox_inches="tight")
-import io  # noqa: E402
+import io
 
-from IPython.display import Image, display  # noqa: E402
+from IPython.display import Image, display
 
 _png = io.BytesIO()  # Fig. C2 inline as well: this script draws on the Agg backend, which displays nothing by itself
 fig.savefig(_png, format="png", dpi=150, bbox_inches="tight")

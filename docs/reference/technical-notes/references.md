@@ -4,7 +4,7 @@ Source: https://pianistpy.com/docs/reference/technical-notes/references
 
 - An J. H., Evans N. W., 2006, [ApJ, 642, 752](https://doi.org/10.1086/501040)
 
-- Chiang B. T., van den Bosch F. C., Schive H.-Y., 2026d, [PIANISTpy: a JAX-based Python package for velocity-anisotropic astrophysical equilibrium models](https://pianistpy.com/docs/project/citing), MNRAS, submitted
+- Chiang B. T., van den Bosch F. C., Schive H.-Y., 2026d, [PIANISTpy: a JAX-based Python package for velocity-anisotropic astrophysical equilibrium models](https://pianistpy.com/docs/project/citing), MNRAS in press, arXiv:2610.28758
 
 - de Boor C., 1978, [A Practical Guide to Splines. Applied Mathematical Sciences Vol. 27, Springer, New York](https://link.springer.com/book/9780387953663)
 

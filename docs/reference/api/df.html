@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Distribution functions and models &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Distribution functions and models &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../../_static/documentation_options.js?v=09c18862"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -117,7 +117,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -351,10 +351,11 @@ in Notes Section T:2.</p>
 <p>A model is a sequence of components that share one total potential. A
 model of one component is a sequence of length one. <cite>compute_df</cite> and
 <cite>solve</cite> accept a model of one component.</p>
-<p>A component whose profile is the <cite>TruncatedProfile</cite> of another model
-(<code class="docutils literal notranslate"><span class="pre">parent.profile</span></code>) is Method II of <a class="reference external" href="https://arxiv.org/abs/2610.28758" rel="noopener" target="_blank">Chiang+(2026d)</a>. The Method II
-component has the density of the parent model in the parent model’s
-potential, with the component’s own anisotropy.</p>
+<p>A component whose profile is the <cite>TruncatedProfile</cite> of another model,
+the Method I model (<code class="docutils literal notranslate"><span class="pre">method_i.profile</span></code>), belongs to Method II of
+<a class="reference external" href="https://arxiv.org/abs/2610.28758" rel="noopener" target="_blank">Chiang+(2026d)</a>. The Method II component has the density of the Method I
+model in the Method I model’s potential, with the component’s own
+anisotropy.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -516,8 +517,8 @@ relative potential equals each value.</p></li>
 <li><p><strong>form</strong> (<em>AsymptoticForm</em>) – Analytic form of each DF below and above the K values of the DF
 table.</p></li>
 <li><p><strong>k_t_min</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a>) – Lowest admissible truncation value <span class="nobr"><span class="math notranslate nohighlight">\(\mathcal{K}_{\rm t}\)</span>,</span> in
-internal units. <code class="docutils literal notranslate"><span class="pre">k_t_min</span></code> is zero where every untruncated DF is a
-valid equilibrium as it stands (<cite>is_physical</cite>). Otherwise
+internal units. <code class="docutils literal notranslate"><span class="pre">k_t_min</span></code> is zero where every untruncated DF is
+non-negative and monotonic as it stands (<cite>is_physical</cite>). Otherwise
 <code class="docutils literal notranslate"><span class="pre">k_t_min</span></code> is the largest of the highest K at which a DF is
 negative, the K of a DF’s interior minimum and, for a Type II
 model, the relative potential <span class="math notranslate nohighlight">\(P(R_{\rm a})\)</span> at the anisotropy
@@ -626,7 +627,7 @@ validation report lies above <span class="nobr"><span class="math notranslate no
 <dl class="simple">
 <dt><a class="reference internal" href="#pianistpy.df.compute_df" title="pianistpy.df.compute_df"><code class="xref py py-obj docutils literal notranslate"><span class="pre">compute_df</span></code></a></dt><dd><p>The DF computed by inversion of the density.</p>
 </dd>
-<dt><a class="reference internal" href="#pianistpy.df.DistributionFunction.is_physical" title="pianistpy.df.DistributionFunction.is_physical"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DistributionFunction.is_physical</span></code></a></dt><dd><p>Whether the DF is a valid equilibrium as it stands.</p>
+<dt><a class="reference internal" href="#pianistpy.df.DistributionFunction.is_physical" title="pianistpy.df.DistributionFunction.is_physical"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DistributionFunction.is_physical</span></code></a></dt><dd><p>Whether the DF is non-negative and monotonic as it stands.</p>
 </dd>
 </dl>
 </div>
@@ -649,7 +650,7 @@ validation report lies above <span class="nobr"><span class="math notranslate no
 <dl class="py property">
 <dt class="sig sig-object py" id="pianistpy.df.DistributionFunction.is_physical">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_physical</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)" rel="noopener" target="_blank"><span class="pre">bool</span></a></span><a class="headerlink" href="#pianistpy.df.DistributionFunction.is_physical" title="Link to this definition">#</a></dt>
-<dd><p>Whether the untruncated DFs are a valid equilibrium without a truncation.</p>
+<dd><p>Whether the untruncated DFs are non-negative and monotonic as they stand.</p>
 <p><cite>is_physical</cite> is true if <cite>k_t_min</cite> is zero.</p>
 </dd></dl>
 
@@ -703,7 +704,8 @@ DF is zero: at and below <span class="math notranslate nohighlight">\(\mathcal{K
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.ResultError" title="pianistpy.exceptions.ResultError"><strong>ResultError</strong></a> – If the DF is negative somewhere on its table. The lookup reads a
     non-negative DF; <cite>k_t_min</cite> and <cite>is_physical</cite> state where such a
     DF is negative.</p></li>
-<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>units</cite> names a unit system whose scales are not set.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>units</cite> names a unit system whose scales are not set, or if
+    <cite>k</cite> is a quantity outside the physical system.</p></li>
 </ul>
 </dd>
 </dl>
@@ -931,8 +933,9 @@ error of at most <span class="nobr"><span class="math notranslate nohighlight">\
 radius for a relative error of at most <span class="math notranslate nohighlight">\(10^{-4}\)</span>
 (<a class="reference internal" href="../accuracy"><span class="doc">Accuracy tables</span></a>). Each radius states how far out the
 model meets the tier’s bound, and is not itself an error of the
-model. On an untruncated model of an
-analytic profile, both radii are infinite. On every other model
+model. On an untruncated model of an analytic profile, the
+density, mass and potential are the closed forms, so no radius
+limits them and both radii are infinite. On every other model
 that <cite>truncate</cite> and <cite>solve</cite> return, the mapping is empty. A model
 read from a file holds the radii that the file records.</p></li>
 <li><p><strong>inversion</strong> (<em>InversionRecord</em><em> or </em><em>None</em>) – Record of how the inversion made the model’s DF table. None where
@@ -977,8 +980,80 @@ the DF table has a closed form. Every <cite>Model</cite> from <cite>solve</cite>
 <dd><p>Whether the DF of each component diverges as K goes to zero.</p>
 <p>A DF that goes as <span class="math notranslate nohighlight">\(\mathcal{K}^p\)</span> with <span class="math notranslate nohighlight">\(-1 &lt; p &lt; 0\)</span> as
 <span class="math notranslate nohighlight">\(\mathcal{K}\)</span> goes to zero is integrable. A model
-with such a DF is a valid equilibrium with a finite density, but the
-model’s DF is not monotonic.</p>
+with such a DF has a finite density, but the model’s DF is not
+monotonic.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="pianistpy.df.Model.evaluate">
+<span class="sig-name descname"><span class="pre">evaluate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">k</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">depth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#pianistpy.df.Model.evaluate" title="Link to this definition">#</a></dt>
+<dd><p>Return the model’s distribution function at given values of K.</p>
+<p>The DF is read through the package’s own lookup of the model’s DF
+table (<cite>table</cite>) and of the analytic forms below and above the table
+(<cite>form</cite>), the lookup that every stage of the package reads. The
+model holds one component in this release, and <cite>evaluate</cite> reads
+that component’s DF.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>k</strong> (<em>array-like</em>) – Values of <span class="nobr"><span class="math notranslate nohighlight">\(\mathcal{K}\)</span>,</span> the variable of the model’s DF
+table, in the unit system of the model (<cite>units</cite>): internal
+units by default. The support of the model’s DF ends at the
+model’s central relative potential <span class="math notranslate nohighlight">\(P_0\)</span> (<code class="docutils literal notranslate"><span class="pre">form.p_0</span></code>
+in internal units). In the physical system, a float in
+<span class="math notranslate nohighlight">\({\rm km^2\,s^{-2}}\)</span> or an Astropy quantity of any unit
+of a potential.</p></li>
+<li><p><strong>depth</strong> (<em>array-like</em><em>, </em><em>optional</em>) – Depth <span class="math notranslate nohighlight">\(P_0 - \mathcal{K}\)</span> at each value, in internal
+units, broadcast against <cite>k</cite>, given where the caller holds the
+depth to full relative precision and NaN where the point is
+given by <cite>k</cite>. Near <span class="math notranslate nohighlight">\(P_0\)</span> the subtraction
+<span class="math notranslate nohighlight">\(P_0 - \mathcal{K}\)</span> loses digits, and a given depth keeps
+them. Default: <code class="docutils literal notranslate"><span class="pre">None</span></code>, which means that every point is given
+by <cite>k</cite>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>df</strong> – The DF <span class="math notranslate nohighlight">\(F(\mathcal{K})\)</span> at each value, with the shape of
+<cite>k</cite>, in the unit system of the model: a float64 array in the
+internal and the model systems, an Astropy quantity of mass per
+volume per velocity cubed in the physical system. Zero where the
+DF is zero: at and below <span class="math notranslate nohighlight">\(\mathcal{K} = 0\)</span> and at and above
+<span class="nobr"><span class="math notranslate nohighlight">\(P_0\)</span>.</span></p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>array or Quantity</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>units</cite> names a unit system whose scales are not set.</p>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#pianistpy.df.DistributionFunction.evaluate" title="pianistpy.df.DistributionFunction.evaluate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DistributionFunction.evaluate</span></code></a></dt><dd><p>The untruncated DF at given values</p>
+</dd>
+<dt><code class="xref py py-obj docutils literal notranslate"><span class="pre">of</span></code></dt><dd><p>math:<cite>mathcal{K}</cite>.</p>
+</dd>
+<dt><a class="reference internal" href="#pianistpy.df.Model.radial_profiles" title="pianistpy.df.Model.radial_profiles"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Model.radial_profiles</span></code></a></dt><dd><p>The radial profiles in the model’s unit system.</p>
+</dd>
+</dl>
+</div>
+<p class="rubric">References</p>
+<p>Notes Section T:2 (the DF table and its forms) and Notes Section T:3
+(the model).</p>
+<p class="rubric">Examples</p>
+<p>A truncated Hernquist model’s DF, read at a node of the model’s DF
+table:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">pianistpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pp</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">pp</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">pp</span><span class="o">.</span><span class="n">Component</span><span class="p">(</span><span class="n">pp</span><span class="o">.</span><span class="n">DoublePowerLaw</span><span class="o">.</span><span class="n">hernquist</span><span class="p">()),</span> <span class="n">pp</span><span class="o">.</span><span class="n">Truncation</span><span class="p">(</span><span class="n">k_t</span><span class="o">=</span><span class="mf">0.05</span><span class="p">)</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">node</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">i_first</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="mi">10</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">k</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">node</span><span class="p">]))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">round</span><span class="p">(</span><span class="n">value</span> <span class="o">/</span> <span class="mf">10.0</span> <span class="o">**</span> <span class="nb">float</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">log_df</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">node</span><span class="p">]),</span> <span class="mi">9</span><span class="p">)</span>
+<span class="go">1.0</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py method">
@@ -1243,9 +1318,11 @@ potential, before Poisson’s equation.</p></li>
 in internal units; infinite where the potential stayed above the
 floor out to the last radius.</p></li>
 <li><p><strong>budget_table</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a>) – The largest difference between the spline of the closure and the
-direct quadrature at the midpoints of sampled cells of the two
-tables: the part of <cite>error</cite> that the tables’ interpolation can
-contribute.</p></li>
+direct quadrature by a finer rule at the midpoints of sampled cells
+of the two tables: a sampled estimate over the whole tables of the
+tables’ interpolation and the density’s quadrature. Cells beyond the
+largest radius of the call, which the call does not read, also set
+it, and it is not a bound on <cite>error</cite> at the radii asked.</p></li>
 <li><p><strong>budget_tolerance</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)" rel="noopener" target="_blank"><em>float</em></a>) – The largest difference in <cite>error</cite> between the solve at the
 settings’ relative tolerance and a solve at a hundred times that
 tolerance: the part of <cite>error</cite> that the integration can contribute.</p></li>
@@ -1358,7 +1435,7 @@ for the physical system. Default: <code class="docutils literal notranslate"><sp
 <dd><p>Write the round trip to an HDF5 file.</p>
 <p><cite>pianistpy.read</cite> reads the file back into a <cite>RoundTrip</cite> with the
 same identity and the same arrays. The file records the identity of
-the <cite>DistributionFunction</cite> as the round trip’s parent.</p>
+the <cite>DistributionFunction</cite> from which the round trip was computed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1542,9 +1619,10 @@ field.</p>
 <dd><p>Return the untruncated distribution function of a component.</p>
 <p>The distribution function (DF) is returned whatever its sign. The
 result states where the DF is negative, and the lowest truncation
-value <span class="math notranslate nohighlight">\(\mathcal{K}_{\rm t}\)</span> that gives a valid equilibrium. Call
-<cite>solve</cite> for the model itself. Call <cite>compute_df</cite> to inspect the DF before
-choosing a truncation, or to truncate one DF in several ways.</p>
+value <span class="math notranslate nohighlight">\(\mathcal{K}_{\rm t}\)</span> at which the truncated DF is
+non-negative and monotonic. Call <cite>solve</cite> for the model itself. Call
+<cite>compute_df</cite> to inspect the DF before choosing a truncation, or to
+truncate one DF in several ways.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1657,8 +1735,8 @@ Default: <code class="docutils literal notranslate"><span class="pre">None</span
 enclosed mass, the density and the relative difference against the
 analytic density at each radius, the closure before Poisson’s
 equation, the radius at which the potential reached the floor of
-the DF table, and the two budgets (the tables’ interpolation and
-the integration’s tolerance).</p>
+the DF table, and the two budgets (the tables’ interpolation with
+the density’s quadrature, and the integration’s tolerance).</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference internal" href="#pianistpy.df.RoundTrip" title="pianistpy.df.RoundTrip">RoundTrip</a></p>
@@ -1672,7 +1750,8 @@ the integration’s tolerance).</p>
     beyond the anisotropy radius, and the package’s validation does not
     judge its round trip either).</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If a radius of <cite>radii</cite> lies inside the starting radius of the
-    integration or beyond the setting <code class="docutils literal notranslate"><span class="pre">log10_r_max</span></code>.</p></li>
+    integration or beyond the setting <code class="docutils literal notranslate"><span class="pre">log10_r_max</span></code>, or if <cite>radii</cite> is
+    a quantity outside the physical system.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.ResultError" title="pianistpy.exceptions.ResultError"><strong>ResultError</strong></a> – If the DF is negative somewhere on its table. The round trip reads
     a non-negative DF; <cite>DistributionFunction.k_t_min</cite> states where
     such a DF is negative.</p></li>
@@ -1730,8 +1809,9 @@ the default settings.</p></li>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.InputError" title="pianistpy.exceptions.InputError"><strong>InputError</strong></a> – If <cite>compute_df</cite> or <cite>truncate</cite> raises <cite>InputError</cite> for the inputs.</p></li>
-<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.UnphysicalModelError" title="pianistpy.exceptions.UnphysicalModelError"><strong>UnphysicalModelError</strong></a> – If no valid equilibrium exists for the inputs. The Raises sections
-    of <cite>compute_df</cite> and <cite>truncate</cite> list the conditions.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.UnphysicalModelError" title="pianistpy.exceptions.UnphysicalModelError"><strong>UnphysicalModelError</strong></a> – If no model with a non-negative, monotonic DF exists for the inputs.
+    The Raises sections of <cite>compute_df</cite> and <cite>truncate</cite> list the
+    conditions.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If the DF or the model misses the accuracy that <cite>compute_df</cite> and
     <cite>truncate</cite> require.</p></li>
 </ul>
@@ -1772,7 +1852,7 @@ above <span class="nobr"><span class="math notranslate nohighlight">\(10^{-4}\)<
 by the untruncated DF’s value at <span class="nobr"><span class="math notranslate nohighlight">\(\mathcal{K}_{\rm t}\)</span>,</span> which
 gives a model of finite mass and finite radius (Method I of
 <a class="reference external" href="https://arxiv.org/abs/2610.28758" rel="noopener" target="_blank">Chiang+(2026d)</a>). Without a truncation, the untruncated DF is the
-model’s DF. An untruncated DF is a valid equilibrium only if
+model’s DF. An untruncated DF is non-negative and monotonic only if
 <cite>DistributionFunction.is_physical</cite> is true.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1808,9 +1888,9 @@ report.</p>
     at the center to join the table of the DF.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.UnphysicalModelError" title="pianistpy.exceptions.UnphysicalModelError"><strong>UnphysicalModelError</strong></a> – If the truncated model has no edge, or the edge of a Type II model
     lies at or beyond the anisotropy radius <span class="nobr"><span class="math notranslate nohighlight">\(R_{\rm a}\)</span>.</span></p></li>
-<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.UnphysicalModelError" title="pianistpy.exceptions.UnphysicalModelError"><strong>UnphysicalModelError</strong></a> – If <cite>truncation</cite> is <code class="docutils literal notranslate"><span class="pre">None</span></code> and the untruncated DF is not a valid
-    equilibrium (<code class="docutils literal notranslate"><span class="pre">df.is_physical</span></code> is false), or the untruncated mass
-    diverges.</p></li>
+<li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.UnphysicalModelError" title="pianistpy.exceptions.UnphysicalModelError"><strong>UnphysicalModelError</strong></a> – If <cite>truncation</cite> is <code class="docutils literal notranslate"><span class="pre">None</span></code> and the untruncated DF is negative or
+    not monotonic somewhere (<code class="docutils literal notranslate"><span class="pre">df.is_physical</span></code> is false), or the
+    untruncated mass diverges.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.UnphysicalModelError" title="pianistpy.exceptions.UnphysicalModelError"><strong>UnphysicalModelError</strong></a> – If the component is built on a <cite>TruncatedProfile</cite> and the DF is
     negative at a value of K inside the DF’s support.</p></li>
 <li><p><a class="reference internal" href="exceptions#pianistpy.exceptions.AccuracyError" title="pianistpy.exceptions.AccuracyError"><strong>AccuracyError</strong></a> – If a check of the model’s validation report lies above
@@ -2043,10 +2123,21 @@ nodes of <cite>inversion_nodes</cite>.</p></li>
 parameters, at the nodes <cite>q</cite>. Each derivative of <code class="docutils literal notranslate"><span class="pre">rows</span></code> calls
 <cite>rows_jacobian</cite>, which raises InputError for a component on a
 <cite>TruncatedProfile</cite>.</p>
-<p>The steps of the finite differences in <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> are
-measured once, at the parameters of <cite>component</cite>, and are used at every
-<code class="docutils literal notranslate"><span class="pre">theta</span></code>. The derivative at one <code class="docutils literal notranslate"><span class="pre">theta</span></code> therefore does not depend on
-the values of <code class="docutils literal notranslate"><span class="pre">theta</span></code> in earlier calls.</p>
+<p>The form of the inversion depends on <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> and changes at
+certain values of <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> (such as
+<span class="math notranslate nohighlight">\(\beta_{\rm c} = 0\)</span> or a half-integer <span class="nobr"><span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span>;</span> see
+<cite>rows_jacobian</cite>). A <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> exactly at one of these values
+counts as a form of its own (one-sided finite differences).</p>
+<p>The steps of the finite differences in <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> are measured
+once for each form and are then used at every <code class="docutils literal notranslate"><span class="pre">theta</span></code> with that form.
+The steps are shortened at a <code class="docutils literal notranslate"><span class="pre">theta</span></code> close to a value at which the form
+changes. For the form at the <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> of <cite>component</cite>, the
+steps are measured at the <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> of <cite>component</cite>. The
+derivative at a <code class="docutils literal notranslate"><span class="pre">theta</span></code> with that form therefore does not depend on
+earlier calls. For any other form, the steps are measured at the first
+<code class="docutils literal notranslate"><span class="pre">theta</span></code> at which <code class="docutils literal notranslate"><span class="pre">rows</span></code> is differentiated with that form. The
+derivative at a later <code class="docutils literal notranslate"><span class="pre">theta</span></code> with that form therefore depends on that
+first <code class="docutils literal notranslate"><span class="pre">theta</span></code>.</p>
 <p class="rubric">References</p>
 <p>Notes Eq. (T:7.1).</p>
 <p class="rubric">Examples</p>
@@ -2143,9 +2234,24 @@ included, as <cite>table_jacobian</cite> returns them.</p></li>
 <p>The call computes the table and its derivatives once, at the
 component’s own parameters. Each call of <code class="docutils literal notranslate"><span class="pre">table</span></code> inverts the
 component again at the new parameters, with the held nodes. Each
-derivative of <code class="docutils literal notranslate"><span class="pre">table</span></code> calls <cite>table_jacobian</cite>. The steps of the finite
-differences in <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> are measured once, at the
-component’s own parameters, and are used at every <code class="docutils literal notranslate"><span class="pre">theta</span></code>.</p>
+derivative of <code class="docutils literal notranslate"><span class="pre">table</span></code> calls <cite>table_jacobian</cite>, or, for a component on a
+<cite>TruncatedProfile</cite>, the private function that <cite>table_jacobian</cite> calls for
+such a component.</p>
+<p>The table has two forms, the form of the inversion and the form of the DF
+below the table. Each form depends on <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> and changes at
+certain values of <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> (see <cite>make_inversion_rows</cite>). A
+<span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> exactly at a value where a form changes counts as a
+form of its own (one-sided finite differences).</p>
+<p>The steps of the finite differences in <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> are measured
+once for each form and are then used at every <code class="docutils literal notranslate"><span class="pre">theta</span></code> with that form.
+The steps are shortened at a <code class="docutils literal notranslate"><span class="pre">theta</span></code> close to a value at which the form
+changes. For the forms at the <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> of <cite>component</cite>, the
+steps are measured at the <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> of <cite>component</cite>. The
+derivative at a <code class="docutils literal notranslate"><span class="pre">theta</span></code> with those forms therefore does not depend on
+earlier calls. For any other form, the steps are measured at the first
+<code class="docutils literal notranslate"><span class="pre">theta</span></code> at which <code class="docutils literal notranslate"><span class="pre">table</span></code> is differentiated with that form. The
+derivative at a later <code class="docutils literal notranslate"><span class="pre">theta</span></code> with that form therefore depends on that
+first <code class="docutils literal notranslate"><span class="pre">theta</span></code>.</p>
 <p class="rubric">References</p>
 <p>Notes Eq. (T:7.1).</p>
 <p class="rubric">Examples</p>
@@ -2185,10 +2291,13 @@ returns for <cite>component</cite> and <cite>settings</cite>.</p></li>
 <span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> between calls. A call reads the steps from
 <cite>steps</cite> where <cite>steps</cite> holds steps for the call’s profile, anisotropy
 family, anisotropy kind, settings and form of the inversion. A call
-otherwise measures the steps and writes them into <cite>steps</cite>. Passing
-one dictionary to a sequence of calls makes every later call use the
-steps that the first call measured. Default: <code class="docutils literal notranslate"><span class="pre">None</span></code>, which means
-each call measures its own steps and keeps them nowhere.</p></li>
+otherwise measures the steps and writes them into <cite>steps</cite>. A
+<span class="math notranslate nohighlight">\(\beta_{\rm c}\)</span> exactly at a value where the form changes
+counts as a form of its own (one-sided finite differences). Passing
+one dictionary to a sequence of calls makes every later call with
+the same form use the steps that the first call with that form
+measured. Default: <code class="docutils literal notranslate"><span class="pre">None</span></code>, which means each call measures its own
+steps and keeps them nowhere.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -2452,6 +2561,7 @@ component in addition.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pianistpy.df.Model"><code class="docutils literal notranslate"><span class="pre">Model</span></code></a><ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pianistpy.df.Model.spatially_finite"><code class="docutils literal notranslate"><span class="pre">Model.spatially_finite</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pianistpy.df.Model.diverges_at_zero"><code class="docutils literal notranslate"><span class="pre">Model.diverges_at_zero</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pianistpy.df.Model.evaluate"><code class="docutils literal notranslate"><span class="pre">Model.evaluate()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pianistpy.df.Model.to"><code class="docutils literal notranslate"><span class="pre">Model.to()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pianistpy.df.Model.radial_profiles"><code class="docutils literal notranslate"><span class="pre">Model.radial_profiles()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#pianistpy.df.Model.mass_t"><code class="docutils literal notranslate"><span class="pre">Model.mass_t</span></code></a></li>

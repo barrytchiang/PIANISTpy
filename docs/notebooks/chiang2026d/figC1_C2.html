@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Figs. C1 and C2: Distribution function and velocity distribution accuracy checks &#8212; PIANISTpy ver. 1.0.1</title>
+    <title>Figs. C1 and C2: Distribution function and velocity distribution accuracy checks &#8212; PIANISTpy ver. 1.0.2</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=18bd87630a240e9c25be" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=18bd87630a240e9c25be" />
 
-    <script src="../../_static/documentation_options.js?v=caffadfc"></script>
+    <script src="../../_static/documentation_options.js?v=09c18862"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/design-tabs.js?v=f930bc37"></script>
@@ -59,7 +59,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -117,7 +117,7 @@
   <div class="site-in">
     <div class="site-top">
       <a class="site-title" href="../../../">PIANISTpy</a>
-      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.1</div>
+      <div class="site-meta">Particle Initial conditions with ANISoTropy &middot; ver. 1.0.2</div>
     </div>
     <nav class="site-nav" aria-label="Site">
       
@@ -307,13 +307,7 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pianistpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pp</span>
 
-<span class="c1"># The figures of the paper are made with ver. 1.0.1 of the package; any other installed version stops the notebook here.</span>
-<span class="n">PIANISTPY_PIN</span> <span class="o">=</span> <span class="s2">"1.0.1"</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pianistpy </span><span class="si">{</span><span class="n">pp</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="k">if</span> <span class="n">pp</span><span class="o">.</span><span class="n">__version__</span> <span class="o">!=</span> <span class="n">PIANISTPY_PIN</span><span class="p">:</span>
-    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">"These figures are made with pianistpy </span><span class="si">{</span><span class="n">PIANISTPY_PIN</span><span class="si">}</span><span class="s2">; the installed version is </span><span class="si">{</span><span class="n">pp</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">."</span>
-    <span class="p">)</span>
 
 <span class="c1"># The package reports each result's accuracy twice per call: a line of the pianistpy log and Python's AccuracyWarning.</span>
 <span class="c1"># set_verbosity("quiet") hides the log's INFO line of a result in the band "recorded"; the pianistpy logger set to</span>
@@ -347,7 +341,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>pianistpy 1.0.1
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>pianistpy 1.0.2
 </pre></div>
 </div>
 </div>
@@ -385,13 +379,13 @@ beta_c = -0.5                      tier silent    worst check round_trip 6.11e-0
 beta_c = -0.4                      tier silent    worst check round_trip 6.11e-08
 beta_c = -0.3                      tier silent    worst check round_trip 6.11e-08
 beta_c = -0.2                      tier silent    worst check round_trip 6.11e-08
-beta_c = -0.1                      tier silent    worst check round_trip 7.06e-08
+beta_c = -0.1                      tier silent    worst check round_trip 6.99e-08
 beta_c = +0.0, Method I            tier silent    worst check round_trip 6.11e-08
-beta_c = +0.1                      tier silent    worst check top_form 7.51e-08
-beta_c = +0.2                      tier silent    worst check round_trip 9.41e-08
-beta_c = +0.3                      tier silent    worst check round_trip 1.27e-07
-beta_c = +0.4                      tier silent    worst check round_trip 1.69e-07
-beta_c = +0.5                      tier silent    worst check round_trip 2.22e-07
+beta_c = +0.1                      tier silent    worst check top_form 8.19e-08
+beta_c = +0.2                      tier silent    worst check round_trip 6.11e-08
+beta_c = +0.3                      tier silent    worst check round_trip 6.11e-08
+beta_c = +0.4                      tier silent    worst check round_trip 6.64e-08
+beta_c = +0.5                      tier silent    worst check round_trip 6.11e-08
 </pre></div>
 </div>
 </div>
@@ -399,14 +393,12 @@ beta_c = +0.5                      tier silent    worst check round_trip 2.22e-0
 <section id="figure-c1-the-distribution-functions-of-eleven-constant-anisotropies-on-one-density">
 <h2>Figure C1: the distribution functions of eleven constant anisotropies on one density<a class="headerlink" href="#figure-c1-the-distribution-functions-of-eleven-constant-anisotropies-on-one-density" title="Link to this heading">#</a></h2>
 <p><span class="math notranslate nohighlight">\(\log_{10}\hat{F}\)</span> against <span class="math notranslate nohighlight">\(\hat{\mathcal{Z}}\)</span> for the NFW halo truncated at <span class="math notranslate nohighlight">\(\mathcal{Z}_{\rm t} = k_{\rm t} = 0.00796\)</span> (Method I, isotropic, <span class="nobr"><span class="math notranslate nohighlight">\(\beta_{\rm c} = 0\)</span>)</span> and ten Method II models on its density, <span class="math notranslate nohighlight">\(\beta_{\rm c} = -0.5\)</span> to <span class="nobr"><span class="math notranslate nohighlight">\(+0.5\)</span>.</span></p>
-<p>The solid curves are each model’s DF table (<code class="docutils literal notranslate"><span class="pre">Model.table</span></code>). Where a Method II table ends below the center, a filled circle marks the table’s last row and the dashed curve beyond it is the DF’s form at the center (<code class="docutils literal notranslate"><span class="pre">pianistpy.df.lookup.log10_df</span></code> past the table’s last row), drawn to <span class="nobr"><span class="math notranslate nohighlight">\(P_0 - \hat{\mathcal{Z}} = 10^{-10}\)</span>,</span> the right panel’s edge. The Method I table <span class="nobr">(<span class="math notranslate nohighlight">\(\beta_{\rm c} = 0\)</span>)</span> reaches the right panel’s edge on its own rows and has no anchor: it is drawn solid, without a circle.</p>
+<p>The solid curves are each model’s DF table (<code class="docutils literal notranslate"><span class="pre">Model.table</span></code>). Where a Method II table ends below the center, a filled circle marks the table’s last row and the dashed curve beyond it is the DF’s form at the center (<code class="docutils literal notranslate"><span class="pre">Model.evaluate</span></code> past the table’s last row), drawn to <span class="nobr"><span class="math notranslate nohighlight">\(P_0 - \hat{\mathcal{Z}} = 10^{-10}\)</span>,</span> the right panel’s edge. The Method I table <span class="nobr">(<span class="math notranslate nohighlight">\(\beta_{\rm c} = 0\)</span>)</span> reaches the right panel’s edge on its own rows and has no anchor: it is drawn solid, without a circle.</p>
 <p>Internal units throughout (the scale radius is 1). Everything here is computed by the package’s public calls; nothing is read from stored data.</p>
 <p>Each model’s DF as the figure reads it (its energies, <span class="math notranslate nohighlight">\(\log_{10}\)</span> of the DF there, and <span class="nobr"><span class="math notranslate nohighlight">\(P_0\)</span>):</span> the table’s rows and, past a Method II table’s anchor, the form at the center out to <span class="nobr"><span class="math notranslate nohighlight">\(P_0 - \hat{\mathcal{Z}} = 10^{-10}\)</span>;</span> each model’s anchor; and the Method I model’s profile (radius and potential).</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pianistpy.df.lookup</span><span class="w"> </span><span class="kn">import</span> <span class="n">log10_df</span>
-
-<span class="n">N_FORM</span> <span class="o">=</span> <span class="mi">113</span>  <span class="c1"># energies past each anchor (the arXiv figure's input files carried 113 there)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">N_FORM</span> <span class="o">=</span> <span class="mi">113</span>  <span class="c1"># energies past each anchor (the arXiv figure's input files carried 113 there)</span>
 
 <span class="n">df_tables</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># beta_c: (energies, log10 of the DF, P0)</span>
 <span class="n">anchors</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># beta_c: (the low-energy form's energy, 0 for none; the anchor energy, NaN for none)</span>
@@ -418,7 +410,7 @@ beta_c = +0.5                      tier silent    worst check round_trip 2.22e-0
     <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">k_anchor</span><span class="p">):</span>
         <span class="n">k_form</span> <span class="o">=</span> <span class="n">p_0</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">geomspace</span><span class="p">(</span><span class="n">p_0</span> <span class="o">-</span> <span class="n">k_anchor</span><span class="p">,</span> <span class="mf">1e-10</span><span class="p">,</span> <span class="n">N_FORM</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">:]</span>
         <span class="n">k</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">k</span><span class="p">,</span> <span class="n">k_form</span><span class="p">])</span>
-        <span class="n">log_df</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">log_df</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">log10_df</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">table</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">form</span><span class="p">,</span> <span class="n">k_form</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)])</span>
+        <span class="n">log_df</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">log_df</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">evaluate</span><span class="p">(</span><span class="n">k_form</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">))])</span>
     <span class="n">df_tables</span><span class="p">[</span><span class="n">b</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">log_df</span><span class="p">,</span> <span class="n">p_0</span><span class="p">)</span>
     <span class="n">anchors</span><span class="p">[</span><span class="n">b</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">k_anchor</span><span class="p">)</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"beta_c = </span><span class="si">{</span><span class="n">b</span><span class="si">:</span><span class="s2">+.1f</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">m</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">k</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> table rows to P0 - K = </span><span class="si">{</span><span class="n">p_0</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nb">float</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">table</span><span class="o">.</span><span class="n">k</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span><span class="si">:</span><span class="s2">.4e</span><span class="si">}</span><span class="s2">; anchor "</span>
@@ -443,7 +435,7 @@ beta_c = +0.2: 9763 table rows to P0 - K = 1.1000e-09; anchor at P0 - K = 1.1000
 beta_c = +0.3: 9763 table rows to P0 - K = 1.1000e-09; anchor at P0 - K = 1.1000e-09, then 113 energies of the form to 1e-10, log10 F there 12.6130 to 14.2644
 beta_c = +0.4: 9763 table rows to P0 - K = 1.1000e-09; anchor at P0 - K = 1.1000e-09, then 113 energies of the form to 1e-10, log10 F there 9.6393 to 10.9811
 beta_c = +0.5: 9763 table rows to P0 - K = 1.1000e-09; anchor at P0 - K = 1.1000e-09, then 113 energies of the form to 1e-10, log10 F there -0.6933 to -0.6933
-the Method I model's profile: 77319 rows, R from 2.000000e-10 to 1213.635364, potential from 0.000000e+00 to 0.992041001883
+the Method I model's profile: 77319 rows, R from 2.000000e-10 to 1213.635362, potential from 0.000000e+00 to 0.992041001883
 </pre></div>
 </div>
 </div>
@@ -1203,17 +1195,17 @@ the Method I model's profile: 77319 rows, R from 2.000000e-10 to 1213.635364, po
      1.000e+00          0.0     6.8518901512e-01     3.1481098488e-01
      1.000e+01          1.0     2.3185703033e-01     7.6814296967e-01
      1.000e+02          2.0     3.8536273179e-02     9.6146372682e-01
-     1.000e+03          3.0     8.6819105505e-04     9.9913180894e-01
+     1.000e+03          3.0     8.6819104847e-04     9.9913180895e-01
 
   Left-panel top-axis table (first/last 3 rows):
                  Phi              R           Rt-R       u=log10((Rt-R)/Rt)
   ---------------------------------------------------------------------------
-    3.1600690042e-03     681.994070     531.641294            -0.3584695161
-    3.1568780357e-03     682.297737     531.337627            -0.3587176507
-    3.1536916646e-03     682.601230     531.034134            -0.3589657854
-    1.0202824049e-10    1213.635334       0.000030            -7.6002531048
-    1.0202709621e-10    1213.635334       0.000030            -7.6002579730
-    1.0000000000e-10    1213.635334       0.000030            -7.6089735046
+    3.1600690060e-03     681.994069     531.641293            -0.3584695164
+    3.1568780375e-03     682.297736     531.337626            -0.3587176510
+    3.1536916664e-03     682.601230     531.034132            -0.3589657857
+    1.0199662289e-10    1213.635332       0.000030            -7.6003877075
+    1.0199547861e-10    1213.635332       0.000030            -7.6003925803
+    1.0000000000e-10    1213.635332       0.000030            -7.6089735039
   u range: [-7.6090, -0.3585]
 
   beta_c = -0.5: 9876 energies, P0 = 9.9204100198340417e-01
@@ -1227,10 +1219,12 @@ the Method I model's profile: 77319 rows, R from 2.000000e-10 to 1213.635364, po
   beta_c = +0.3: 9876 energies, P0 = 9.9204100198340417e-01
   beta_c = +0.4: 9876 energies, P0 = 9.9204100198340417e-01
   beta_c = +0.5: 9876 energies, P0 = 9.9204100198340417e-01
-Figure saved → Visualize_DF_Anisotropy.pdf
 </pre></div>
 </div>
-<img alt="figure" src="../../_images/d54ef7ba5bfd0aa0e9cdf99518c0b16777ba6ed9432c6e95fb97a25a67f10537.png" />
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Figure saved → Visualize_DF_Anisotropy.pdf
+</pre></div>
+</div>
+<img alt="../../_images/1f145e07fa4382b7386f72ec2b04c7565969ce832e1b18af4e0e1d00e6aca573.png" src="../../_images/1f145e07fa4382b7386f72ec2b04c7565969ce832e1b18af4e0e1d00e6aca573.png" />
 </div>
 </div>
 </section>
@@ -1276,7 +1270,7 @@ and 201 velocities <span class="math notranslate nohighlight">\(x = \sin^{1.5}(\
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>4 models x 3005 radii (to R = 1213.63533413635) x 201 velocities; CDF at the last velocity from 1.00000000 to 1.00000000
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>4 models x 3005 radii (to R = 1213.63533213314) x 201 velocities; CDF at the last velocity from 1.00000000 to 1.00000000
 </pre></div>
 </div>
 </div>
@@ -1292,9 +1286,9 @@ and 201 velocities <span class="math notranslate nohighlight">\(x = \sin^{1.5}(\
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Figure C2: the four models and the Sampler of each model
-beta_c = +0.5                      tier silent    worst check round_trip 2.22e-07
+beta_c = +0.5                      tier silent    worst check round_trip 6.11e-08
 beta_c = +0.5, Sampler             tier silent    worst check row_error 2.44e-07
-beta_c = +0.3                      tier silent    worst check round_trip 1.27e-07
+beta_c = +0.3                      tier silent    worst check round_trip 6.11e-08
 beta_c = +0.3, Sampler             tier silent    worst check row_error 2.20e-07
 beta_c = +0.0                      tier silent    worst check round_trip 6.11e-08
 beta_c = +0.0, Sampler             tier silent    worst check row_error 2.03e-07
@@ -1702,9 +1696,9 @@ beta_c = -0.5, Sampler             tier silent    worst check row_error 1.85e-07
 <span class="kn">from</span><span class="w"> </span><span class="nn">print_frame</span><span class="w"> </span><span class="kn">import</span> <span class="n">print_frame</span>
 <span class="n">print_frame</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">f</span><span class="o">=</span><span class="mf">0.93</span><span class="p">,</span> <span class="n">slot</span><span class="o">=</span><span class="s2">"text"</span><span class="p">,</span> <span class="n">tight</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">pad_inches</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>  <span class="c1"># frames and ticks at their printed size in the paper (slot 0.93 of the text)</span>
 <span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="n">OUTPUT_FIG</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span> <span class="n">bbox_inches</span><span class="o">=</span><span class="s2">"tight"</span><span class="p">)</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">io</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">IPython.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span><span class="p">,</span> <span class="n">display</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">IPython.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span><span class="p">,</span> <span class="n">display</span>
 
 <span class="n">_png</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">BytesIO</span><span class="p">()</span>  <span class="c1"># Fig. C2 inline as well: this script draws on the Agg backend, which displays nothing by itself</span>
 <span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="n">_png</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s2">"png"</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">,</span> <span class="n">bbox_inches</span><span class="o">=</span><span class="s2">"tight"</span><span class="p">)</span>
@@ -1714,7 +1708,7 @@ beta_c = -0.5, Sampler             tier silent    worst check row_error 1.85e-07
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="figure" src="../../_images/763788e3b00530d0dab246b1e2176671d31ec436e81f65f4941ebaa1c2449b57.png" />
+<img alt="../../_images/763788e3b00530d0dab246b1e2176671d31ec436e81f65f4941ebaa1c2449b57.png" src="../../_images/763788e3b00530d0dab246b1e2176671d31ec436e81f65f4941ebaa1c2449b57.png" />
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Figure saved → Paper_CDF_PDF_Comparison.pdf
 </pre></div>
 </div>

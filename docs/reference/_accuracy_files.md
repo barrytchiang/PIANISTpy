@@ -2,13 +2,13 @@
 
 Source: https://pianistpy.com/docs/reference/_accuracy_files
 
-The grid of ver. 1.0.1 is published as three files, each of which opens with a comment block that repeats the definitions below (`#` lines, which `pandas.read_csv(path, comment='#')` skips):
+The grid of ver. 1.0.2 is published as three files, each of which opens with a comment block that repeats the definitions below (`#` lines, which `pandas.read_csv(path, comment='#')` skips):
 
-- [`grid_default.csv`](https://pianistpy.com/docs/_downloads/d367143ce8e9eae32c3df074fa144d07/grid_default.csv): the grid with the default settings level. One row is one model of the grid.
+- [`grid_default.csv`](https://pianistpy.com/docs/_downloads/7e2249302ef4e685368f26aba5024aaa/grid_default.csv): the grid with the default settings level. One row is one model of the grid.
 
-- [`grid_quick.csv`](https://pianistpy.com/docs/_downloads/0ea304e87b6e196b831110ea806b3c15/grid_quick.csv): the same grid with the quick settings level, in the same columns.
+- [`grid_quick.csv`](https://pianistpy.com/docs/_downloads/33c73ed54916b5a7877c0deb55faaa0d/grid_quick.csv): the same grid with the quick settings level, in the same columns.
 
-- [`members.csv`](https://pianistpy.com/docs/_downloads/d050650524a9eaecfb395fbbcda64c49/members.csv): the list of the grid’s models with the place of each in the tables above and the outcome the grid expects of it. One row is one model.
+- [`members.csv`](https://pianistpy.com/docs/_downloads/684c8eb7a442a4acf7c15e3672c814cc/members.csv): the list of the grid’s models with the place of each in the tables above and the outcome the grid expects of it. One row is one model.
 
 The columns of the grid files, in their order:
 
@@ -46,10 +46,10 @@ the truncation value as a fraction of the central potential; blank for an untrun
 for a Method II model, the Method I model whose truncated density it is built on (its profile, anisotropy model and truncation value); blank otherwise
 
 `expected outcome`
-what the grid expects of the model: “value” (a result is served), “value: not physical” (a result is served for a model that is not a physical equilibrium), “value: the Method I model’s DF within \(10^{-6}\), read by the package’s rule” (a Method II model whose distribution function equals its Method I model’s), or a refusal with the error the package raises (its kind, then the opening words of its message)
+what the grid expects of the model: “value” (a result is served), “value: not physical” (a result is served for a model whose distribution function is negative or not monotonic somewhere), “value: the Method I model’s DF within \(10^{-6}\), read by the package’s rule” (a Method II model whose distribution function equals its Method I model’s), or a refusal with the error the package raises (its kind, then the opening words of its message)
 
 `physical`
-whether the model is a physical equilibrium by the grid’s own criteria: True, False, or blank where the model is refused before the criteria apply; a result can be served for a model that is not physical
+whether the model’s distribution function is non-negative and monotonic by the grid’s own criteria: True, False, or blank where the model is refused before the criteria apply; a result can be served for a model that is not physical
 
 `outcome`
 what the package did: “value” (the model was computed and the error of the density computed back from its distribution function measured); “refused: the package’s tier (checks)” (the model was computed and its validation report is in the tier refused, with the checks beyond \(10^{-2}\) listed); “refusal: <error>: <message>” (the package raised that error; no model exists)

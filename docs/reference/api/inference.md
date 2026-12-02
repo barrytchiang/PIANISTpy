@@ -62,8 +62,10 @@ length unit of unit_system: one projected radius per value for
 
 - **apertures** (*sequence** of *[*Aperture*](https://pianistpy.com/docs/reference/api/observables#pianistpy.observables.Aperture)*, **optional*) – The apertures, with lengths in the length unit of unit_system: one
 aperture per value for `"sigma_los_aperture"`, `"h3"` and
-`"h4"`, and one aperture for `"losvd_aperture"`. Default:
-`()`, which means no apertures.
+`"h4"`, and one aperture for `"losvd_aperture"`. In the physical
+system, a length given as an Astropy quantity is converted to
+parsecs. In the other systems, a quantity raises InputError.
+Default: `()`, which means no apertures.
 
 - **errors** (*array-like**, **shape** (**n**,**)**, **optional*) – The standard deviation of the error of each value, positive, for
 independent errors. Exactly one of errors and covariance is
@@ -96,8 +98,9 @@ Raises:
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If a field that observable requires (r_2d, apertures,
     v_edges or r) is missing, has the wrong length or holds a
-    radius that is not positive, or if a field that observable does
-    not take is given.
+    radius that is not positive, if an entry of apertures is not an
+    Aperture or, outside the physical system, holds a length given as
+    a quantity, or if a field that observable does not take is given.
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If v_edges is not increasing, or the first edge of `"pdf_v"` is
     negative.
@@ -168,7 +171,12 @@ The log-likelihood of a model against data, as a JAX function.
 likelihood builds a Likelihood. A call of a Likelihood with the
 component weights, the mass and length scales and, for free components,
 the anisotropy parameters returns the Gaussian log-likelihood. JAX can
-compile the call and differentiate the call in each argument.
+compile the call and differentiate the call in each argument. With
+binned distributions in the data, the gradient in the length scale is
+NaN. With binned distributions or Gauss-Hermite moments in apertures in
+the data, the length scale must be held fixed at the model’s own, since
+any other length scale gives minus infinity, and the gradient in the
+length scale there is not a derivative.
 
 Variables:
 
@@ -199,12 +207,14 @@ likelihood.
 - **theta** (*array**, **shape** (**n_free**, **2**)*) – The model’s own (\(\beta_{\rm c}\), \(R_{\rm a}\)) of each
 free component, in internal units.
 
-- **members** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple)) – The free components, each with the tables computed at every
-anisotropy at which the Likelihood has been called.
+- **members** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple)) – The free components, each with the tables of the component’s own
+anisotropy and of the most recent anisotropies at which the
+Likelihood has been called, at most 8 in all.
 
-- **readings** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple)) – The squared line-of-sight dispersion \(\sigma_{\rm los}^2\) of
-each free component, as a JAX function of the component’s
-anisotropy parameters.
+- **readings** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple)) – The spline of the squared line-of-sight dispersion
+\(\sigma_{\rm los}^2\) of each free component (breaks,
+coefficients and a validity flag), as a JAX function of the
+component’s anisotropy parameters.
 
 - **binned** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple)) – Each Data of `"losvd"`, `"losvd_aperture"` or `"pdf_v"`,
 prepared.
@@ -342,9 +352,9 @@ Raises:
     projected radii of the model’s table of moments. A superposition
     takes Gauss-Hermite moments in apertures only.
 
-- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If an aperture encloses no tabulated surface density, or if the disk
-    inside the innermost tabulated projected radius carries more than
-    \(10^{-6}\) of the aperture’s weight.
+- [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If an aperture encloses no tabulated surface density, or if the part
+    of the aperture inside the innermost tabulated projected radius
+    carries more than \(10^{-6}\) of the aperture’s weight.
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If the 3D radius of `"pdf_v"` data lies outside the profile or,
     for a Type II model, at or beyond the anisotropy radius.
@@ -391,9 +401,9 @@ aperture has the nodes and weights of sigma_los_aperture. On a
 superposition, each component’s table is the component’s own table on
 the shared density, and the component weights mix the numerator and
 the denominator of \(\sigma_i^2\) (mixture), so each measurement
-is a ratio of two sums linear in the weights. A length scale \(l\)
-other than the model’s own length scale moves each node to
-\(x_j = R_j / (L\,l)\) and keeps the node weights \(q_{ij}\):
+is a ratio of two sums linear in the weights. A length scale other
+than the model’s own, \(l\) times the model’s own, moves each node
+to \(x_j = R_j / (L\,l)\) and keeps the node weights \(q_{ij}\):
 the move is a change of variable to the projected radius of the data,
 in which the aperture is fixed.
 
@@ -470,9 +480,18 @@ Returns:
 
 **log_likelihood** – The Gaussian log-likelihood at the model’s own component weights
 and scales, summed over the data. The value is minus infinity where
-the nodes of a measurement carry no surface density or where a
-projected radius of the data lies inside the innermost tabulated
-projected radius.
+the nodes of a measurement carry no surface density or where the
+velocity bins of a binned distribution hold none of the model’s
+distribution. At the model’s own length scale, a projected radius of
+`"sigma_los"` data or of Gauss-Hermite moments at projected radii
+outside the model’s table raises InputError in likelihood before
+any value is formed. In a fit over the length scale (likelihood),
+the table’s last row bounds the length scale the fit can explore,
+since data moved beyond it give minus infinity. With binned
+distributions or Gauss-Hermite moments in apertures in the data, the
+length scale must be held fixed at the model’s own, since any other
+length scale gives minus infinity, and the gradient in the length
+scale there is not a derivative.
 
 Return type:
 
@@ -481,7 +500,8 @@ Return type:
 Raises:
 
 - [**InputError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.InputError) – If model and data cannot be compared, under each condition the
-    Raises section of likelihood lists for InputError.
+    Raises section of likelihood lists for InputError, apart from
+    the conditions on free.
 
 - [**AccuracyError**](https://pianistpy.com/docs/reference/api/exceptions#pianistpy.exceptions.AccuracyError) – If the error of a component’s accuracy check exceeds
     \(10^{-2}\) and the component’s settings do not set

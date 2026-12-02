@@ -578,9 +578,10 @@ class pianistpy.profiles.TruncatedProfile(*r*, *p_trunc*, *rho_trunc*, *mass_tru
 Self-consistent profile of a model, tabulated at radii called nodes.
 
 The profile of a model is `model.profile`. A component given the
-profile of a parent model and a new anisotropy is Method II of
-[Chiang+(2026d)](https://arxiv.org/abs/2610.28758), Appendix B2.2. The methods potential, density,
-mass and radius evaluate the profile between the nodes.
+profile of a truncated model and a new anisotropy is a component
+of a Method II model ([Chiang+(2026d)](https://arxiv.org/abs/2610.28758), Appendix B2.2). The methods
+potential, density, mass and radius evaluate the profile between
+the nodes.
 
 Two profiles are equal if the identity strings model of the two
 profiles are equal, because the identity of a model determines its
@@ -620,8 +621,9 @@ radius and the central potential of source define the internal
 units of the arrays.
 
 - **source_anisotropy** ([*Anisotropy*](https://pianistpy.com/docs/reference/api/anisotropy#pianistpy.anisotropy.Anisotropy)) – The anisotropy of the first component in the model the profile
-belongs to. A component built on the profile (Method II) reads its
-parent’s anisotropy from source_anisotropy.
+belongs to. A component built on the profile (Method II) has an
+anisotropy of its own and reads the anisotropy of that first component
+from source_anisotropy.
 
 - **model** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Identity string of the model the profile belongs to.
 
@@ -665,7 +667,7 @@ the sources were not recorded.
 
 - **df_k** (*array**, **shape** (**n_components**, **m**)**, **optional*) – Values \(\mathcal{K}\) of the DF table of the model the
 profile belongs to, in internal units. A component built on the
-profile (Method II) computes its own DF from the parent’s DF table.
+profile (Method II) computes its own DF from that DF table.
 Default: an empty array, which means the table was not recorded.
 
 - **df_log_f** (*array**, **shape** (**n_components**, **m**)**, **optional*) – \(\log_{10} F\) at the nodes df_k, with \(F\) the DF in
@@ -685,7 +687,7 @@ not recorded.
 - **model_level** ([*int*](https://docs.python.org/3/builtins/functions.html#int)* or **None**, **optional*) – Level of the validation report of the model the profile belongs to
 (ValidationReport.level), set by the call that made the model. A
 component built on the profile (Method II) takes model_level as
-the level of its parent. Default: `None`, which means the level
+ValidationReport.parents_level. Default: `None`, which means the level
 was not recorded and is read as level 0.
 
 Raises:

@@ -2,7 +2,7 @@
 
 Source: https://pianistpy.com/docs/notebooks/tutorials/particles
 
-A `Sampler` holds the tables that drawing particles needs; it is built once from a `Model` and reused by every call of `sample`. This tutorial draws particles from the isotropic Hernquist model, whose distribution function is known in closed form, so that it runs without the inversion.
+A `Sampler` holds the tables that drawing particles needs; it is built once from a `Model` and reused by every call of `sample`. This tutorial draws particles from the isotropic Hernquist model, whose distribution function is known in closed form, so that it runs without the inversion. `analytic_model("hernquist")` returns the package’s pre-defined isotropic Hernquist model; other anisotropy models are set when a model is built ([Velocity anisotropy](https://pianistpy.com/docs/guide/anisotropy)).
 
 ```ipython3
 import numpy as np
@@ -16,7 +16,7 @@ model.spatially_finite, model.validation.tier
 ```
 
 ```myst
-pianistpy 1.0.1
+pianistpy 1.0.2
 ```
 
 ```myst
