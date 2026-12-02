@@ -500,10 +500,13 @@ def test_a_rows_transpose_at_the_top_node_of_a_model_without_a_central_form(r2d)
     anisotropy, so that its central exponent is NaN. The row at a projected
     radius of :math:`2.02 \times 10^{-10}` reads the top node; the row at a
     projected radius of 1 does not, and both sides are zero there. The
-    forward and the bound are those of
-    `test_a_rows_transpose_at_a_cusp_row_against_differences`. A transpose
-    that differentiates the central form's entries gives NaN at the top
-    node, also for a zero cotangent on those entries.
+    forward is that of
+    `test_a_rows_transpose_at_a_cusp_row_against_differences`. The bound is
+    that test's bound plus the forward's rounding, :math:`3 \sigma_f / h`
+    (`_forward_rounding`): at the top node the extrapolation's error estimate
+    can be exactly 0. A transpose that differentiates the central form's
+    entries gives NaN at the top node, also for a zero cotangent on those
+    entries.
     """
     model, projected, kept = _cusp_model("radial")
     assert np.isnan(model.form.central_exponent[0])
@@ -528,10 +531,12 @@ def test_a_rows_transpose_at_the_top_node_of_a_model_without_a_central_form(r2d)
         d = _row_by_levels(route, r2d, va, rule, trace)[inv]
         return float(c @ (d / (2.0 * float(np.dot(row.v_weights, d)))))
 
-    jd, error = _richardson(pairing, 1e-4)
+    h = 1e-4
+    jd, error = _richardson(pairing, h)
     jtc = float(cot.log_df[0, model.table.i_last[0]])
     assert (jd != 0.0) == (r2d < 1e-7)
-    assert abs(jtc - jd) <= 3.0 * error + 1e-10 * abs(jd)
+    sigma_f = _forward_rounding(pairing, h)
+    assert abs(jtc - jd) <= 3.0 * error + 1e-10 * abs(jd) + 3.0 * sigma_f / h
 
 
 def _top_directions(model, seed):
@@ -598,6 +603,21 @@ def test_the_lookup_transpose_of_a_model_without_a_central_form(direction):
 # it moves the inputs by many units in the last place, so the samples round
 # independently, as the stencil's own values do.
 _ROUNDING_OFFSETS = np.array([-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0]) * 1e-3
+
+
+def _forward_rounding(pairing, h):
+    """Return the rounding sigma_f of the forward pairing `pairing` at the
+    step `h`, measured as in `_velocity_identity`: around each of the four
+    points of the stencil, the pairing is taken at seven points spaced
+    h/1000 (`_ROUNDING_OFFSETS`), and a quadratic is fitted through them;
+    sigma_f is the largest residual over the four."""
+    sigma_f = 0.0
+    for point in (-h, -0.5 * h, 0.5 * h, h):
+        offsets = _ROUNDING_OFFSETS * h
+        samples = np.array([pairing(point + t) for t in offsets])
+        fit = np.polyval(np.polyfit(offsets, samples, 2), offsets)
+        sigma_f = max(sigma_f, float(np.max(np.abs(samples - fit))))
+    return sigma_f
 
 
 def _velocity_identity(direction, h):

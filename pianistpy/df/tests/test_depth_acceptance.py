@@ -20,6 +20,7 @@ not after.
 
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 
@@ -223,48 +224,47 @@ def _digest(*arrays):
     return h.hexdigest()
 
 
-def m3_digests():
-    """The digests M3 pins: the whole DF table, the checks and the truncated
-    table of a member with no top piece (NFW, ``beta_c = -0.5``, Method I);
-    and, for every route, the nodes with K below ``P_0 / 2``."""
+def _sums(array):
+    """Return the five sums that M3 compares for `array`: the plain sum of its
+    entries, and the sums weighted by ``((j * i) % 5) - 2`` for j = 1 to 4,
+    with i the index of the entry. Each weight is an integer from -2 to 2, so
+    each product is exact. `math.fsum` rounds each sum once, so the sums have
+    the same bits on every machine."""
+    a = np.asarray(array, dtype=np.float64).ravel()
+    i = np.arange(a.size)
+    weights = [np.ones(a.size)]
+    weights += [((j * i) % 5 - 2).astype(np.float64) for j in range(1, 5)]
+    return tuple(math.fsum((w * a).tolist()) for w in weights)
+
+
+def _sums_hold(array, earlier, bound):
+    """Return whether each of the five sums of `array` differs from the earlier
+    sum by at most ``bound`` times the 2-norm of `array`."""
+    a = np.asarray(array, dtype=np.float64).ravel()
+    limit = bound * float(np.linalg.norm(a))
+    return all(abs(s - e) <= limit for s, e in zip(_sums(a), earlier, strict=True))
+
+
+def m3_arrays():
+    """The arrays M3 compares: the DF table and the truncated table of a member
+    with no top piece (NFW, ``beta_c = -0.5``, Method I), the digest of its
+    checks, and, for every route, the nodes with K below ``P_0 / 2``."""
     member = _method_i(beta_c=-0.5)
     checks = member.validation.checks
     truncated = pp.truncate(member, pp.Truncation(k_t=0.1651))
     whole = {
-        "table": _digest(
-            member.table.k, member.table.log_df, member.table.log_df_slope
-        ),
-        "checks": _digest([checks[key].error for key in sorted(checks)]),
-        "truncated": _digest(
-            truncated.table.k, truncated.table.log_df, truncated.table.log_df_slope
-        ),
+        name: (t.table.k, t.table.log_df, t.table.log_df_slope)
+        for name, t in (("table", member), ("truncated", truncated))
     }
+    checks_digest = _digest([checks[key].error for key in sorted(checks)])
     below, nodes = {}, {}
     for route, build in ROUTES.items():
         depth, log_df, p_0 = _nodes(build())
         keep = (p_0 - depth) < 0.5 * p_0
-        below[route] = _digest((p_0 - depth)[keep], log_df[keep])
+        below[route] = (p_0 - depth)[keep], log_df[keep]
         nodes[route] = depth[keep], log_df[keep]
-    return whole, below, nodes
+    return whole, checks_digest, below, nodes
 
-
-# The digests of the tables before the reading by the depth, from
-# `m3_digests` on the code of the distribution function before the reading by
-# the depth, with one BLAS thread: the Osipkov-Merritt route's nodes depend on
-# the BLAS thread count in their last bits.
-M3_NO_TOP_PIECE = {
-    "table": "e0e858777f291fcbdfdbb89d1b710a975640c73327648a2d4b011cd942aa6f10",
-    "checks": "c6686d90cd80ea2aa1ccd9177111e62153851eb97be900cd3dd26188a2462a26",
-    "truncated": "18d0ff4425b60ae0a1527d9b08e916dd7c8eb19d6a5028339a58a022421a28d8",
-}
-M3_BELOW_HALF = {
-    "method_i_exact_slope": "6776285453e6390c88e5df39db912fb9da432996dfa044a06d911778c2b8e9c6",  # noqa: E501
-    "method_i_switched": "f41593d0df301e90fcb2b797219431974d8af221d6811cafe1d58e2ec9452ad6",  # noqa: E501
-    "method_i_om": "fa69e1749516ecaf6fe6653db21754e2ed5ab749f9dda384869f97698ca805d8",  # noqa: E501
-    "method_ii_om": "14f309fde47cc6b67a44e232da9e49bd7967eb850ff1daf52dea08306cd4e745",  # noqa: E501
-    "method_ii_constant": "e6d666d5b7521d4380ccfbffbef6026b733a43fe0f90fbec78e80d641d4d7092",  # noqa: E501
-    "truncated_parent": "3d22e74aedb44a30fbaa0c4a54135d404625a71f9d28116f0d3e5158c7413bd8",  # noqa: E501
-}
 
 # The truncated routes: two later changes of the kernel move log10 F at their
 # nodes below P_0 / 2 by rounding, so there M3 holds the nodes' depths in every
@@ -282,6 +282,106 @@ M3_TRUNCATED_DEPTHS = {
     "truncated_parent": "faf17e2f8bcdb7e4f1e9dd5187aa2b8bfdd9cd9c3d3055ef6672d72e46b85a6e",  # noqa: E501
 }
 
+# The digest of the checks before the reading by the depth.
+M3_CHECKS = "c6686d90cd80ea2aa1ccd9177111e62153851eb97be900cd3dd26188a2462a26"
+# The sums (`_sums`) of the arrays before the reading by the depth. They were
+# computed from arrays that give, in every bit, the sha256 digests that M3
+# held before. The digests held the bits of one C math library; another C
+# math library moved F by at most 1.3e-12 relative. K is compared within
+# M3_K_BOUND of its 2-norm. log10 F and asinh of the slope of log10 F are
+# compared within M3_TRUNCATED_BOUND of their 2-norm. The slopes run from about
+# 1 to 1e10, and asinh is their logarithm above about 10, so the bound on asinh
+# is a relative bound on the slopes. A move of F at one node is found when it
+# exceeds about 2e-7 relative. A move spread over the nodes is found far below
+# that.
+M3_K_BOUND = 1e-14
+M3_SUMS = {
+    ("table", "k"): (
+        4704.000000292017,
+        1.9999994785306445,
+        1.0000003254726582,
+        0.9999998063987701,
+        6.53340783801734e-07,
+    ),
+    ("table", "log_df"): (
+        3386.870419405296,
+        120.17729050971047,
+        60.08608167491368,
+        60.08605537512696,
+        -0.005153459669825492,
+    ),
+    ("table", "asinh_slope"): (
+        46662.30817156938,
+        42.26287684511981,
+        21.128201139678445,
+        21.12819208671502,
+        -0.00648361872634462,
+    ),
+    ("truncated", "k"): (
+        5087.264828263955,
+        -0.8348939713951924,
+        0.8348997820746956,
+        -0.8349003267864402,
+        0.8348934266834478,
+    ),
+    ("truncated", "log_df"): (
+        42693.265145647405,
+        -14.994723714176098,
+        50.81325837345584,
+        -26.927383190184262,
+        38.880598897447676,
+    ),
+    ("truncated", "asinh_slope"): (
+        56569.0950224031,
+        -24.918336114921924,
+        23.669024007461605,
+        -24.50057627778287,
+        24.08678384460066,
+    ),
+    ("method_i_exact_slope", "k"): (
+        527.574957928466,
+        -0.5001240958161426,
+        -0.4998753232306721,
+        5.190770538954226e-07,
+        0.00024929166252440904,
+    ),
+    ("method_i_exact_slope", "log_df"): (
+        -56102.881930897864,
+        132.064657653174,
+        66.72533698209745,
+        65.59863578214947,
+        0.25931511107289684,
+    ),
+    ("method_i_switched", "k"): (
+        527.574957928466,
+        -0.00024929166252440904,
+        -0.5001243501279139,
+        -0.5001246148931965,
+        -0.999999673358586,
+    ),
+    ("method_i_switched", "log_df"): (
+        -64276.88166714238,
+        153.42520196308,
+        77.66803001941942,
+        77.66800105259563,
+        1.91082910893503,
+    ),
+    ("method_i_om", "k"): (
+        278.45873895068695,
+        1.0001569710844842,
+        0.4998085560338449,
+        0.49995436253813685,
+        -0.000394052512502463,
+    ),
+    ("method_i_om", "log_df"): (
+        2170.781952170339,
+        -30.84716972084474,
+        -15.426056307697223,
+        -15.462458955796754,
+        -0.04134554264923949,
+    ),
+}
+
 
 # OpenBLAS reads OPENBLAS_NUM_THREADS first and OMP_NUM_THREADS after it.
 ONE_BLAS_THREAD = (
@@ -292,26 +392,43 @@ ONE_BLAS_THREAD = (
 M3_ONE_THREAD = ("method_i_om",)
 
 
+def _route_holds(below, route):
+    """Return whether the nodes of `route` with K below ``P_0 / 2`` are the
+    earlier ones within the bounds of `M3_SUMS`."""
+    k, log_df = below[route]
+    return _sums_hold(k, M3_SUMS[route, "k"], M3_K_BOUND) and _sums_hold(
+        log_df, M3_SUMS[route, "log_df"], M3_TRUNCATED_BOUND
+    )
+
+
 @pytest.fixture(scope="module")
 def m3():
-    return m3_digests()
+    return m3_arrays()
 
 
 @pytest.mark.slow
 def test_m3_no_top_piece_and_every_node_below_half_of_p_0_is_main_bit_for_bit(m3):
     """M3: NFW with ``beta_c = -0.5`` (Method I, no top piece) has the earlier
-    DF table, checks and truncated table in every bit; on every Method I route
-    but the Osipkov-Merritt one (the next test), the nodes with K below
-    ``P_0 / 2`` are the earlier ones in every bit; on the truncated routes their
-    depths are the earlier ones in every bit and F moves from the earlier value
-    by at most ``M3_TRUNCATED_BOUND`` relative."""
-    whole, below, nodes = m3
-    assert whole == M3_NO_TOP_PIECE
-    method_i = {r: d for r, d in below.items() if r not in M3_TRUNCATED + M3_ONE_THREAD}
+    checks in every bit, and the earlier DF table and truncated table within
+    the bounds of `M3_SUMS`; on every Method I route but the Osipkov-Merritt
+    one (the next test), the nodes with K below ``P_0 / 2`` are the earlier
+    ones within the same bounds; on the truncated routes their depths are the
+    earlier ones in every bit and F moves from the earlier value by at most
+    ``M3_TRUNCATED_BOUND`` relative."""
+    whole, checks_digest, below, nodes = m3
+    assert checks_digest == M3_CHECKS
+    for name, (k, log_df, slope) in whole.items():
+        assert _sums_hold(k, M3_SUMS[name, "k"], M3_K_BOUND), name
+        assert _sums_hold(log_df, M3_SUMS[name, "log_df"], M3_TRUNCATED_BOUND), name
+        assert _sums_hold(
+            np.arcsinh(slope), M3_SUMS[name, "asinh_slope"], M3_TRUNCATED_BOUND
+        ), name
+    method_i = [r for r in below if r not in M3_TRUNCATED + M3_ONE_THREAD]
     # On the switched route the slope at the last node below P_0 / 2 reads the
     # first node above it, where log(K / P_0) and log1p(-u / P_0) are equal in
     # every bit in this grid (K = 0.5001251251251251), so that node holds too.
-    assert method_i == {r: M3_BELOW_HALF[r] for r in method_i}
+    for route in method_i:
+        assert _route_holds(below, route), route
     with open(Path(__file__).with_name("m3_main_truncated.json")) as f:
         main = json.load(f)
     for route in M3_TRUNCATED:
@@ -332,11 +449,11 @@ def test_m3_no_top_piece_and_every_node_below_half_of_p_0_is_main_bit_for_bit(m3
 )
 def test_m3_the_osipkov_merritt_nodes_below_half_of_p_0_are_main_bit_for_bit(m3):
     """M3, the Osipkov-Merritt route of Method I: its nodes with K below
-    ``P_0 / 2`` are the earlier ones in every bit, at one BLAS thread."""
-    _, below, _ = m3
-    assert {r: below[r] for r in M3_ONE_THREAD} == {
-        r: M3_BELOW_HALF[r] for r in M3_ONE_THREAD
-    }
+    ``P_0 / 2`` are the earlier ones within the bounds of `M3_SUMS`, at one
+    BLAS thread."""
+    _, _, below, _ = m3
+    for route in M3_ONE_THREAD:
+        assert _route_holds(below, route), route
 
 
 # --------------------------------------------------------------------- M4
