@@ -1,11 +1,9 @@
-# Coverage of the full test suite (slow tests included), run by hand, in parallel
-# jobs by test directory; each job uploads its report and Codecov merges them into
-# the commit's coverage. Nothing else triggers it. The doctest job collects the
-# package's modules with --doctest-modules and keeps the test modules out with the
-# ignore glob (pytest matches the glob against each collected path, so a tests
-# folder named beside the glob is dropped too); the test folders therefore have
-# jobs of their own, and every tests folder of the package is named in exactly
-# one job.
+# A report of the machine and of the arrays behind one slow test, run by hand on
+# this branch only. It prints the processor, its vector features, the C library
+# and the numerical libraries, saves the arrays that the test
+# test_m3_no_top_piece_and_every_node_below_half_of_p_0_is_main_bit_for_bit
+# compares, and then runs that test. Nothing else triggers it, and it uploads no
+# coverage.
 name: coverage-full
 
 on:
@@ -15,17 +13,7 @@ jobs:
   coverage:
     if: github.repository == 'barrytchiang/PIANISTpy'
     runs-on: ubuntu-latest
-    timeout-minutes: 360
-    strategy:
-      fail-fast: false
-      matrix:
-        tests:
-          - pianistpy/df pianistpy/profiles pianistpy/anisotropy
-          - pianistpy/observables/tests/test_hard_limit.py pianistpy/observables/tests/test_table_vjp.py
-          - pianistpy/observables --deselect pianistpy/observables/tests/test_hard_limit.py --deselect pianistpy/observables/tests/test_table_vjp.py
-          - pianistpy/particles pianistpy/superposition pianistpy/units
-          - pianistpy/inference pianistpy/tests pianistpy/numerics pianistpy/io
-          - --doctest-modules pianistpy --ignore-glob='*/tests/*'
+    timeout-minutes: 60
     env:
       PIANISTPY_CORES: "4"
     steps:
@@ -33,15 +21,60 @@ jobs:
       - uses: actions/setup-python@v5.3.0
         with:
           python-version: "3.11"
+      - name: Machine
+        run: |
+          nproc
+          grep -m1 "model name" /proc/cpuinfo
+          grep -o -w -E "avx2|fma|avx512[a-z0-9_]*" /proc/cpuinfo | sort -u | tr '\n' ' '
+          echo
+          ldd --version | head -1
       - name: Install
-        run: python -m pip install -e . numpy==2.4.3 scipy==1.17.1 h5py==3.15.1 astropy==7.2.0 mpmath==1.3.0 sympy==1.14.0 jax==0.9.2 diffrax==0.7.2 optimistix==0.1.0 pytest pytest-cov
-      - name: Tests with coverage
-        run: python -m pytest -q -p no:cacheprovider --cov=pianistpy --cov-report=xml ${{ matrix.tests }}
-      - name: Coverage report
+        run: python -m pip install -e . numpy==2.4.3 scipy==1.17.1 h5py==3.15.1 astropy==7.2.0 mpmath==1.3.0 sympy==1.14.0 jax==0.9.2 diffrax==0.7.2 optimistix==0.1.0 pytest pytest-cov threadpoolctl
+      - name: Libraries
+        run: |
+          python -c "import numpy; numpy.show_runtime()"
+          python -c "import jax, scipy; print('jax', jax.__version__, 'scipy', scipy.__version__)"
+          echo "XLA_FLAGS=${XLA_FLAGS:-}"
+      - name: Arrays
+        run: |
+          python - <<'PY'
+          import numpy as np
+
+          import pianistpy as pp
+          from pianistpy.df.tests import test_depth_acceptance as t
+
+          member = t._method_i(beta_c=-0.5)
+          checks = member.validation.checks
+          for key in sorted(checks):
+              print("check", key, repr(float(checks[key].error)))
+          print("checks digest", t._digest([checks[key].error for key in sorted(checks)]))
+          out = {}
+          truncated = pp.truncate(member, pp.Truncation(k_t=0.1651))
+          for name, result in (("table", member), ("truncated", truncated)):
+              for part in ("k", "log_df", "log_df_slope"):
+                  out[f"{name}_{part}"] = np.asarray(
+                      getattr(result.table, part), dtype=np.float64
+                  )
+          for route, build in t.ROUTES.items():
+              depth, log_df, p_0 = t._nodes(build())
+              depth = np.asarray(depth, dtype=np.float64)
+              log_df = np.asarray(log_df, dtype=np.float64)
+              p_0 = float(p_0)
+              keep = (p_0 - depth) < 0.5 * p_0
+              print(route, "p_0", repr(p_0), "nodes", depth.size, "below", int(keep.sum()))
+              print(route, "depth digest", t._digest(depth[keep]))
+              print(route, "depth sums", [repr(s) for s in t._sums(depth[keep])])
+              out[f"{route}_depth"] = depth
+              out[f"{route}_log_df"] = log_df
+              out[f"{route}_p_0"] = np.float64(p_0)
+          np.savez("m3_arrays.npz", **out)
+          PY
+      - name: Arrays as a file
         if: always()
-        uses: codecov/codecov-action@v5
+        uses: actions/upload-artifact@v4.4.3
         with:
-          files: coverage.xml
-          token: ${{ secrets.CODECOV_TOKEN }}
-          flags: full-suite
-          fail_ci_if_error: false
+          name: m3-arrays
+          path: m3_arrays.npz
+          if-no-files-found: warn
+      - name: Test
+        run: python -m pytest -q -p no:cacheprovider --cov=pianistpy pianistpy/df/tests/test_depth_acceptance.py::test_m3_no_top_piece_and_every_node_below_half_of_p_0_is_main_bit_for_bit
