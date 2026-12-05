@@ -4,8 +4,11 @@
 # (short digests of elementary functions, of a matrix product and of sums on
 # fixed inputs), printed three times: with the default number of threads, with
 # four and with one, because the digest of a threaded product can follow the
-# number of threads. With the input "full" set, one more job saves the arrays
-# that the test
+# number of threads. A fourth print, with one thread, switches off NumPy's
+# AVX-512 loops and asks the BLAS for its Haswell kernel, to show which lines
+# follow the vector width of the processor; NumPy's report under the same
+# settings is printed ahead of it. With the input "full" set, one more job
+# saves the arrays that the test
 # test_m3_no_top_piece_and_every_node_below_half_of_p_0_is_main_bit_for_bit
 # compares and then runs that test. Nothing else triggers the workflow, and it
 # uploads no coverage.
@@ -104,6 +107,9 @@ jobs:
           JAX_PLATFORMS=cpu OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 python "$RUNNER_TEMP/fingerprint.py"
           echo "threads: 1"
           JAX_PLATFORMS=cpu OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python "$RUNNER_TEMP/fingerprint.py"
+          echo "threads: 1, NumPy without its AVX-512 loops, BLAS kernel Haswell"
+          OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NPY_DISABLE_CPU_FEATURES="X86_V4 AVX512_ICL" OPENBLAS_CORETYPE=Haswell python -W always -c "import numpy; numpy.show_runtime()" || true
+          JAX_PLATFORMS=cpu OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NPY_DISABLE_CPU_FEATURES="X86_V4 AVX512_ICL" OPENBLAS_CORETYPE=Haswell python "$RUNNER_TEMP/fingerprint.py" || echo "the fourth print did not run"
 
   coverage:
     if: github.repository == 'barrytchiang/PIANISTpy' && inputs.full
@@ -191,6 +197,9 @@ jobs:
           JAX_PLATFORMS=cpu OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 python "$RUNNER_TEMP/fingerprint.py"
           echo "threads: 1"
           JAX_PLATFORMS=cpu OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python "$RUNNER_TEMP/fingerprint.py"
+          echo "threads: 1, NumPy without its AVX-512 loops, BLAS kernel Haswell"
+          OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NPY_DISABLE_CPU_FEATURES="X86_V4 AVX512_ICL" OPENBLAS_CORETYPE=Haswell python -W always -c "import numpy; numpy.show_runtime()" || true
+          JAX_PLATFORMS=cpu OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NPY_DISABLE_CPU_FEATURES="X86_V4 AVX512_ICL" OPENBLAS_CORETYPE=Haswell python "$RUNNER_TEMP/fingerprint.py" || echo "the fourth print did not run"
       - name: Arrays
         run: |
           python - <<'PY'
