@@ -1,17 +1,112 @@
-# A report of the machine and of the arrays behind one slow test, run by hand on
-# this branch only. It prints the processor, its vector features, the C library
-# and the numerical libraries, saves the arrays that the test
+# A report of the hosted machines, run by hand on this branch only. The census
+# job is drawn twenty times: each draw prints the processor, its vector
+# features, the C library, the numerical libraries and a rounding fingerprint
+# (short digests of elementary functions, of a matrix product and of sums on
+# fixed inputs), printed three times: with the default number of threads, with
+# four and with one, because the digest of a threaded product can follow the
+# number of threads. With the input "full" set, one more job saves the arrays
+# that the test
 # test_m3_no_top_piece_and_every_node_below_half_of_p_0_is_main_bit_for_bit
-# compares, and then runs that test. Nothing else triggers it, and it uploads no
-# coverage.
+# compares and then runs that test. Nothing else triggers the workflow, and it
+# uploads no coverage.
 name: coverage-full
 
 on:
   workflow_dispatch:
+    inputs:
+      full:
+        description: Also save the arrays of the slow test and run it
+        type: boolean
+        default: false
 
 jobs:
-  coverage:
+  census:
     if: github.repository == 'barrytchiang/PIANISTpy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        draw: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.11"
+      - name: Machine
+        run: |
+          nproc
+          grep -m1 "model name" /proc/cpuinfo
+          grep -o -w -E "avx2|fma|avx512[a-z0-9_]*" /proc/cpuinfo | sort -u | tr '\n' ' '
+          echo
+          ldd --version | head -1
+          echo "image ${ImageOS:-} ${ImageVersion:-}"
+      - name: Install
+        run: python -m pip install numpy==2.4.3 scipy==1.17.1 jax==0.9.2 threadpoolctl
+      - name: Libraries
+        run: python -c "import numpy; numpy.show_runtime()"
+      - name: Fingerprint
+        run: |
+          cat > "$RUNNER_TEMP/fingerprint.py" <<'PY'
+          import hashlib
+          import os
+
+          import numpy as np
+
+          import jax
+
+          jax.config.update("jax_enable_x64", True)
+          import jax.numpy as jnp
+
+          n = 100000
+          # Inputs built from integers and powers of two only, so that every machine
+          # holds the same doubles before any library function is called.
+          u = ((np.arange(1, n + 1, dtype=np.uint64) * np.uint64(2654435761)) % np.uint64(2**32)).astype(np.float64) / 2.0**32
+          cases = {
+              "exp": (lambda m, x: m.exp(x), 20.0 * u - 10.0),
+              "log": (lambda m, x: m.log(x), 1000.0 * u + 2.0**-10),
+              "log1p": (lambda m, x: m.log1p(x), u / 16.0),
+              "expm1": (lambda m, x: m.expm1(x), u / 16.0),
+              "log10": (lambda m, x: m.log10(x), 1000.0 * u + 2.0**-10),
+              "power": (lambda m, x: m.power(x, 1.5), 4.0 * u + 0.5),
+              "sqrt": (lambda m, x: m.sqrt(x), 4.0 * u + 0.5),
+          }
+
+
+          def digest(a):
+              return hashlib.sha256(np.ascontiguousarray(a, dtype=np.float64).tobytes()).hexdigest()[:16]
+
+
+          lines = []
+          lines.append(("inputs", digest(u)))
+          for name, (f, x) in cases.items():
+              lines.append((f"numpy {name}", digest(f(np, x))))
+              lines.append((f"jax {name}", digest(np.asarray(jax.jit(lambda y, f=f: f(jnp, y))(jnp.asarray(x))))))
+          a = (4.0 * u[:40000] - 2.0).reshape(200, 200)
+          lines.append(("numpy matmul 200", digest(a @ a.T)))
+          lines.append(("numpy dot 100000", digest(np.array([u @ (1.0 - u)]))))
+          # The array that the two sums add comes from a library function, so its own
+          # digest is printed first: a sum line that differs beside an equal input
+          # line is a difference in the order of the summation.
+          s = np.exp2(40.0 * u - 20.0)
+          lines.append(("sum input (numpy exp2)", digest(s)))
+          lines.append(("numpy sum 100000", digest(np.array([np.sum(s)]))))
+          lines.append(("jax sum 100000", digest(np.asarray(jax.jit(jnp.sum)(jnp.asarray(s))).reshape(1))))
+          lines.append(("numpy cumsum", digest(np.cumsum(u))))
+          for key, value in lines:
+              print(f"fingerprint {key}: {value}")
+          whole = hashlib.sha256("".join(v for _, v in lines).encode()).hexdigest()[:16]
+          print("fingerprint whole:", whole)
+          print("processors seen by python:", os.cpu_count())
+          PY
+          echo "threads: default"
+          JAX_PLATFORMS=cpu python "$RUNNER_TEMP/fingerprint.py"
+          echo "threads: 4"
+          JAX_PLATFORMS=cpu OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 python "$RUNNER_TEMP/fingerprint.py"
+          echo "threads: 1"
+          JAX_PLATFORMS=cpu OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python "$RUNNER_TEMP/fingerprint.py"
+
+  coverage:
+    if: github.repository == 'barrytchiang/PIANISTpy' && inputs.full
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -28,6 +123,7 @@ jobs:
           grep -o -w -E "avx2|fma|avx512[a-z0-9_]*" /proc/cpuinfo | sort -u | tr '\n' ' '
           echo
           ldd --version | head -1
+          echo "image ${ImageOS:-} ${ImageVersion:-}"
       - name: Install
         run: python -m pip install -e . numpy==2.4.3 scipy==1.17.1 h5py==3.15.1 astropy==7.2.0 mpmath==1.3.0 sympy==1.14.0 jax==0.9.2 diffrax==0.7.2 optimistix==0.1.0 pytest pytest-cov threadpoolctl
       - name: Libraries
@@ -35,6 +131,66 @@ jobs:
           python -c "import numpy; numpy.show_runtime()"
           python -c "import jax, scipy; print('jax', jax.__version__, 'scipy', scipy.__version__)"
           echo "XLA_FLAGS=${XLA_FLAGS:-}"
+      - name: Fingerprint
+        run: |
+          cat > "$RUNNER_TEMP/fingerprint.py" <<'PY'
+          import hashlib
+          import os
+
+          import numpy as np
+
+          import jax
+
+          jax.config.update("jax_enable_x64", True)
+          import jax.numpy as jnp
+
+          n = 100000
+          # Inputs built from integers and powers of two only, so that every machine
+          # holds the same doubles before any library function is called.
+          u = ((np.arange(1, n + 1, dtype=np.uint64) * np.uint64(2654435761)) % np.uint64(2**32)).astype(np.float64) / 2.0**32
+          cases = {
+              "exp": (lambda m, x: m.exp(x), 20.0 * u - 10.0),
+              "log": (lambda m, x: m.log(x), 1000.0 * u + 2.0**-10),
+              "log1p": (lambda m, x: m.log1p(x), u / 16.0),
+              "expm1": (lambda m, x: m.expm1(x), u / 16.0),
+              "log10": (lambda m, x: m.log10(x), 1000.0 * u + 2.0**-10),
+              "power": (lambda m, x: m.power(x, 1.5), 4.0 * u + 0.5),
+              "sqrt": (lambda m, x: m.sqrt(x), 4.0 * u + 0.5),
+          }
+
+
+          def digest(a):
+              return hashlib.sha256(np.ascontiguousarray(a, dtype=np.float64).tobytes()).hexdigest()[:16]
+
+
+          lines = []
+          lines.append(("inputs", digest(u)))
+          for name, (f, x) in cases.items():
+              lines.append((f"numpy {name}", digest(f(np, x))))
+              lines.append((f"jax {name}", digest(np.asarray(jax.jit(lambda y, f=f: f(jnp, y))(jnp.asarray(x))))))
+          a = (4.0 * u[:40000] - 2.0).reshape(200, 200)
+          lines.append(("numpy matmul 200", digest(a @ a.T)))
+          lines.append(("numpy dot 100000", digest(np.array([u @ (1.0 - u)]))))
+          # The array that the two sums add comes from a library function, so its own
+          # digest is printed first: a sum line that differs beside an equal input
+          # line is a difference in the order of the summation.
+          s = np.exp2(40.0 * u - 20.0)
+          lines.append(("sum input (numpy exp2)", digest(s)))
+          lines.append(("numpy sum 100000", digest(np.array([np.sum(s)]))))
+          lines.append(("jax sum 100000", digest(np.asarray(jax.jit(jnp.sum)(jnp.asarray(s))).reshape(1))))
+          lines.append(("numpy cumsum", digest(np.cumsum(u))))
+          for key, value in lines:
+              print(f"fingerprint {key}: {value}")
+          whole = hashlib.sha256("".join(v for _, v in lines).encode()).hexdigest()[:16]
+          print("fingerprint whole:", whole)
+          print("processors seen by python:", os.cpu_count())
+          PY
+          echo "threads: default"
+          JAX_PLATFORMS=cpu python "$RUNNER_TEMP/fingerprint.py"
+          echo "threads: 4"
+          JAX_PLATFORMS=cpu OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 python "$RUNNER_TEMP/fingerprint.py"
+          echo "threads: 1"
+          JAX_PLATFORMS=cpu OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python "$RUNNER_TEMP/fingerprint.py"
       - name: Arrays
         run: |
           python - <<'PY'
